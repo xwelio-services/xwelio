@@ -1,0 +1,9 @@
+name = "xwelio-api"
+main = "worker.js"
+compatibility_date = "2026-11-30"
+
+# Remplacer database_id par l'identifiant de la base D1 existante xwelio-db.
+[[d1_databases]]
+binding = "DB"
+database_name = "xwelio-db"
+database_id = "REMPLACER_PAR_ID_D1"
