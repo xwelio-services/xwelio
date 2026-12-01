@@ -28,7 +28,13 @@ const categoryKeywords = {
   "assistance technique": ["assistance technique","informatique","ordinateur","computer","gsm","telephone","maintenance","reparation telephone"],
   "transport": ["transport","chauffeur","taxi","demenagement","vehicle"],
   "appartements meubles": ["hebergement","logement","appartement","hotel","meuble"],
-  "loisirs sorties": ["loisirs","restaurant","bar","evenement","tourisme"],
+  "loisirs sorties": ["loisirs","restaurant","restauration","brunch","bar","lounge","rooftop","maquis","nightclub","night club","discotheque","club","evenement","spectacle","concert","festival","tourisme","activite","experience","plage","parc","cinema"],
+  "restaurants": ["restaurant","resto","restauration","brunch","cafe","café","hotel-restaurant"],
+  "bars lounges": ["bar","lounge","rooftop","maquis","terrasse","restaurant-bar"],
+  "nightclubs": ["nightclub","night club","discotheque","club","boite de nuit"],
+  "activites": ["activite","experience","loisir","plage","parc","cinema","tourisme","nautique"],
+  "evenements": ["evenement","spectacle","concert","festival","soiree"],
+  "sorties famille": ["famille","parc","plage","cinema","activite","loisir"],
   "beaute bien etre": ["beaute","esthetique","massage","coiffure","spa","bien etre","salon de beaute"]
 };
 function directoryCategoryMatch(row, requested) {
