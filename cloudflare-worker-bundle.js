@@ -3,7 +3,7 @@ const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
 const clean=(v,n=2000)=>v==null?"":String(v).trim().slice(0,n);
 const esc=s=>clean(s,10000).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const json=(d,s=200,o="")=>new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":o||"https://xwelio-services.pages.dev","Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Allow-Methods":"GET, POST, PATCH, OPTIONS","Vary":"Origin"}});
+const json=(d,s=200,o="")=>{const allowed=["https://xwelio-services.pages.dev","https://xwelio.bj","https://www.xwelio.bj"];const safe=(allowed.includes(o)||/^https:\/\/[a-z0-9-]+\.xwelio-services\.pages\.dev$/.test(o))?o:allowed[0];return new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Access-Control-Allow-Origin":safe,"Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Allow-Methods":"GET, POST, PATCH, OPTIONS","Vary":"Origin"}});};
 const sha=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");};
 const token=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
 async function passwordHash(password,saltHex){
@@ -28,7 +28,7 @@ async function partnerFor(req,env){
 function admin(req,env){return Boolean(env.ADMIN_TOKEN)&&req.headers.get("Authorization")===`Bearer ${env.ADMIN_TOKEN}`;}
 async function handlePartnerRoute(request,env,url,origin){
  const path=url.pathname,method=request.method,DB=env.DB;
- if(path==="/api/partners/apply"&&method==="POST"){
+ if(path==="/api/partners/apply"&&method==="POST"&&/^multipart\/form-data\b/i.test(request.headers.get("Content-Type")||"")){
   if(!env.MEDIA_BUCKET)return json({error:"Le stockage R2 MEDIA_BUCKET n'est pas connecté."},503,origin);
   const form=await request.formData();
   const full=clean(form.get("full_name"),160),business=clean(form.get("business_name"),160),email=clean(form.get("email"),180).toLowerCase(),phone=clean(form.get("phone"),50),address=clean(form.get("business_address"),300),city=clean(form.get("city"),100),district=clean(form.get("district")||form.get("coverage_areas"),500),rccm=clean(form.get("rccm"),100),ifu=clean(form.get("ifu"),100),category=clean(form.get("category"),120),specialty=clean(form.get("specialty"),160),description=clean(form.get("description"),4000);
