@@ -1,72 +1,20 @@
 <!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
-<title>Accès sécurisé — Espace client — XWELIO SERVICES</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fff"><title>Espace client — XWELIO SERVICES</title>
 <style>
-:root{--navy:#0b1d31;--gold:#a98245;--ink:#26384c;--muted:#64748b;--line:#dbe2ea}
-*{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-header{height:94px;display:flex;align-items:center;padding:0 max(18px,calc((100% - 760px)/2))}
-.back{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;text-decoration:none;color:var(--navy);font-size:27px;line-height:1}
-main{width:min(100% - 28px,560px);margin:34px auto 70px}
-h1{text-align:center;color:var(--navy);font-size:clamp(27px,5vw,36px);font-weight:750;letter-spacing:.025em;margin:0 0 12px}
-.space-title{text-align:center;color:var(--navy);font-size:clamp(22px,4vw,28px);margin:0 0 28px;font-weight:650}
-.panel{background:#fafafa;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,5vw,36px);box-shadow:0 12px 38px #0b1d3108}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 26px}
-.tabs button{min-height:48px;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:10px 12px;font:inherit;font-weight:700;cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
-form{max-width:440px;margin:auto}.field{margin:0 0 18px}
-label{display:block;text-align:left;font-weight:650;margin-bottom:7px}
-input{width:100%;min-height:52px;padding:12px 14px;border:1px solid #b8c4d0;border-radius:10px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
-input:focus{outline:2px solid #c9a45c66;border-color:var(--gold)}
-.primary{display:block;width:100%;margin:22px auto 0;min-height:52px;padding:12px 20px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;font-weight:800;cursor:pointer}
-.primary:disabled{opacity:.6}.status{text-align:center;margin:16px 0 0;min-height:24px}.error{color:#b42318}.ok{color:#167647}
-.hidden{display:none!important}
-@media(max-width:520px){header{height:78px}main{margin-top:22px}.panel{border-radius:16px;padding:20px}.tabs button{padding:10px 7px}}
-</style>
-</head>
-<body>
-<header><a class="back" href="/" aria-label="Retour au choix des espaces">‹</a></header>
-<main>
-<h1>ACCÈS SÉCURISÉ</h1>
-<h2 class="space-title">Espace client</h2>
-<section class="panel">
-<div class="tabs" role="tablist" aria-label="Accès client">
-<button type="button" id="loginTab" aria-selected="true">Se connecter</button>
-<button type="button" id="registerTab" aria-selected="false">Créer un compte</button>
-</div>
-<form id="loginForm">
-<div class="field"><label for="loginEmail">Adresse e-mail *</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="nom@exemple.com"></div>
-<div class="field"><label for="loginPassword">Mot de passe *</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Mot de passe"></div>
-<button class="primary" id="loginButton" type="submit">SE CONNECTER</button>
-<p class="status" id="loginStatus" role="status" aria-live="polite"></p>
-</form>
-<form id="registerForm" class="hidden">
-<div class="field"><label for="fullName">Nom complet *</label><input id="fullName" autocomplete="name" required placeholder="Nom complet"></div>
-<div class="field"><label for="email">Adresse e-mail *</label><input id="email" type="email" autocomplete="email" required placeholder="nom@exemple.com"></div>
-<div class="field"><label for="phone">Numéro de téléphone *</label><input id="phone" type="tel" autocomplete="tel" required placeholder="+229…" inputmode="tel"></div>
-<div class="field"><label for="password">Mot de passe *</label><input id="password" type="password" minlength="10" autocomplete="new-password" required placeholder="10 caractères minimum"></div>
-<div class="field"><label for="confirm">Confirmer le mot de passe *</label><input id="confirm" type="password" minlength="10" autocomplete="new-password" required placeholder="Confirmer le mot de passe"></div>
-<button class="primary" id="registerButton" type="submit">CRÉER MON COMPTE</button>
-<p class="status" id="registerStatus" role="status" aria-live="polite"></p>
-</form>
-</section>
-</main>
+:root{--navy:#0b1d31;--gold:#a98245;--ink:#26384c;--line:#dbe2ea;--muted:#64748b}*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}header{height:82px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 max(18px,calc((100% - 760px)/2))}.back{justify-self:start;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;text-decoration:none;color:var(--navy);font-size:27px}.headtitle{font-size:21px;font-weight:750;color:var(--navy)}main{width:min(100% - 28px,560px);margin:30px auto 70px}.panel{background:#fafafa;border:1px solid var(--line);border-radius:18px;padding:clamp(20px,5vw,36px);box-shadow:0 12px 38px #0b1d3108}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 26px}.tabs button{min-height:48px;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:10px;font:inherit;font-weight:700}.tabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}form{max-width:440px;margin:auto}.field{margin:0 0 18px}label{display:block;text-align:left;font-weight:650;margin-bottom:7px}input{width:100%;min-height:52px;padding:12px 14px;border:1px solid #b8c4d0;border-radius:10px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}input:focus{outline:2px solid #c9a45c66;border-color:var(--gold)}.primary{display:block;width:100%;margin:22px auto 0;min-height:52px;padding:12px 20px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;font-weight:800}.primary:disabled{opacity:.6}.status{text-align:center;margin:16px 0 0;min-height:24px}.error{color:#b42318}.ok{color:#167647}.hidden{display:none!important}.switch{text-align:center;margin:22px 0 0;color:var(--muted)}.switch button{border:0;background:none;color:var(--gold);font:inherit;font-weight:750;text-decoration:underline;padding:5px}
+</style></head><body>
+<header><a class="back" href="/" aria-label="Retour">‹</a><div class="headtitle">Espace client</div><span></span></header>
+<main><section class="panel"><div class="tabs" role="tablist" aria-label="Accès client"><button type="button" id="loginTab" aria-selected="true">Se connecter</button><button type="button" id="registerTab" aria-selected="false">Créer un compte</button></div>
+<form id="loginForm"><div class="field"><label for="loginEmail">Adresse e-mail *</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="nom@exemple.com"></div><div class="field"><label for="loginPassword">Mot de passe *</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Mot de passe"></div><button class="primary" id="loginButton" type="submit">SE CONNECTER</button><p class="status" id="loginStatus" role="status" aria-live="polite"></p></form>
+<form id="registerForm" class="hidden"><div class="field"><label for="fullName">Nom complet *</label><input id="fullName" autocomplete="name" required placeholder="Nom complet"></div><div class="field"><label for="email">Adresse e-mail *</label><input id="email" type="email" autocomplete="email" required placeholder="nom@exemple.com"></div><div class="field"><label for="phone">Numéro de téléphone *</label><input id="phone" type="tel" autocomplete="tel" required placeholder="+229…" inputmode="tel"></div><div class="field"><label for="password">Mot de passe *</label><input id="password" type="password" minlength="10" autocomplete="new-password" required placeholder="10 caractères minimum"></div><div class="field"><label for="confirm">Confirmer le mot de passe *</label><input id="confirm" type="password" minlength="10" autocomplete="new-password" required placeholder="Confirmer le mot de passe"></div><button class="primary" id="registerButton" type="submit">CRÉER MON COMPTE</button><p class="status" id="registerStatus" role="status" aria-live="polite"></p></form>
+<p class="switch" id="switchText">Vous n’avez pas encore de compte ? <button type="button" id="switchRegister">Créer un compte</button></p>
+</section></main>
 <script>
-const API="https://xwelio-api.xwelio-services.workers.dev",KEY="xwelioClientToken";
-const $=id=>document.getElementById(id);
-const params=new URLSearchParams(location.search);
-if(params.get("espace")!=="client")location.replace("/");
-function tab(which){const login=which==="login";$("loginForm").classList.toggle("hidden",!login);$("registerForm").classList.toggle("hidden",login);$("loginTab").setAttribute("aria-selected",String(login));$("registerTab").setAttribute("aria-selected",String(!login));}
-$("loginTab").addEventListener("click",()=>tab("login"));
-$("registerTab").addEventListener("click",()=>tab("register"));
+const API="https://xwelio-api.xwelio-services.workers.dev",KEY="xwelioClientToken";const $=id=>document.getElementById(id);const params=new URLSearchParams(location.search);if(params.get("espace")!=="client")location.replace("/connexion.html?espace=client");
+function tab(which){const login=which==="login";$("loginForm").classList.toggle("hidden",!login);$("registerForm").classList.toggle("hidden",login);$("loginTab").setAttribute("aria-selected",String(login));$("registerTab").setAttribute("aria-selected",String(!login));$("switchText").innerHTML=login?'Vous n’avez pas encore de compte ? <button type="button" id="switchRegister">Créer un compte</button>':'Vous avez déjà un compte ? <button type="button" id="switchLogin">Se connecter</button>';if(login){$("switchLogin")?.addEventListener("click",()=>tab("login"));}else{$("switchRegister")?.addEventListener("click",()=>tab("register"));}}
+$("loginTab").addEventListener("click",()=>tab("login"));$("registerTab").addEventListener("click",()=>tab("register"));$("switchRegister").addEventListener("click",()=>tab("register"));
 function message(id,msg,kind=""){$(id).textContent=msg;$ (id).className="status "+kind;}
-async function send(path,data){const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Une erreur est survenue.");return d;}
-$("registerForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("registerForm").reportValidity())return;if($("password").value!==$("confirm").value){message("registerStatus","Les mots de passe ne correspondent pas.","error");return;}const b=$("registerButton");b.disabled=true;message("registerStatus","Création du compte…");try{const d=await send("/api/clients/register",{full_name:$("fullName").value,email:$("email").value,phone:$("phone").value,password:$("password").value});sessionStorage.setItem(KEY,d.token);location.href="/espace-client.html";}catch(err){message("registerStatus",err.message,"error");}finally{b.disabled=false;}});
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("loginForm").reportValidity())return;const b=$("loginButton");b.disabled=true;message("loginStatus","Connexion…");try{const d=await send("/api/clients/login",{email:$("loginEmail").value,password:$("loginPassword").value});sessionStorage.setItem(KEY,d.token);location.href="/espace-client.html";}catch(err){message("loginStatus",err.message,"error");}finally{b.disabled=false;}});
-</script>
-</body>
-</html>
+async function send(path,data){const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||("Erreur API ("+r.status+")"));return d;}
+$("registerForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("registerForm").reportValidity())return;if($("password").value!==$("confirm").value){message("registerStatus","Les mots de passe ne correspondent pas.","error");return;}const b=$("registerButton");b.disabled=true;message("registerStatus","Création du compte…");try{const d=await send("/api/clients/register",{full_name:$("fullName").value,email:$("email").value,phone:$("phone").value,password:$("password").value});if(!d.token)throw Error("Le compte est créé mais la session n’a pas été retournée. Contactez XWELIO.");sessionStorage.setItem(KEY,d.token);location.href="/espace-client.html";}catch(err){message("registerStatus",err.message,"error");}finally{b.disabled=false;}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("loginForm").reportValidity())return;const b=$("loginButton");b.disabled=true;message("loginStatus","Connexion…");try{const d=await send("/api/clients/login",{email:$("loginEmail").value,password:$("loginPassword").value});if(!d.token)throw Error("La session n’a pas été retournée.");sessionStorage.setItem(KEY,d.token);location.href="/espace-client.html";}catch(err){message("loginStatus",err.message,"error");}finally{b.disabled=false;}});
+</script></body></html>
