@@ -220,7 +220,7 @@ export default {
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
       }
-      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientSession=clientToken?await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
       await env.DB.prepare(`INSERT INTO service_requests
         (id,customer_id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
