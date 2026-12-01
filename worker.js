@@ -67,9 +67,9 @@ export default {
  async fetch(request, env) {
   const url = new URL(request.url), path=url.pathname, origin=request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null,{status:204,headers:{...cors(origin),"Access-Control-Max-Age":"86400"}});
+  if (path === "/" && request.method === "GET") return json({service:"XWELIO SERVICES API",status:"online",database:env.DB?"connected":"disconnected"},200,origin);
   if (!env.DB) return json({error:"Base D1 non connectée"},503,origin);
   try {
-    if (path === "/" && request.method === "GET") return json({service:"XWELIO SERVICES API",status:"online",database:"connected"},200,origin);
 
     // Réseau public : professionnels validés + annuaire public référencé.
     // Les fiches d'annuaire restent distinctes des partenaires XWELIO et ne sont
