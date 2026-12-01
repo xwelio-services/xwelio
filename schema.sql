@@ -1,0 +1,96 @@
+-- XWELIO SERVICES — schéma D1 initial.
+-- À exécuter uniquement sur une base neuve. Ne jamais supprimer les tables de production.
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS providers (
+  id TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  business_name TEXT,
+  phone TEXT NOT NULL,
+  whatsapp TEXT,
+  email TEXT,
+  category TEXT NOT NULL,
+  specialty TEXT NOT NULL,
+  description TEXT,
+  city TEXT NOT NULL,
+  district TEXT,
+  photo_url TEXT,
+  price_info TEXT,
+  availability TEXT,
+  provider_type TEXT NOT NULL DEFAULT 'professional',
+  is_available_for_delivery INTEGER NOT NULL DEFAULT 0 CHECK(is_available_for_delivery IN (0,1)),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','suspended')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS provider_applications (
+  id TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  business_name TEXT,
+  phone TEXT NOT NULL,
+  email TEXT,
+  category TEXT NOT NULL,
+  specialty TEXT NOT NULL,
+  city TEXT NOT NULL,
+  district TEXT,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS service_requests (
+  id TEXT PRIMARY KEY,
+  customer_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  category TEXT NOT NULL,
+  specialty TEXT,
+  description TEXT NOT NULL,
+  city TEXT NOT NULL,
+  district TEXT NOT NULL,
+  provider_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS accommodations (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  city TEXT NOT NULL,
+  district TEXT,
+  description TEXT,
+  photo_url TEXT,
+  price_amount INTEGER,
+  price_period TEXT NOT NULL DEFAULT 'month',
+  contact_phone TEXT,
+  is_available INTEGER NOT NULL DEFAULT 1 CHECK(is_available IN (0,1)),
+  is_published INTEGER NOT NULL DEFAULT 0 CHECK(is_published IN (0,1)),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS directory_listings (
+  id TEXT PRIMARY KEY,
+  business_name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  specialty TEXT,
+  description TEXT,
+  phone TEXT,
+  whatsapp TEXT,
+  email TEXT,
+  website TEXT,
+  source_url TEXT,
+  city TEXT NOT NULL,
+  district TEXT,
+  coverage_areas TEXT,
+  photo_url TEXT,
+  availability_status TEXT NOT NULL DEFAULT 'Disponibilité à confirmer',
+  verification_status TEXT NOT NULL DEFAULT 'À vérifier',
+  is_published INTEGER NOT NULL DEFAULT 0 CHECK(is_published IN (0,1)),
+  is_xwelio_partner INTEGER NOT NULL DEFAULT 0 CHECK(is_xwelio_partner IN (0,1)),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_directory_public ON directory_listings(is_published,category,city);
+CREATE INDEX IF NOT EXISTS idx_providers_public ON providers(status,category,city);
+CREATE INDEX IF NOT EXISTS idx_provider_applications_created ON provider_applications(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_service_requests_created ON service_requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_accommodations_public ON accommodations(is_published,is_available,city);
