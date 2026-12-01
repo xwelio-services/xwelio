@@ -77,8 +77,20 @@ export async function handlePartnerRoute(request,env,url,origin){
  }
  if(path==="/api/partners/requests"&&method==="GET"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,customer_name,phone,category,specialty,description,city,district,status,created_at FROM service_requests WHERE provider_id=? ORDER BY created_at DESC LIMIT 200").bind(p.provider_id).all();
+  const r=await DB.prepare("SELECT id,customer_name,phone,category,specialty,description,city,district,status,quote_amount,quote_currency,quote_note,quote_status,quoted_at,created_at FROM service_requests WHERE provider_id=? ORDER BY created_at DESC LIMIT 200").bind(p.provider_id).all();
   return json({requests:r.results||[]},200,origin);
+ }
+ if(path.match(/^\/api\/partners\/requests\/[^/]+\/quote$/)&&method==="POST"){
+  const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
+  const requestId=path.split("/")[4],b=await request.json().catch(()=>null);
+  const amount=Number(b?.amount),note=clean(b?.note,1200);
+  if(!Number.isSafeInteger(amount)||amount<1||amount>100000000)return json({error:"Indiquez un montant entier valide en FCFA."},400,origin);
+  const row=await DB.prepare("SELECT id,customer_email,customer_name,category,status FROM service_requests WHERE id=? AND provider_id=?").bind(requestId,p.provider_id).first();
+  if(!row)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  if(["completed","cancelled"].includes(row.status))return json({error:"Cette demande est déjà clôturée."},409,origin);
+  await DB.prepare("UPDATE service_requests SET quote_amount=?,quote_currency='XOF',quote_note=?,quote_status='pending',quoted_at=CURRENT_TIMESTAMP,quote_decided_at=NULL WHERE id=? AND provider_id=?").bind(amount,note||null,requestId,p.provider_id).run();
+  const sent=row.customer_email?await mailTo(env,row.customer_email,"Nouveau devis XWELIO — "+row.category,`<p>Bonjour ${esc(row.customer_name)},</p><p>Un professionnel vous a envoyé un devis pour votre demande ${esc(row.category)}.</p><p><strong>Montant proposé : ${amount.toLocaleString("fr-FR")} FCFA</strong></p><p>${esc(note||"Aucun détail supplémentaire.")}</p><p>Connectez-vous à votre espace client XWELIO pour accepter ou refuser ce devis.</p>`):false;
+  return json({success:true,quote_status:"pending",email_sent:sent,message:"Devis transmis au client."},200,origin);
  }
  if(path.startsWith("/api/partners/requests/")&&method==="PATCH"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
@@ -123,8 +135,21 @@ export async function handlePartnerRoute(request,env,url,origin){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
+  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,quote_amount,quote_currency,quote_note,quote_status,quoted_at,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
+ }
+ if(path.match(/^\/api\/clients\/requests\/[^/]+\/quote-decision$/)&&method==="POST"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id,c.email,c.full_name FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  const requestId=path.split("/")[4],b=await request.json().catch(()=>null),decision=clean(b?.decision,20);
+  if(!["accepted","rejected"].includes(decision))return json({error:"Choix de réponse invalide."},400,origin);
+  const row=await DB.prepare("SELECT id,category,provider_id,quote_status,status FROM service_requests WHERE id=? AND customer_id=?").bind(requestId,c.id).first();
+  if(!row)return json({error:"Demande introuvable."},404,origin);
+  if(row.quote_status!=="pending")return json({error:"Aucun devis en attente pour cette demande."},409,origin);
+  await DB.prepare("UPDATE service_requests SET quote_status=?,quote_decided_at=CURRENT_TIMESTAMP,status=? WHERE id=? AND customer_id=?").bind(decision,decision==="accepted"?"accepted":row.status,requestId,c.id).run();
+  if(row.provider_id){const partner=await DB.prepare("SELECT email FROM providers WHERE id=?").bind(row.provider_id).first();if(partner?.email)await mailTo(env,partner.email,"Réponse au devis XWELIO",`<p>Le client ${esc(c.full_name)} a ${decision==="accepted"?"accepté":"refusé"} votre devis pour ${esc(row.category)}.</p>`);}
+  return json({success:true,quote_status:decision},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
