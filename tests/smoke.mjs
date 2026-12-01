@@ -4,7 +4,8 @@ const read = (path) => fs.readFileSync(new URL("../" + path, import.meta.url), "
 const home=read("index.html"), client=read("espace-client.html"), partner=read("espace-partenaire.html");
 const application=read("candidature-partenaire.html"), admin=read("admin.html");
 const worker=read("worker.js"), partnerRoutes=read("partner-routes.js"), schema=read("schema.sql"), css=read("styles.css");
-for(const path of ["espace-client.html","espace-partenaire.html"]) assert(home.includes(path),"Lien d’espace manquant : "+path);
+assert(home.includes("/connexion.html?espace=client") && home.includes("/espace-partenaire.html"),"Accès aux espaces client et partenaire manquant sur l’accueil.");
+assert(read("connexion.html").includes("/espace-client.html"),"La connexion client ne redirige pas vers l’espace client.");
 for(const id of ["requestForm","name","phone","service","city","area","details"]) assert(client.includes('id="'+id+'"'),"Champ client manquant : "+id);
 for(const route of ["/api/bookings","/api/providers"]) assert(client.includes(route),"L’espace client n’appelle pas "+route);
 for(const route of ["/api/partners/apply","/api/partners/login","/api/partners/requests"]) assert(partner.includes(route)||application.includes(route),"Route partenaire absente : "+route);
