@@ -66,9 +66,10 @@ export async function handlePartnerRoute(request,env,url,origin){
   const a=await DB.prepare("SELECT id,password_salt,password_hash,is_active FROM partner_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(!a||!a.is_active||!a.password_salt||!a.password_hash)return json({error:"Identifiants incorrects ou compte non activé."},401,origin);
   const p=await passwordHash(password,a.password_salt);if(p.hash!==a.password_hash)return json({error:"Identifiants incorrects."},401,origin);
-  const raw=token(),expires=new Date(Date.now()+30*86400000).toISOString();
-  await DB.prepare("INSERT INTO partner_sessions (id,partner_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(uid(),a.id,await sha(raw),expires).run();
-  return json({success:true,token:raw,expires_at:expires},200,origin);
+  const raw=token();
+  const expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
+  await DB.prepare("INSERT INTO partner_sessions (id,partner_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(uid(),a.id,await sha(raw),expires.expires_at).run();
+  return json({success:true,token:raw,expires_at:expires.expires_at},200,origin);
  }
  if(path==="/api/partners/me"&&method==="GET"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide. Reconnectez-vous."},401,origin);
