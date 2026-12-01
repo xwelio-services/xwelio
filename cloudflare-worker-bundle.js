@@ -13,9 +13,12 @@ async function passwordHash(password,saltHex){
  return {salt:[...salt].map(x=>x.toString(16).padStart(2,"0")).join(""),hash:[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")};
 }
 async function mailTo(env,to,subject,html){
- if(!env.RESEND_API_KEY||!env.RESEND_FROM)return false;
- const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html})});
- if(!r.ok){console.error("Resend partner email",await r.text());return false;}return true;
+ if(!env.RESEND_API_KEY||!env.RESEND_FROM||!to)return false;
+ try{
+  const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html})});
+  if(!r.ok){console.error("Resend partner email",await r.text());return false;}
+  return true;
+ }catch(e){console.error("Resend partner email network error",e);return false;}
 }
 async function partnerFor(req,env){
  const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
@@ -152,23 +155,26 @@ async function handlePartnerRoute(request,env,url,origin){
     await mailTo(env,app.email,"Décision concernant votre candidature XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature n'a pas été retenue pour le moment.</p><p>Motif : ${esc(reason)}</p>`);
     return json({success:true,status:"rejected",reason},200,origin);
    }
-   if(app.status==="approved"){
-    const existing=await DB.prepare("SELECT id FROM partner_accounts WHERE application_id=?").bind(app.id).first();
-    if(existing){
-     const raw=token();
-     await DB.prepare("UPDATE partner_activation_tokens SET expires_at=datetime('now','-1 second') WHERE partner_id=? AND used_at IS NULL").bind(existing.id).run();
-     await DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),existing.id,await sha(raw)).run();
-     const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
-     const sent=await mailTo(env,app.email,"Nouveau lien d'activation XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature est approuvée. Activez votre compte :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien expire dans 24 heures et ne peut être utilisé qu'une fois.</p>`);
-     return json({success:true,status:"approved",partner_id:existing.id,activation_email_sent:sent,message:sent?"Nouveau lien envoyé.":"L'envoi a échoué. Vérifiez la configuration e-mail puis réessayez."},200,origin);
+   const existing=await DB.prepare("SELECT id,provider_id,is_active FROM partner_accounts WHERE application_id=? LIMIT 1").bind(app.id).first();
+   if(existing){
+    if(existing.is_active){
+     return json({success:true,status:"approved",partner_id:existing.id,account_active:true,message:"Cette candidature et son compte partenaire sont déjà activés."},200,origin);
     }
+    const raw=token();
+    await DB.prepare("UPDATE partner_activation_tokens SET expires_at=datetime('now','-1 second') WHERE partner_id=? AND used_at IS NULL").bind(existing.id).run();
+    await DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),existing.id,await sha(raw)).run();
+    const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
+    const sent=await mailTo(env,app.email,"Nouveau lien d'activation XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature est approuvée. Activez votre compte :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien expire dans 24 heures et ne peut être utilisé qu'une fois.</p>`);
+    return json({success:true,status:"approved",partner_id:existing.id,activation_email_sent:sent,message:sent?"Nouveau lien envoyé.":"Le compte existe, mais l'e-mail n'a pas pu être envoyé. Vérifiez Resend puis réessayez."},200,origin);
    }
    const providerId=uid(),partnerId=uid(),raw=token(),courier=/livraison|livreur|coursier|course/i.test(app.category+" "+app.specialty);
-   await DB.prepare(`INSERT INTO providers (id,full_name,business_name,phone,email,category,specialty,description,city,district,status,provider_type,is_available_for_delivery)
-    VALUES(?,?,?,?,?,?,?,?,?,?,'approved',?,0)`).bind(providerId,app.full_name,app.business_name,app.phone,app.email,app.category,app.specialty,app.description,app.city,app.district,courier?"courier":"professional").run();
-   await DB.prepare("INSERT INTO partner_accounts (id,application_id,provider_id,email,is_active) VALUES(?,?,?,?,0)").bind(partnerId,app.id,providerId,app.email.toLowerCase()).run();
-   await DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),partnerId,await sha(raw)).run();
-   await DB.prepare("UPDATE provider_applications SET status='approved' WHERE id=?").bind(app.id).run();
+   await DB.batch([
+    DB.prepare(`INSERT INTO providers (id,full_name,business_name,phone,email,category,specialty,description,city,district,status,provider_type,is_available_for_delivery)
+     VALUES(?,?,?,?,?,?,?,?,?,?,'approved',?,0)`).bind(providerId,app.full_name,app.business_name,app.phone,app.email,app.category,app.specialty,app.description,app.city,app.district,courier?"courier":"professional"),
+    DB.prepare("INSERT INTO partner_accounts (id,application_id,provider_id,email,is_active) VALUES(?,?,?,?,0)").bind(partnerId,app.id,providerId,app.email.toLowerCase()),
+    DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),partnerId,await sha(raw)),
+    DB.prepare("UPDATE provider_applications SET status='approved' WHERE id=?").bind(app.id)
+   ]);
    const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
    const sent=await mailTo(env,app.email,"Activez votre espace partenaire XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature a été approuvée. Activez votre compte en créant votre mot de passe :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien est valable 24 heures et ne peut être utilisé qu'une fois.</p>`);
    return json({success:true,status:"approved",provider_id:providerId,partner_id:partnerId,activation_email_sent:sent,message:sent?"Partenaire validé. Le lien d'activation a été envoyé.":"Partenaire validé, mais l'e-mail d'activation n'a pas pu être envoyé."},200,origin);
@@ -409,12 +415,13 @@ export default {
       }
       const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientSession=clientToken?await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
+      const requestStatus=providerId?"assigned":"pending";
       await env.DB.prepare(`INSERT INTO service_requests
         (id,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?, 'pending')`).bind(requestId,clientSession?.id||null,clientSession?.email||clean(b.email,180).toLowerCase()||null,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(requestId,clientSession?.id||null,clientSession?.email||clean(b.email,180).toLowerCase()||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,requestStatus).run();
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
-      return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
+      return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":((assignedName||assignedListing)?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
     }
 
     if (path === "/api/delivery/providers" && request.method === "GET") {
