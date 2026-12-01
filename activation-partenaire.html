@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1d31"><title>Activation partenaire — XWELIO SERVICES</title>
+<style>
+:root{color-scheme:light;--navy:#0b1d31;--gold:#c9a45c;--ink:#172536;--muted:#64748b;--line:#dbe2ea}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f4f6f8;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,480px);background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:0 16px 48px #0b1d3112}
+.brand{display:block;text-align:center;color:var(--navy);font-weight:800;letter-spacing:.12em;margin-bottom:26px}
+h1{font-size:25px;line-height:1.2;color:var(--navy);margin:0 0 8px;text-align:center}
+.intro{text-align:center;color:var(--muted);margin:0 0 24px}
+label{display:block;font-weight:650;margin:16px 0 7px}
+input{width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px}
+button{width:100%;margin-top:22px;min-height:50px;border:0;border-radius:10px;background:var(--navy);color:white;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}.status{margin:16px 0 0;text-align:center}.error{color:#b42318}.ok{color:#167647}
+a{color:var(--navy)}
+</style></head>
+<body><main>
+<a class="brand" href="/">XWELIO SERVICES</a>
+<h1>Activer mon compte partenaire</h1>
+<p class="intro">Choisissez votre mot de passe personnel pour accéder à votre espace professionnel.</p>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<form id="activationForm">
+<label for="password">Nouveau mot de passe *</label>
+<input id="password" type="password" minlength="10" autocomplete="new-password" required placeholder="10 caractères minimum">
+<label for="confirm">Confirmer le mot de passe *</label>
+<input id="confirm" type="password" minlength="10" autocomplete="new-password" required>
+<button id="submit" type="submit">Activer mon compte</button>
+</form>
+</main>
+<script>
+const API="https://xwelio-api.xwelio-services.workers.dev";
+const token=new URLSearchParams(location.search).get("token");
+const form=document.getElementById("activationForm"),status=document.getElementById("status"),button=document.getElementById("submit");
+if(!token){form.hidden=true;status.className="status error";status.textContent="Lien d'activation manquant. Ouvrez le lien reçu par e-mail.";}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();const password=document.getElementById("password").value,confirm=document.getElementById("confirm").value;
+ if(password!==confirm){status.className="status error";status.textContent="Les deux mots de passe ne correspondent pas.";return;}
+ if(password.length<10){status.className="status error";status.textContent="Le mot de passe doit contenir au moins 10 caractères.";return;}
+ button.disabled=true;status.className="status";status.textContent="Activation en cours…";
+ try{const r=await fetch(API+"/api/partners/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});const d=await r.json();if(!r.ok)throw Error(d.error||"Activation impossible.");
+ status.className="status ok";status.textContent="Votre compte est activé. Vous allez être redirigé vers votre espace partenaire.";
+ setTimeout(()=>location.href="/espace-partenaire.html",1200);
+ }catch(err){status.className="status error";status.textContent=err.message;button.disabled=false;}
+});
+</script></body></html>

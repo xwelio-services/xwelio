@@ -1,3 +1,4 @@
+import { handlePartnerRoute } from "./partner-routes.js";
 const ALLOWED_ORIGINS = [
   "https://xwelio-services.pages.dev",
   "https://xwelio.bj",
@@ -77,6 +78,8 @@ export default {
   if (path === "/" && request.method === "GET") return json({service:"XWELIO SERVICES API",status:"online",database:env.DB?"connected":"disconnected"},200,origin);
   if (!env.DB) return json({error:"Base D1 non connectée"},503,origin);
   try {
+    const partnerResponse = await handlePartnerRoute(request, env, url, origin);
+    if (partnerResponse) return partnerResponse;
 
     // Réseau public : professionnels validés + annuaire public référencé.
     // Les fiches d'annuaire restent distinctes des partenaires XWELIO et ne sont
@@ -234,8 +237,19 @@ export default {
 
     if (path.startsWith("/api/admin/")) {
       if(!env.ADMIN_TOKEN || request.headers.get("Authorization")!==`Bearer ${env.ADMIN_TOKEN}`) return json({error:"Accès refusé"},401,origin);
+      const assignMatch=path.startsWith("/api/admin/requests/") && path.endsWith("/assign") ? path.slice("/api/admin/requests/".length,-"/assign".length) : "";
+      if(assignMatch && request.method==="POST"){
+        const b=await readBody(request), providerId=clean(b?.provider_id,100);
+        if(!providerId) return json({error:"Choisissez un prestataire."},400,origin);
+        const provider=await env.DB.prepare("SELECT id,business_name,full_name,email,status FROM providers WHERE id=? AND status='approved'").bind(providerId).first();
+        if(!provider) return json({error:"Prestataire introuvable ou non approuvé."},404,origin);
+        const reqRow=await env.DB.prepare("SELECT id FROM service_requests WHERE id=?").bind(assignMatch).first();
+        if(!reqRow) return json({error:"Demande introuvable."},404,origin);
+        await env.DB.prepare("UPDATE service_requests SET provider_id=?,status='assigned' WHERE id=?").bind(providerId,assignMatch).run();
+        return json({success:true,status:"assigned",provider_id:providerId},200,origin);
+      }
       if(path==="/api/admin/providers" && request.method==="GET"){
-        const r=await env.DB.prepare("SELECT id,full_name,business_name,phone,category,specialty,city,district,provider_type,is_available_for_delivery,status FROM providers ORDER BY created_at DESC LIMIT 500").all(); return json({providers:r.results||[]},200,origin);
+        const r=await env.DB.prepare("SELECT id,full_name,business_name,phone,category,specialty,city,district,provider_type,is_available_for_delivery,status FROM providers WHERE status IN ('approved','suspended') ORDER BY created_at DESC LIMIT 500").all(); return json({providers:r.results||[]},200,origin);
       }
       if(path==="/api/admin/applications" && request.method==="GET"){
         const r=await env.DB.prepare("SELECT * FROM provider_applications ORDER BY created_at DESC LIMIT 300").all(); return json({applications:r.results||[]},200,origin);
