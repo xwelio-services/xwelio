@@ -59,3 +59,39 @@ INSERT OR IGNORE INTO directory_listings
 (id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
 SELECT
   'xw-dir-imprevu-024','L’IMPRÉVU','Appartements meublés','Hébergement','Établissement référencé à Ganhi.','+2290166974040','Cotonou','Ganhi','https://www.goafricaonline.com/bj/annuaire/residence','Disponibilité à confirmer','Annuaire public — disponibilité à confirmer',1,0;
+
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-gracealu-025','Ets Grâce Alu Bénin','Petits travaux','Menuiserie aluminium et vitrerie','Menuiserie aluminium, vitrerie, portes métalliques vitrées, murs rideaux et volets roulants.','+2290197482515','Cotonou',NULL,'https://www.connect.bj/fr/business/ets-grace-alu-benin/','Disponibilité à confirmer','Profil BConnect — coordonnées publiques, disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290197482515' OR lower(business_name)=lower('Ets Grâce Alu Bénin'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-iboukou-026','Sté IBOUKOU OLUWA','Petits travaux','Peinture bâtiment','Travaux de peinture bâtiment.','+2290197071865','Cotonou',NULL,'https://www.connect.bj/fr/business/ste-iboukou-oluwa/','Disponibilité à confirmer','Profil BConnect vérifié — disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290197071865' OR lower(business_name)=lower('Sté IBOUKOU OLUWA'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-francyl-027','FRANCYL PEINTURE','Petits travaux','Peinture bâtiment','Travaux de peinture bâtiment.','+2290151017731','Cotonou',NULL,'https://www.connect.bj/fr/business/francyl-peinture/','Disponibilité à confirmer','Profil BConnect vérifié — disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290151017731' OR lower(business_name)=lower('FRANCYL PEINTURE'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-ola-028','Ola Plomberie','Dépannage','Plomberie','Travaux et dépannage de plomberie.','+2290190746671','Cotonou',NULL,'https://www.connect.bj/fr/business/ola-plomberie/','Disponibilité à confirmer','Profil BConnect vérifié — disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290190746671' OR lower(business_name)=lower('Ola Plomberie'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-impeccable-029','Impeccable Froid','Dépannage','Climatisation et froid','Prestations de climatisation et froid.','+2290191494522','Cotonou',NULL,'https://www.connect.bj/fr/business/impeccable-froid/','Disponibilité à confirmer','Profil BConnect vérifié — disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290191494522' OR lower(business_name)=lower('Impeccable Froid'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-bhs-030','BHS Bâtiment, Habitation et Services','Petits travaux','Maçonnerie et travaux immobiliers','Exécution et suivi de travaux immobiliers et conseil en construction.','+2290195099715','Cotonou',NULL,'https://www.connect.bj/fr/business/bhs-batiment-habitation-et-services/','Disponibilité à confirmer','Profil BConnect vérifié — disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290195099715' OR lower(business_name)=lower('BHS Bâtiment, Habitation et Services'));
+
+INSERT OR IGNORE INTO directory_listings
+(id,business_name,category,specialty,description,phone,city,district,source_url,availability_status,verification_status,is_published,is_xwelio_partner)
+SELECT 'xw-dir-valery-031','Ets Valery Electricité','Dépannage','Électricité bâtiment','Travaux et dépannage électrique bâtiment.','+2290166515996','Cotonou',NULL,'https://www.connect.bj/fr/business/ets-valery-electricit%C3%A9/','Disponibilité à confirmer','Profil BConnect — coordonnées publiques, disponibilité à confirmer',1,0
+WHERE NOT EXISTS (SELECT 1 FROM directory_listings WHERE phone='+2290166515996' OR lower(business_name)=lower('Ets Valery Electricité'));
