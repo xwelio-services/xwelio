@@ -97,8 +97,12 @@ export async function handlePartnerRoute(request,env,url,origin){
   const requestId=path.slice("/api/partners/requests/".length);if(!requestId||requestId.includes("/"))return json({error:"Route introuvable."},404,origin);
   const b=await request.json().catch(()=>null),status=clean(b?.status,30);
   if(!["accepted","in_progress","completed"].includes(status))return json({error:"Statut non autorisé."},400,origin);
+  const row=await DB.prepare("SELECT customer_email,customer_name,category FROM service_requests WHERE id=? AND provider_id=?").bind(requestId,p.provider_id).first();
+  if(!row)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
   const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=?").bind(status,requestId,p.provider_id).run();
   if(!r.meta?.changes)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  const label=({accepted:"acceptée par le professionnel",in_progress:"en cours de réalisation",completed:"terminée"})[status];
+  if(row.customer_email)await mailTo(env,row.customer_email,"Mise à jour de votre demande XWELIO",`<p>Bonjour ${esc(row.customer_name)},</p><p>Votre demande « ${esc(row.category)} » est maintenant ${label}.</p><p>Retrouvez son suivi dans votre espace client XWELIO.</p>`);
   return json({success:true,status},200,origin);
  }
  if(path==="/api/partners/logout"&&method==="POST"){
