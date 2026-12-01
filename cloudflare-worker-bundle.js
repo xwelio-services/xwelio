@@ -1,4 +1,4 @@
-// Module partenaire intégré pour le déploiement direct dans Cloudflare.
+// Module partenaire et comptes clients intégré pour le déploiement direct dans Cloudflare.
 const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
 const clean=(v,n=2000)=>v==null?"":String(v).trim().slice(0,n);
@@ -26,7 +26,7 @@ async function partnerFor(req,env){
  WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND a.is_active=1 AND p.status='approved' LIMIT 1`).bind(await sha(t)).first();
 }
 function admin(req,env){return Boolean(env.ADMIN_TOKEN)&&req.headers.get("Authorization")===`Bearer ${env.ADMIN_TOKEN}`;}
-async function handlePartnerRoute(request,env,url,origin){
+export async function handlePartnerRoute(request,env,url,origin){
  const path=url.pathname,method=request.method,DB=env.DB;
  if(path==="/api/partners/apply"&&method==="POST"){
   if(!env.MEDIA_BUCKET)return json({error:"Le stockage R2 MEDIA_BUCKET n'est pas connecté."},503,origin);
@@ -93,6 +93,44 @@ async function handlePartnerRoute(request,env,url,origin){
  }
  if(path==="/api/partners/logout"&&method==="POST"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(t)await DB.prepare("DELETE FROM partner_sessions WHERE token_hash=?").bind(await sha(t)).run();
+  return json({success:true},200,origin);
+ }
+
+ if(path==="/api/clients/register"&&method==="POST"){
+  const b=await request.json().catch(()=>null),name=clean(b?.full_name,160),email=clean(b?.email,180).toLowerCase(),phone=clean(b?.phone,50),password=String(b?.password||"");
+  if(!name||!/^\\S+@\\S+\\.\\S+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
+  const exists=await DB.prepare("SELECT id FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  if(exists)return json({error:"Un compte existe déjà avec cette adresse e-mail. Connectez-vous."},409,origin);
+  const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
+  await DB.prepare("INSERT INTO client_accounts (id,full_name,email,phone,password_salt,password_hash,created_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
+  await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
+  return json({success:true,token:raw,client:{id,full_name:name,email,phone}},201,origin);
+ }
+ if(path==="/api/clients/login"&&method==="POST"){
+  const b=await request.json().catch(()=>null),email=clean(b?.email,180).toLowerCase(),password=String(b?.password||"");
+  const a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  if(!a||!a.password_salt||!a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
+  const p=await passwordHash(password,a.password_salt);if(p.hash!==a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
+  const raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
+  await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),a.id,await sha(raw),expires.expires_at).run();
+  return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
+ }
+ if(path==="/api/clients/me"&&method==="GET"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  return json({client:c},200,origin);
+ }
+ if(path==="/api/clients/requests"&&method==="GET"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide."},401,origin);
+  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
+  return json({requests:r.results||[]},200,origin);
+ }
+ if(path==="/api/clients/logout"&&method==="POST"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  if(t)await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(await sha(t)).run();
   return json({success:true},200,origin);
  }
  if(path.startsWith("/api/admin/")){
@@ -369,9 +407,11 @@ export default {
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
       }
+      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const clientSession=clientToken?await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
-        VALUES(?,?,?,?,?,?,?,?,?,'pending')`).bind(requestId,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
+        (id,customer_id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
+        VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')`).bind(requestId,clientSession?.id||null,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
       return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
