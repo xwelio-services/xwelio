@@ -98,7 +98,7 @@ export async function handlePartnerRoute(request,env,url,origin){
 
  if(path==="/api/clients/register"&&method==="POST"){
   const b=await request.json().catch(()=>null),name=clean(b?.full_name,160),email=clean(b?.email,180).toLowerCase(),phone=clean(b?.phone,50),password=String(b?.password||"");
-  if(!name||!/^\\S+@\\S+\\.\\S+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
+  if(!name||!/^\S+@\S+\.\S+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
   const exists=await DB.prepare("SELECT id FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(exists)return json({error:"Un compte existe déjà avec cette adresse e-mail. Connectez-vous."},409,origin);
   const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
@@ -186,6 +186,7 @@ export async function handlePartnerRoute(request,env,url,origin){
 
 return handlePartnerRoute;
 })();
+import { handlePartnerRoute } from "./partner-routes.js";
 const ALLOWED_ORIGINS = [
   "https://xwelio-services.pages.dev",
   "https://xwelio.bj",
@@ -407,7 +408,7 @@ export default {
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
       }
-      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientSession=clientToken?await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
       await env.DB.prepare(`INSERT INTO service_requests
         (id,customer_id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
