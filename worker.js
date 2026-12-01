@@ -38,7 +38,7 @@ const categoryKeywords = {
   "beaute bien etre": ["beaute","esthetique","massage","coiffure","spa","bien etre","salon de beaute"]
 };
 function directoryCategoryMatch(row, requested) {
-  const c = norm(requested);
+  const c = norm(requested).replace(/[&-]/g," ").replace(/\\s+/g," ").trim();
   if (!c || c === "tous") return true;
   const terms = categoryKeywords[c] || [c];
   const haystack = norm([row.category,row.specialty,row.description,row.business_name].filter(Boolean).join(" "));
