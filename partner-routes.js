@@ -17,8 +17,10 @@ async function mailTo(env,to,subject,html){
 }
 async function partnerFor(req,env){
  const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
- return env.DB.prepare(`SELECT a.id,a.email,a.provider_id,a.application_id,p.full_name,p.business_name,p.phone,p.category,p.specialty,p.city,p.district,p.description
+ return env.DB.prepare(`SELECT a.id,a.email,a.provider_id,a.application_id,p.full_name,p.business_name,p.phone,p.category,p.specialty,p.city,p.district,p.description,
+ app.rccm,app.ifu,app.business_address,app.categories_json,app.category_details_json
  FROM partner_sessions s JOIN partner_accounts a ON a.id=s.partner_id JOIN providers p ON p.id=a.provider_id
+ JOIN provider_applications app ON app.id=a.application_id
  WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND a.is_active=1 AND p.status='approved' LIMIT 1`).bind(await sha(t)).first();
 }
 function admin(req,env){return Boolean(env.ADMIN_TOKEN)&&req.headers.get("Authorization")===`Bearer ${env.ADMIN_TOKEN}`;}
