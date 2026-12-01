@@ -28,7 +28,8 @@ const categoryKeywords = {
   "assistance technique": ["assistance technique","informatique","ordinateur","computer","gsm","telephone","maintenance","reparation telephone"],
   "transport": ["transport","chauffeur","taxi","demenagement","vehicle"],
   "appartements meubles": ["hebergement","logement","appartement","hotel","meuble"],
-  "loisirs sorties": ["loisirs","restaurant","bar","evenement","tourisme"]
+  "loisirs sorties": ["loisirs","restaurant","bar","evenement","tourisme"],
+  "beaute bien etre": ["beaute","esthetique","massage","coiffure","spa","bien etre","salon de beaute"]
 };
 function directoryCategoryMatch(row, requested) {
   const c = norm(requested);
@@ -79,14 +80,25 @@ export default {
       const city = clean(url.searchParams.get("city"),100) || "";
       const detail = norm(url.searchParams.get("detail"));
       if (norm(category) === norm("Appartements meublés")) {
-        let sql = `SELECT id,title AS business_name,city,district,description,photo_url,price_amount,
-          price_period AS price_currency,contact_phone AS phone,'accommodation' AS record_type
+        let accommodationSql = `SELECT id,title AS business_name,city,district,description,photo_url,
+          price_amount,price_period AS price_currency,contact_phone AS phone,
+          'accommodation' AS record_type,'Partenaire logement' AS verification_status
           FROM accommodations WHERE is_published=1 AND is_available=1`;
-        const args=[];
-        if(city){sql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";args.push(city,city);}
-        if(detail){sql+=" AND lower(title || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";args.push(detail);}
-        const r=await env.DB.prepare(sql+" ORDER BY created_at DESC LIMIT 100").bind(...args).all();
-        return json({providers:r.results||[],count:(r.results||[]).length},200,origin);
+        const accommodationArgs=[];
+        if(city){accommodationSql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";accommodationArgs.push(city,city);}
+        if(detail){accommodationSql+=" AND lower(title || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";accommodationArgs.push(detail);}
+        const accommodationResult=await env.DB.prepare(accommodationSql+" ORDER BY created_at DESC LIMIT 100").bind(...accommodationArgs).all();
+        let directorySql=`SELECT id,business_name,city,district,description,photo_url,phone,
+          'directory' AS record_type,availability_status AS availability,
+          verification_status,is_xwelio_partner
+          FROM directory_listings
+          WHERE is_published=1 AND lower(category)=lower('Appartements meublés')`;
+        const directoryArgs=[];
+        if(city){directorySql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";directoryArgs.push(city,city);}
+        if(detail){directorySql+=" AND lower(business_name || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";directoryArgs.push(detail);}
+        const directoryResult=await env.DB.prepare(directorySql+" ORDER BY business_name LIMIT 1500").bind(...directoryArgs).all();
+        const providers=[...(accommodationResult.results||[]),...(directoryResult.results||[])];
+        return json({providers,count:providers.length,category,city:city||null},200,origin);
       }
 
       const [approvedResult, directoryResult] = await Promise.all([
@@ -178,9 +190,15 @@ export default {
           providerId=null; // une fiche publique n'est pas un partenaire affecté
         }
       } else if(providerId && norm(category)===norm("Appartements meublés")) {
-        const listing=await env.DB.prepare("SELECT id,title,city FROM accommodations WHERE id=? AND is_published=1 AND is_available=1").bind(providerId).first();
-        if(!listing) return json({error:"Ce logement n'est plus disponible. Actualisez la liste."},409,origin);
-        assignedListing=listing.title||"Logement sélectionné";
+        const accommodation=await env.DB.prepare("SELECT id,title,city FROM accommodations WHERE id=? AND is_published=1 AND is_available=1").bind(providerId).first();
+        if(accommodation){
+          assignedListing=accommodation.title||"Logement sélectionné";
+        } else {
+          const directoryListing=await env.DB.prepare("SELECT id,business_name,city FROM directory_listings WHERE id=? AND is_published=1 AND lower(category)=lower('Appartements meublés')").bind(providerId).first();
+          if(!directoryListing) return json({error:"Ce logement n'est plus référencé. Actualisez la liste."},409,origin);
+          requestedDirectoryName=directoryListing.business_name;
+          providerId=null;
+        }
       } else if(!providerId && norm(category)!==norm("Appartements meublés")){
         const match=delivery(category)
           ? await env.DB.prepare(`SELECT id,business_name,full_name FROM providers WHERE status='approved' AND provider_type='courier' AND is_available_for_delivery=1 AND lower(category)=lower(?) AND lower(city)=lower(?) ORDER BY created_at LIMIT 1`).bind(category,city).first()
