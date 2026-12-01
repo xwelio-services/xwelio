@@ -238,7 +238,7 @@ export default {
     if (path.startsWith("/api/admin/")) {
       if(!env.ADMIN_TOKEN || request.headers.get("Authorization")!==`Bearer ${env.ADMIN_TOKEN}`) return json({error:"Accès refusé"},401,origin);
       if(path==="/api/admin/providers" && request.method==="GET"){
-        const r=await env.DB.prepare("SELECT id,full_name,business_name,phone,category,specialty,city,district,provider_type,is_available_for_delivery,status FROM providers ORDER BY created_at DESC LIMIT 500").all(); return json({providers:r.results||[]},200,origin);
+        const r=await env.DB.prepare("SELECT id,full_name,business_name,phone,category,specialty,city,district,provider_type,is_available_for_delivery,status FROM providers WHERE status IN ('approved','suspended') ORDER BY created_at DESC LIMIT 500").all(); return json({providers:r.results||[]},200,origin);
       }
       if(path==="/api/admin/applications" && request.method==="GET"){
         const r=await env.DB.prepare("SELECT * FROM provider_applications ORDER BY created_at DESC LIMIT 300").all(); return json({applications:r.results||[]},200,origin);
