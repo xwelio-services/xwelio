@@ -395,10 +395,13 @@ export default {
         const accommodation=await env.DB.prepare("SELECT id,title,city FROM accommodations WHERE id=? AND is_published=1 AND is_available=1").bind(providerId).first();
         if(accommodation){
           assignedListing=accommodation.title||"Logement sélectionné";
+          fullDescription=[fullDescription,"Logement sélectionné : "+assignedListing].filter(Boolean).join("\n\n").slice(0,2500);
+          providerId=null; // un logement n'est pas un prestataire : ne pas placer son ID dans service_requests.provider_id
         } else {
           const directoryListing=await env.DB.prepare("SELECT id,business_name,city FROM directory_listings WHERE id=? AND is_published=1 AND lower(category)=lower('Appartements meublés')").bind(providerId).first();
           if(!directoryListing) return json({error:"Ce logement n'est plus référencé. Actualisez la liste."},409,origin);
           requestedDirectoryName=directoryListing.business_name;
+          fullDescription=[fullDescription,"Logement sélectionné : "+requestedDirectoryName].filter(Boolean).join("\n\n").slice(0,2500);
           providerId=null;
         }
       } else if(!providerId && norm(category)!==norm("Appartements meublés")){
