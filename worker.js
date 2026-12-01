@@ -220,9 +220,11 @@ export default {
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
       }
+      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const clientSession=clientToken?await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
-        VALUES(?,?,?,?,?,?,?,?,?,'pending')`).bind(requestId,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
+        (id,customer_id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
+        VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')`).bind(requestId,clientSession?.id||null,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
       return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
