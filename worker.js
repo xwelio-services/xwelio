@@ -1,3 +1,4 @@
+import { handlePartnerRoute } from "./partner-routes.js";
 const ALLOWED_ORIGINS = [
   "https://xwelio-services.pages.dev",
   "https://xwelio.bj",
@@ -77,6 +78,8 @@ export default {
   if (path === "/" && request.method === "GET") return json({service:"XWELIO SERVICES API",status:"online",database:env.DB?"connected":"disconnected"},200,origin);
   if (!env.DB) return json({error:"Base D1 non connectée"},503,origin);
   try {
+    const partnerResponse = await handlePartnerRoute(request, env, url, origin);
+    if (partnerResponse) return partnerResponse;
 
     // Réseau public : professionnels validés + annuaire public référencé.
     // Les fiches d'annuaire restent distinctes des partenaires XWELIO et ne sont
