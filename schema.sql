@@ -1,5 +1,7 @@
--- XWELIO SERVICES — schéma D1 initial.
--- À exécuter uniquement sur une base neuve. Ne jamais supprimer les tables de production.
+-- XWELIO SERVICES — schéma D1 de référence.
+-- Pour une base neuve : exécuter ce fichier, puis migrations/0002_client_accounts.sql
+-- et migrations/0003_partner_accounts.sql.
+-- Pour la base de production existante : ne pas réexécuter ce fichier et ne supprimer aucune table.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS providers (
@@ -34,12 +36,20 @@ CREATE TABLE IF NOT EXISTS provider_applications (
   city TEXT NOT NULL,
   district TEXT,
   description TEXT,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','under_review','approved','rejected')),
+  rccm TEXT,
+  business_address TEXT,
+  ifu TEXT,
+  categories_json TEXT,
+  category_details_json TEXT,
+  media_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS service_requests (
   id TEXT PRIMARY KEY,
+  customer_id TEXT,
+  customer_email TEXT,
   customer_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   category TEXT NOT NULL,
@@ -93,4 +103,5 @@ CREATE INDEX IF NOT EXISTS idx_directory_public ON directory_listings(is_publish
 CREATE INDEX IF NOT EXISTS idx_providers_public ON providers(status,category,city);
 CREATE INDEX IF NOT EXISTS idx_provider_applications_created ON provider_applications(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_service_requests_created ON service_requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_service_requests_customer ON service_requests(customer_id);
 CREATE INDEX IF NOT EXISTS idx_accommodations_public ON accommodations(is_published,is_available,city);
