@@ -105,7 +105,14 @@ export async function handlePartnerRoute(request,env,url,origin){
    }
    if(app.status==="approved"){
     const existing=await DB.prepare("SELECT id FROM partner_accounts WHERE application_id=?").bind(app.id).first();
-    if(existing)return json({success:true,status:"approved",partner_id:existing.id,message:"Candidature déjà validée."},200,origin);
+    if(existing){
+     const raw=token();
+     await DB.prepare("UPDATE partner_activation_tokens SET expires_at=datetime('now','-1 second') WHERE partner_id=? AND used_at IS NULL").bind(existing.id).run();
+     await DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),existing.id,await sha(raw)).run();
+     const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
+     const sent=await mailTo(env,app.email,"Nouveau lien d'activation XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature est approuvée. Activez votre compte :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien expire dans 24 heures et ne peut être utilisé qu'une fois.</p>`);
+     return json({success:true,status:"approved",partner_id:existing.id,activation_email_sent:sent,message:sent?"Nouveau lien envoyé.":"L'envoi a échoué. Vérifiez la configuration e-mail puis réessayez."},200,origin);
+    }
    }
    const providerId=uid(),partnerId=uid(),raw=token(),courier=/livraison|livreur|coursier|course/i.test(app.category+" "+app.specialty);
    await DB.prepare(`INSERT INTO providers (id,full_name,business_name,phone,email,category,specialty,description,city,district,status,provider_type,is_available_for_delivery)
