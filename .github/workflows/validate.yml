@@ -16,5 +16,6 @@ jobs:
         run: |
           node --check script.js
           node --check worker.js
+          node --check partner-routes.js
       - name: Check site files and API contracts
         run: node tests/smoke.mjs
