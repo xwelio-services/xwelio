@@ -82,10 +82,10 @@ export async function handlePartnerRoute(request,env,url,origin){
  }
  if(path.startsWith("/api/partners/requests/")&&method==="PATCH"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
-  const match=path.match(/^\\/api\\/partners\\/requests\\/([^/]+)$/);if(!match)return json({error:"Route introuvable."},404,origin);
+  const requestId=path.slice("/api/partners/requests/".length);if(!requestId||requestId.includes("/"))return json({error:"Route introuvable."},404,origin);
   const b=await request.json().catch(()=>null),status=clean(b?.status,30);
   if(!["accepted","in_progress","completed"].includes(status))return json({error:"Statut non autorisé."},400,origin);
-  const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=?").bind(status,match[1],p.provider_id).run();
+  const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=?").bind(status,requestId,p.provider_id).run();
   if(!r.meta?.changes)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
   return json({success:true,status},200,origin);
  }
