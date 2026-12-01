@@ -21,3 +21,9 @@ FedaPay n'est pas activé dans cette version. Le parcours conserve la demande et
 
 ## Données et disponibilité
 Les fiches de l'annuaire public ne sont pas assimilées à des partenaires XWELIO disponibles. Leur disponibilité doit être confirmée avant affectation.
+
+
+## Annuaire complémentaire
+- `imports/annuaire-lot-02.sql` contient un lot complémentaire de fiches issues d'annuaires publics. Il est idempotent et peut être exécuté dans D1 après contrôle des doublons.
+- Les fiches de cet import restent des références publiques : leur disponibilité doit être confirmée avant intervention. Elles ne deviennent pas des partenaires approuvés.
+- Les catégories « Beauté & bien-être » et « Appartements meublés » sont prises en charge dans le filtrage public. Les logements issus de l'annuaire public restent distincts des logements publiés directement par XWELIO.
