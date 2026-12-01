@@ -4,7 +4,7 @@ const ALLOWED_ORIGINS = [
   "https://www.xwelio.bj"
 ];
 const cors = origin => ({
-  "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+  "Access-Control-Allow-Origin": (ALLOWED_ORIGINS.includes(origin) || /^https:\/\/[a-z0-9-]+\.xwelio-services\.pages\.dev$/.test(origin)) ? origin : ALLOWED_ORIGINS[0],
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Vary": "Origin"
