@@ -264,12 +264,22 @@ export default {
         const r=await env.DB.prepare("SELECT * FROM service_requests ORDER BY created_at DESC LIMIT 300").all(); return json({requests:r.results||[]},200,origin);
       }
       if(path==="/api/admin/commissions" && request.method==="GET"){
-        const r=await env.DB.prepare("SELECT c.*,p.business_name,p.full_name,p.phone,s.reference,s.customer_name FROM provider_commissions c LEFT JOIN providers p ON p.id=c.provider_id LEFT JOIN service_requests s ON s.id=c.request_id ORDER BY c.created_at DESC LIMIT 500").all();
+        const r=await env.DB.prepare(`SELECT c.*,
+          c.service_request_id AS request_id,
+          c.gross_amount_fcfa AS amount_xof,
+          c.commission_amount_fcfa AS commission_xof,
+          c.provider_net_amount_fcfa AS provider_amount_xof,
+          c.commission_status AS status,
+          p.business_name,p.full_name,p.phone,s.reference,s.customer_name
+          FROM provider_commissions c
+          LEFT JOIN providers p ON p.id=c.provider_id
+          LEFT JOIN service_requests s ON s.id=c.service_request_id
+          ORDER BY c.created_at DESC LIMIT 500`).all();
         return json({commissions:r.results||[]},200,origin);
       }
       const paidMatch=path.match(/^\/api\/admin\/commissions\/([^/]+)\/paid$/);
       if(paidMatch && request.method==="PATCH"){
-        const r=await env.DB.prepare("UPDATE provider_commissions SET status='paid',paid_at=CURRENT_TIMESTAMP WHERE id=? AND status='due'").bind(paidMatch[1]).run();
+        const r=await env.DB.prepare("UPDATE provider_commissions SET commission_status='paid',payment_status='paid',paid_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND commission_status='due'").bind(paidMatch[1]).run();
         if(!r.meta?.changes)return json({error:"Commission introuvable ou déjà réglée."},404,origin);
         return json({success:true,status:"paid"},200,origin);
       }
