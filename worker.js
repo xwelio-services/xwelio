@@ -222,11 +222,15 @@ export default {
       }
       const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientSession=clientToken?await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(clientToken)).then(x=>[...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join(""))).first():null;
+      const amountRaw=b.amount_xof ?? b.amount_fcfa ?? b.amount ?? b.budget_fcfa;
+      const amountXof=Number(String(amountRaw ?? "").replace(/[^0-9]/g,""));
+      if(!Number.isSafeInteger(amountXof)||amountXof<1||amountXof>1000000000) return json({error:"Indiquez un montant valide en FCFA pour votre demande."},400,origin);
+      const commissionXof=Math.round(amountXof*0.15);
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,customer_id,customer_name,phone,category,specialty,description,city,district,provider_id,status)
-        VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')`).bind(requestId,clientSession?.id||null,customer,phone,category,detail||null,fullDescription,city,area,providerId).run();
+        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,clean(b.email,180)||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof).run();
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
-        `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
+        `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof.toLocaleString("fr-FR")} FCFA</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof.toLocaleString("fr-FR")} FCFA, due après prestation terminée</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
       return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
     }
 
@@ -258,6 +262,16 @@ export default {
       }
       if(path==="/api/admin/requests" && request.method==="GET"){
         const r=await env.DB.prepare("SELECT * FROM service_requests ORDER BY created_at DESC LIMIT 300").all(); return json({requests:r.results||[]},200,origin);
+      }
+      if(path==="/api/admin/commissions" && request.method==="GET"){
+        const r=await env.DB.prepare("SELECT c.*,p.business_name,p.full_name,p.phone,s.reference,s.customer_name FROM provider_commissions c LEFT JOIN providers p ON p.id=c.provider_id LEFT JOIN service_requests s ON s.id=c.request_id ORDER BY c.created_at DESC LIMIT 500").all();
+        return json({commissions:r.results||[]},200,origin);
+      }
+      const paidMatch=path.match(/^\/api\/admin\/commissions\/([^/]+)\/paid$/);
+      if(paidMatch && request.method==="PATCH"){
+        const r=await env.DB.prepare("UPDATE provider_commissions SET status='paid',paid_at=CURRENT_TIMESTAMP WHERE id=? AND status='due'").bind(paidMatch[1]).run();
+        if(!r.meta?.changes)return json({error:"Commission introuvable ou déjà réglée."},404,origin);
+        return json({success:true,status:"paid"},200,origin);
       }
       const courierMatch=path.match(/^\/api\/admin\/providers\/([^/]+)\/delivery-availability$/);
       if(courierMatch && request.method==="PATCH"){
