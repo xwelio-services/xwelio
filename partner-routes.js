@@ -10,6 +10,18 @@ async function passwordHash(password,saltHex){
  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);
  return {salt:[...salt].map(x=>x.toString(16).padStart(2,"0")).join(""),hash:[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")};
 }
+
+async function verifyClientPassword(password,saltHex,expectedHash){
+ if(!saltHex||!expectedHash||!/^(?:[0-9a-f]{2})+$/i.test(saltHex)||!/^[0-9a-f]{64}$/i.test(expectedHash))return false;
+ const salt=Uint8Array.from(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+ for(const iterations of [100000,210000]){
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
+  const actual=[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  if(actual===expectedHash.toLowerCase())return true;
+ }
+ return false;
+}
 async function mailTo(env,to,subject,html){
  if(!env.RESEND_API_KEY||!env.RESEND_FROM)return false;
  const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html})});
@@ -109,39 +121,47 @@ export async function handlePartnerRoute(request,env,url,origin){
 
  if(path==="/api/clients/register"&&method==="POST"){
   const b=await request.json().catch(()=>null),name=clean(b?.full_name,160),email=clean(b?.email,180).toLowerCase(),phone=clean(b?.phone,50),password=String(b?.password||"");
-  if(!name||!/^\S+@\S+\.\S+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
-  const exists=await DB.prepare("SELECT id FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
+  const exists=await DB.prepare("SELECT id FROM customer_accounts WHERE lower(email)=lower(?) UNION ALL SELECT id FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email,email).first();
   if(exists)return json({error:"Un compte existe déjà avec cette adresse e-mail. Connectez-vous."},409,origin);
   const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
-  await DB.prepare("INSERT INTO client_accounts (id,full_name,email,phone,password_salt,password_hash,created_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
-  await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
+  await DB.prepare("INSERT INTO customer_accounts (id,full_name,email,phone,password_salt,password_hash,is_active,created_at,updated_at) VALUES(?,?,?,?,?,?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
+  await DB.prepare("INSERT INTO customer_sessions (id,customer_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
   return json({success:true,token:raw,client:{id,full_name:name,email,phone}},201,origin);
  }
  if(path==="/api/clients/login"&&method==="POST"){
   const b=await request.json().catch(()=>null),email=clean(b?.email,180).toLowerCase(),password=String(b?.password||"");
-  const a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
-  if(!a||!a.password_salt||!a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
-  const p=await passwordHash(password,a.password_salt);if(p.hash!==a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
-  const raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
-  await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),a.id,await sha(raw),expires.expires_at).run();
+  if(!email||!password)return json({error:"Saisissez votre adresse e-mail et votre mot de passe."},400,origin);
+  let a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash,is_active,'customer' AS account_source FROM customer_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  if(a && Number(a.is_active)!==1)a=null;
+  if(!a)a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash,1 AS is_active,'client' AS account_source FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  if(!a||!await verifyClientPassword(password,a.password_salt,a.password_hash))return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
+  const raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first(),tokenHash=await sha(raw);
+  if(a.account_source==="customer"){
+   await DB.prepare("INSERT INTO customer_sessions (id,customer_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)").bind(uid(),a.id,tokenHash,expires.expires_at).run();
+  }else{
+   await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)").bind(uid(),a.id,tokenHash,expires.expires_at).run();
+  }
   return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
  }
  if(path==="/api/clients/me"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
-  const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  let c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(await sha(t)).first():null;
+  if(!c&&t)c=await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first();
   if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
   return json({client:c},200,origin);
  }
  if(path==="/api/clients/requests"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
-  const c=t?await DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  let c=t?await DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(await sha(t)).first():null;
+  if(!c&&t)c=await DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first();
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE lower(customer_email)=lower(?) ORDER BY created_at DESC LIMIT 200").bind(c.email).all();
+  const r=await DB.prepare("SELECT id,reference,customer_name,phone,category,specialty,description,city,district,provider_id,status,amount_xof,commission_xof,partner_status,payment_status,payment_method,created_at FROM service_requests WHERE customer_id=? OR lower(customer_email)=lower(?) ORDER BY created_at DESC LIMIT 200").bind(c.id,c.email).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
-  if(t)await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(await sha(t)).run();
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  if(t){const h=await sha(t);await DB.prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(h).run();await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(h).run();}
   return json({success:true},200,origin);
  }
  if(path.startsWith("/api/admin/")){
