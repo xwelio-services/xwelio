@@ -39,6 +39,71 @@ main{max-width:1040px;padding-top:34px}
 .empty-state{border:1px dashed #cbd5df;border-radius:15px;padding:28px;text-align:center;background:#fafcfd;color:var(--muted)}
 .empty-state strong{display:block;color:var(--navy);font-size:18px;margin-bottom:6px}
 @media(max-width:700px){main{width:min(100% - 28px,560px);padding-top:20px}.welcome{grid-template-columns:1fr;padding:23px}.welcome-actions button{flex:1}.overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.overview article{padding:12px 10px}.overview strong{font-size:20px}.overview small{font-size:11px}.cards{grid-template-columns:1fr}.nav-card{min-height:0}.request-facts{grid-template-columns:1fr 1fr}.request-facts div:last-child{grid-column:1/-1}}
+
+/* XWELIO CLIENT SPACE — professional green/gold refresh */
+:root{--navy:#103b2d;--ink:#18372d;--muted:#687b72;--line:#e1eae4;--soft:#f4f8f5;--gold:#a77a3d;--green:#087344;--deep:#075337}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{background:#f3f6f4;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+header{height:82px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 3px 14px rgba(16,59,45,.045)}
+.head-label{color:var(--deep);font-size:19px;letter-spacing:.015em}
+.brand{color:var(--deep)}
+main{width:min(100% - 36px,1120px);max-width:1120px;padding:30px 0 58px}
+.welcome{position:relative;overflow:hidden;isolation:isolate;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;background:linear-gradient(118deg,#064b35 0%,#087344 68%,#168052 100%);border-radius:22px;padding:34px 38px;box-shadow:0 14px 32px rgba(6,75,53,.16)}
+.welcome:after{content:"";position:absolute;z-index:-1;right:-80px;top:-160px;width:330px;height:330px;border:1px solid rgba(255,255,255,.22);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.035)}
+.welcome .eyebrow{color:#d7eee0;opacity:1;font-size:11px;letter-spacing:.18em}
+.welcome h2{font-size:clamp(27px,4vw,36px);letter-spacing:-.035em;font-weight:820}
+.welcome p{color:rgba(255,255,255,.88);font-size:15px}
+.welcome-actions button{border-radius:12px;padding:14px 19px;font-size:14px;box-shadow:0 5px 14px rgba(0,0,0,.08)}
+.welcome-actions .new-order{background:#fff;color:var(--deep);border:1px solid #fff}
+.overview{gap:14px;margin:0 0 20px}
+.overview article{border:1px solid var(--line);border-radius:17px;padding:19px 21px;box-shadow:0 5px 18px rgba(16,59,45,.045)}
+.overview small{color:var(--muted);font-size:12px;letter-spacing:.015em}
+.overview strong{color:var(--deep);font-size:29px;font-weight:820}
+.cards{gap:14px;margin:0 0 20px}
+.nav-card{position:relative;min-height:145px;border:1px solid var(--line);border-radius:17px;padding:20px;background:#fff;box-shadow:0 5px 18px rgba(16,59,45,.045);transition:transform .18s,border-color .18s,box-shadow .18s}
+.nav-card:hover,.nav-card.active{transform:translateY(-2px);border-color:#a9cdb8;box-shadow:0 10px 24px rgba(16,59,45,.09)}
+.nav-card.active{background:#f8fcf9}
+.nav-icon{width:46px;height:46px;border-radius:14px;background:#eaf4ed;color:var(--green)}
+.nav-card strong{color:var(--deep);font-size:16px;font-weight:780}
+.nav-card small{color:var(--muted);line-height:1.4}
+.panel{border:1px solid var(--line);border-radius:19px;padding:clamp(22px,3.5vw,32px);margin-top:17px;box-shadow:0 7px 22px rgba(16,59,45,.05)}
+.panel h2{color:var(--deep);font-size:23px;letter-spacing:-.025em;font-weight:800}
+.panel-intro{color:var(--muted)}
+label{color:#385447;font-size:13px;font-weight:720}
+input,select,textarea{border:1px solid #dce7df;border-radius:11px;background:#fff;color:var(--ink);font-size:14px;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#65a783;box-shadow:0 0 0 3px rgba(8,115,68,.11)}
+button.primary{background:var(--green);border-radius:11px;box-shadow:0 5px 13px rgba(8,115,68,.16)}
+button.primary:hover{background:var(--deep)}
+.request-item{border:1px solid var(--line);border-radius:16px;padding:19px;box-shadow:0 4px 15px rgba(16,59,45,.04)}
+.request-state{background:#eaf4ed;color:var(--deep)}
+.request-facts div{background:#f4f8f5;border:1px solid #e8efea}
+.request-facts strong{color:var(--deep)}
+.empty-state{border:1px dashed #cbded1;background:#f9fcfa;border-radius:16px;padding:32px 20px;color:var(--muted)}
+.empty-state strong{color:var(--deep)}
+.security-note{background:#f1f7f2;border:1px solid #e2eee5;color:#526b5e;border-radius:13px}
+.logout{background:#eef3f0!important;color:var(--deep)!important;border:1px solid #e1eae4!important}
+.success{background:#eff8f1;border-color:#b9dbc4}
+.ref{color:var(--deep)}
+.status{font-size:13px}
+@media(max-width:700px){
+ header{height:74px}
+ main{width:min(100% - 28px,560px);padding:19px 0 38px}
+ .welcome{grid-template-columns:1fr;padding:24px 21px;border-radius:18px}
+ .welcome h2{font-size:28px}
+ .welcome-actions{display:flex}
+ .welcome-actions button{width:100%}
+ .overview{gap:8px}
+ .overview article{padding:13px 10px;border-radius:13px}
+ .overview small{font-size:10px;line-height:1.25}
+ .overview strong{font-size:21px}
+ .cards{gap:9px}
+ .nav-card{padding:15px;border-radius:14px}
+ .panel{padding:20px 17px;border-radius:16px}
+ .panel h2{font-size:21px}
+ .request-item{padding:15px}
+}
+@media(max-width:380px){.overview strong{font-size:18px}.overview small{font-size:9px}}
+
 </style>
 </head>
 <body><header><div class="head-label">Espace personnel</div></header>
