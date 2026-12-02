@@ -1,3 +1,4 @@
+const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
 const clean=(v,n=2000)=>v==null?"":String(v).trim().slice(0,n);
 const esc=s=>clean(s,10000).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -36,7 +37,7 @@ async function partnerFor(req,env){
  WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND a.is_active=1 AND p.status='approved' LIMIT 1`).bind(await sha(t)).first();
 }
 function admin(req,env){return Boolean(env.ADMIN_TOKEN)&&req.headers.get("Authorization")===`Bearer ${env.ADMIN_TOKEN}`;}
-export async function handlePartnerRoute(request,env,url,origin){
+async function handlePartnerRoute(request,env,url,origin){
  const path=url.pathname,method=request.method,DB=env.DB;
  if(path==="/api/partners/apply"&&method==="POST"){
   if(!env.MEDIA_BUCKET)return json({error:"Le stockage R2 MEDIA_BUCKET n'est pas connecté."},503,origin);
@@ -214,6 +215,9 @@ export async function handlePartnerRoute(request,env,url,origin){
  }
  return null;
 }
+
+return handlePartnerRoute;
+})();
 
 const ALLOWED_ORIGINS = [
   "https://xwelio-services.pages.dev",
