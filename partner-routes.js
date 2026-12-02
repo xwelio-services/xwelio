@@ -133,13 +133,13 @@ export async function handlePartnerRoute(request,env,url,origin){
   return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
  }
  if(path==="/api/clients/me"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
   return json({client:c},200,origin);
  }
  if(path==="/api/clients/requests"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide."},401,origin);
   const r=await DB.prepare(`SELECT r.id,r.category,r.specialty,r.description,r.city,r.district,r.status,r.created_at,
@@ -176,7 +176,7 @@ export async function handlePartnerRoute(request,env,url,origin){
   return json({success:true,status:"disputed",message:"Votre signalement a été transmis à XWELIO SERVICES."},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   if(t)await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(await sha(t)).run();
   return json({success:true},200,origin);
  }
