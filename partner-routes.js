@@ -162,6 +162,19 @@ export async function handlePartnerRoute(request,env,url,origin){
   ]);
   return json({success:true,status:"due",message:"Confirmation enregistrée. La commission de XWELIO SERVICES est maintenant à régler."},200,origin);
  }
+ const disputeMatch=path.match(/^\/api\/clients\/requests\/([^/]+)\/dispute$/);
+ if(disputeMatch&&method==="POST"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  const b=await request.json().catch(()=>({})),reason=clean(b?.reason,1000);
+  if(!reason)return json({error:"Décrivez le problème rencontré."},400,origin);
+  const row=await DB.prepare("SELECT id,status FROM service_commissions WHERE request_id=? AND customer_id=? LIMIT 1").bind(disputeMatch[1],c.id).first();
+  if(!row)return json({error:"Demande ou commission introuvable."},404,origin);
+  if(!["pending_customer_confirmation","due"].includes(row.status))return json({error:"Cette demande ne peut plus être contestée depuis cet espace."},409,origin);
+  await DB.prepare("UPDATE service_commissions SET status='disputed',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(reason,row.id).run();
+  return json({success:true,status:"disputed",message:"Votre signalement a été transmis à XWELIO SERVICES."},200,origin);
+ }
  if(path==="/api/clients/logout"&&method==="POST"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
   if(t)await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(await sha(t)).run();
