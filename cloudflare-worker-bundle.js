@@ -374,8 +374,8 @@ export default {
     if ((path === "/api/bookings" || path === "/api/requests") && request.method === "POST") {
       const b=await readBody(request); if(!b) return json({error:"Données invalides"},400,origin);
       // Compatibilité avec les deux formats envoyés par les anciennes et nouvelles pages.
-      const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), city=clean(b.city,100), area=clean(b.area || b.district,200), details=clean(b.details || b.description,2500), when=clean(b.when,100);
-      if(!customer||!phone||!category||!city||!area||!details) return json({error:"Veuillez remplir tous les champs obligatoires."},400,origin);
+      const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), city=clean(b.city,100)||"À préciser", area=clean(b.area || b.district,200)||"À préciser", details=clean(b.details || b.description,2500), when=clean(b.when,100);
+      if(!customer||!phone||!category||!details) return json({error:"Veuillez renseigner votre nom, téléphone, catégorie et description du besoin."},400,origin);
       const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase();
       let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="";
       const extra=[when?`Moment souhaité : ${when}`:"",b.eventDate?`Date : ${clean(b.eventDate,40)}`:"",b.eventTime?`Heure : ${clean(b.eventTime,20)}`:"",b.guestCount?`Nombre de personnes : ${clean(b.guestCount,8)}`:"",b.bookingMode?`Mode : ${clean(b.bookingMode,40)}`:""].filter(Boolean).join("\n");
