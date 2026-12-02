@@ -23,10 +23,14 @@ async function verifyClientPassword(password,saltHex,expectedHash){
  }
  return false;
 }
+function brandedEmail(content){
+ const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
+ return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="${logo}" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong style="color:#102b46">XWELIO SERVICES</strong><br>Votre plateforme multiservices du quotidien au Bénin<br><a href="mailto:contact@xwelio.bj" style="color:#102b46">contact@xwelio.bj</a><br><a href="tel:+2290197340635" style="color:#102b46">+229 01 97 34 06 35</a><br><span style="font-size:11px;color:#8190a0">© 2026 XWELIO SERVICES · Bénin</span></td></tr></table></body></html>`;
+}
 async function mailTo(env,to,subject,html){
  if(!env.RESEND_API_KEY||!env.RESEND_FROM)return false;
- const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html})});
- if(!r.ok){console.error("Resend partner email",await r.text());return false;}return true;
+ const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html:brandedEmail(html)})});
+ if(!r.ok){console.error("Resend XWELIO SERVICES email",await r.text());return false;}return true;
 }
 async function partnerFor(req,env){
  const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
@@ -128,7 +132,10 @@ async function handlePartnerRoute(request,env,url,origin){
   const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
   await DB.prepare("INSERT INTO customer_accounts (id,full_name,email,phone,password_salt,password_hash,is_active,created_at,updated_at) VALUES(?,?,?,?,?,?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
   await DB.prepare("INSERT INTO customer_sessions (id,customer_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
-  return json({success:true,token:raw,client:{id,full_name:name,email,phone}},201,origin);
+  const site="https://xwelio.bj";
+  const welcomeHtml=`<h1 style="margin:0 0 16px;color:#102b46;font-size:25px">Bienvenue chez XWELIO SERVICES !</h1><p>Bonjour ${esc(name)},</p><p>Nous sommes heureux de vous accueillir sur <strong>XWELIO SERVICES</strong>, votre plateforme multiservices du quotidien au Bénin.</p><p>Votre compte vient d'être créé avec succès. Vous pouvez désormais vous connecter avec votre adresse e-mail et le mot de passe que vous avez choisi, puis découvrir les offres et services disponibles sur la plateforme.</p><p style="text-align:center;margin:28px 0"><a href="${site}/connexion.html?espace=client&amp;source=welcome" style="display:inline-block;padding:15px 24px;background:#286348;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:bold;letter-spacing:.3px">DÉCOUVRIR XWELIO SERVICES</a></p><p style="font-size:13px;color:#64748b">Ce bouton vous conduit à la page de connexion. Après connexion, vous pourrez parcourir toutes les offres de XWELIO SERVICES.</p>`;
+  const welcomeEmailSent=await mailTo(env,email,"Bienvenue chez XWELIO SERVICES",welcomeHtml);
+  return json({success:true,token:raw,client:{id,full_name:name,email,phone},welcome_email_sent:welcomeEmailSent},201,origin);
  }
  if(path==="/api/clients/login"&&method==="POST"){
   const b=await request.json().catch(()=>null),email=clean(b?.email,180).toLowerCase(),password=String(b?.password||"");
