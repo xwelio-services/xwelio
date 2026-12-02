@@ -8,7 +8,7 @@ const token=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toStrin
 async function passwordHash(password,saltHex){
  const salt=saltHex?Uint8Array.from(saltHex.match(/.{2}/g).map(x=>parseInt(x,16))):crypto.getRandomValues(new Uint8Array(16));
  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},key,256);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
  return {salt:[...salt].map(x=>x.toString(16).padStart(2,"0")).join(""),hash:[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")};
 }
 
@@ -16,7 +16,7 @@ async function verifyClientPassword(password,saltHex,expectedHash){
  if(!saltHex||!expectedHash||!/^(?:[0-9a-f]{2})+$/i.test(saltHex)||!/^[0-9a-f]{64}$/i.test(expectedHash))return false;
  const salt=Uint8Array.from(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));
  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- for(const iterations of [210000,100000]){
+ for(const iterations of [100000]){
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
   const actual=[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
   if(actual===expectedHash.toLowerCase())return true;
