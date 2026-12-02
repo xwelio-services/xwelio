@@ -104,7 +104,7 @@ async function handlePartnerRoute(request,env,url,origin){
   if(!name||!/^\S+@\S+\.\S+$/.test(email)||!phone||password.length<10)return json({error:"Renseignez tous les champs et choisissez un mot de passe de 10 caractères minimum."},400,origin);
   const exists=await DB.prepare("SELECT id FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(exists)return json({error:"Un compte existe déjà avec cette adresse e-mail. Connectez-vous."},409,origin);
-  const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
+  const id=uid(),p=await passwordHash(password),raw=token(),expires=await DB.prepare("SELECT datetime('now','+365 days') AS expires_at").first();
   await DB.prepare("INSERT INTO client_accounts (id,full_name,email,phone,password_salt,password_hash,created_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
   await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
   return json({success:true,token:raw,client:{id,full_name:name,email,phone}},201,origin);
@@ -114,21 +114,24 @@ async function handlePartnerRoute(request,env,url,origin){
   const a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(!a||!a.password_salt||!a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
   const p=await passwordHash(password,a.password_salt);if(p.hash!==a.password_hash)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
-  const raw=token(),expires=await DB.prepare("SELECT datetime('now','+30 days') AS expires_at").first();
+  const raw=token(),expires=await DB.prepare("SELECT datetime('now','+365 days') AS expires_at").first();
   await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),a.id,await sha(raw),expires.expires_at).run();
   return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
  }
  if(path==="/api/clients/me"&&method==="GET"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
-  const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone,s.id AS session_id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  await DB.prepare("UPDATE client_sessions SET expires_at=datetime('now','+365 days') WHERE id=?").bind(c.session_id).run();
+  delete c.session_id;
   return json({client:c},200,origin);
  }
  if(path==="/api/clients/requests"&&method==="GET"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
-  const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  const c=t?await DB.prepare("SELECT c.id,s.id AS session_id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
+  await DB.prepare("UPDATE client_sessions SET expires_at=datetime('now','+365 days') WHERE id=?").bind(c.session_id).run();
+  const r=await DB.prepare("SELECT id,reference,category,specialty,description,city,district,status,amount_xof,commission_xof,payment_status,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
