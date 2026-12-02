@@ -77,7 +77,7 @@ export async function handlePartnerRoute(request,env,url,origin){
  }
  if(path==="/api/partners/requests"&&method==="GET"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,customer_name,phone,category,specialty,description,city,district,status,created_at FROM service_requests WHERE provider_id=? ORDER BY created_at DESC LIMIT 200").bind(p.provider_id).all();
+  const r=await DB.prepare("SELECT id,reference,customer_name,phone,category,specialty,description,city,district,status,amount_xof,commission_xof,partner_status,payment_status,created_at FROM service_requests WHERE provider_id=? ORDER BY created_at DESC LIMIT 200").bind(p.provider_id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path.startsWith("/api/partners/requests/")&&method==="PATCH"){
@@ -85,8 +85,21 @@ export async function handlePartnerRoute(request,env,url,origin){
   const requestId=path.slice("/api/partners/requests/".length);if(!requestId||requestId.includes("/"))return json({error:"Route introuvable."},404,origin);
   const b=await request.json().catch(()=>null),status=clean(b?.status,30);
   if(!["accepted","in_progress","completed"].includes(status))return json({error:"Statut non autorisé."},400,origin);
-  const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=?").bind(status,requestId,p.provider_id).run();
-  if(!r.meta?.changes)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  const row=await DB.prepare("SELECT id,amount_xof,commission_xof,status FROM service_requests WHERE id=? AND provider_id=?").bind(requestId,p.provider_id).first();
+  if(!row)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  if(row.status==="completed" && status!=="completed")return json({error:"Une prestation terminée ne peut pas être rouverte."},409,origin);
+  if(status==="completed"){
+    if(!Number.isSafeInteger(Number(row.amount_xof))||Number(row.amount_xof)<=0)return json({error:"Le montant client manque sur cette réservation. Contactez l'administration."},409,origin);
+    const gross=Number(row.amount_xof),commission=Number(row.commission_xof)||Math.round(gross*0.15),providerAmount=gross-commission;
+    await DB.batch([
+      DB.prepare("UPDATE service_requests SET status='completed',partner_status='completed',commission_xof=?,completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(commission,requestId,p.provider_id),
+      DB.prepare("INSERT OR IGNORE INTO provider_commissions (id,request_id,provider_id,amount_xof,commission_xof,provider_amount_xof,status) VALUES(?,?,?,?,?,?,'due')").bind(uid(),requestId,p.provider_id,gross,commission,providerAmount)
+    ]);
+    return json({success:true,status,commission_xof:commission,provider_amount_xof:providerAmount,commission_status:"due"},200,origin);
+  }
+  const acceptedAt=status==="accepted"?"accepted_at=COALESCE(accepted_at,CURRENT_TIMESTAMP),":"";
+  const r=await DB.prepare("UPDATE service_requests SET status=?,partner_status=?, "+acceptedAt+" updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(status,status,requestId,p.provider_id).run();
+  if(!r.meta?.changes)return json({error:"Impossible de mettre à jour cette demande."},409,origin);
   return json({success:true,status},200,origin);
  }
  if(path==="/api/partners/logout"&&method==="POST"){
