@@ -6,84 +6,16 @@
 <meta name="theme-color" content="#f4f6f8">
 <title>Espace client — XWELIO SERVICES</title>
 <style>
-:root{--navy:#0b1d31;--gold:#c9a45c;--ink:#172536;--muted:#64748b;--line:#dbe2ea}
-*{box-sizing:border-box}
-body{margin:0;background:#f4f6f8;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:20px}
-header,main{max-width:900px;margin:auto}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;min-height:48px}
-.back{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;text-decoration:none;color:var(--navy);font-size:26px;line-height:1;background:#fff}
-.brand{font-weight:850;letter-spacing:.12em;color:var(--navy);text-decoration:none}
-button{border:0;border-radius:9px;background:var(--navy);color:#fff;padding:12px 18px;font:inherit;font-weight:750;cursor:pointer}
-button:disabled{opacity:.6}
-.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,28px);margin-bottom:18px}
-h1{color:var(--navy);margin:0;font-size:clamp(25px,4vw,32px)}
-h2{color:var(--navy);margin:0 0 20px;font-size:21px}
-.muted{color:var(--muted)}
-.account{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.account-name{font-weight:700;color:var(--navy)}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
-.field{display:flex;flex-direction:column;gap:6px}
-.field.full{grid-column:1/-1}
-label{font-weight:650;color:#34485d}
-input,select,textarea{width:100%;min-height:49px;border:1px solid var(--line);border-radius:9px;padding:11px 12px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
-input[readonly]{background:#f4f6f8;color:#526174}
-textarea{min-height:110px}
-.status{margin-top:14px;min-height:22px}
-.error{color:#b42318}
-.success{display:none;background:#eef7f1;border:1px solid #b8dec7;border-radius:12px;padding:18px;margin-top:18px}
-.success.show{display:block}
-.ref{font-size:24px;font-weight:850;color:var(--navy)}
-.request-list{display:grid;gap:12px}
-.request-item{border:1px solid var(--line);border-radius:10px;padding:15px}
-.request-item strong{color:var(--navy)}
-.request-meta{color:var(--muted);font-size:14px;margin-top:5px}
-.hidden{display:none!important}
-@media(max-width:620px){body{padding:14px}.grid{grid-template-columns:1fr}.field.full{grid-column:auto}header{margin-bottom:16px}.brand{font-size:13px;letter-spacing:.08em}}
+:root{--navy:#102b46;--ink:#172b40;--muted:#64748b;--line:#e1e8ef;--soft:#f4f7fa}*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}header{height:86px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;padding:12px 20px}.brand{font-weight:850;letter-spacing:.08em;color:var(--navy);text-decoration:none}.brand img{display:block;max-width:190px;max-height:62px;object-fit:contain}main{width:min(100% - 32px,900px);margin:auto;padding:26px 0 56px}.page-title{text-align:center;color:var(--navy);font-size:clamp(28px,5vw,38px);font-weight:850;letter-spacing:.045em;margin:0 0 24px}.welcome{background:linear-gradient(135deg,#102b46,#1c4568);color:#fff;border-radius:20px;padding:28px clamp(20px,4vw,36px);margin-bottom:22px;box-shadow:0 12px 28px #102b4618}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.78}.welcome h2{font-size:clamp(24px,4vw,32px);line-height:1.2;margin:8px 0 6px;color:#fff}.welcome p{margin:0;color:#e3ebf2}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.nav-card{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;min-height:174px;display:flex;flex-direction:column;gap:12px;cursor:pointer;color:var(--ink);box-shadow:0 5px 18px #102b4608}.nav-card:hover,.nav-card.active{border-color:#9fb4c8;box-shadow:0 10px 24px #102b4612}.nav-icon{width:48px;height:48px;border-radius:14px;background:#edf3f8;color:var(--navy);display:grid;place-items:center}.nav-icon svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nav-card strong{font-size:17px;color:var(--navy)}.nav-card small{font-size:13px;color:var(--muted)}.panel{display:none;background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,30px);margin-top:20px;box-shadow:0 7px 22px #102b4608}.panel.active{display:block}.panel h2{font-size:23px;color:var(--navy);margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-weight:650;color:#34485d}input,select,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)}input[readonly]{background:#f4f6f8}textarea{min-height:110px}button.primary{border:0;border-radius:10px;background:var(--navy);color:#fff;padding:13px 20px;font:inherit;font-weight:750;cursor:pointer}button:disabled{opacity:.6}.request-list{display:grid;gap:12px}.request-item{border:1px solid var(--line);border-radius:13px;padding:16px}.request-item strong{color:var(--navy)}.request-meta{color:var(--muted);font-size:13px;margin-top:7px}.status{margin:12px 0 0;min-height:22px}.error{color:#b42318}.success{display:none;background:#eef7f1;border:1px solid #b8dec7;border-radius:12px;padding:18px;margin-top:18px}.success.show{display:block}.ref{font-size:24px;font-weight:850;color:var(--navy)}.security-note{background:var(--soft);padding:15px;border-radius:12px;color:var(--muted);margin-bottom:16px}.logout-wrap{display:flex;justify-content:center;padding:30px 0 4px}.logout{background:#edf1f5!important;color:var(--navy)!important}.hidden{display:none!important}@media(max-width:700px){main{width:min(100% - 28px,560px);padding-top:22px}.cards{grid-template-columns:1fr;gap:12px}.nav-card{min-height:0;display:grid;grid-template-columns:48px 1fr;align-items:center;column-gap:14px;padding:16px}.nav-card .nav-icon{grid-row:span 2}.nav-card small{grid-column:2}.grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
 </style>
 </head>
-<body>
-<header>
-<a class="back" href="/" aria-label="Retour au choix des espaces">‹</a>
-<a class="brand" href="/">XWELIO SERVICES</a>
-<button id="logout" type="button" class="hidden">Déconnexion</button>
-</header>
-<main id="clientMain" class="hidden">
-<section class="panel account">
-<div><h1>Espace client</h1><div id="clientName" class="account-name"></div></div>
-<div id="clientEmail" class="muted"></div>
-</section>
-<section class="panel">
-<h2>Nouvelle demande</h2>
-<form id="requestForm">
-<div class="grid">
-<div class="field"><label for="name">Nom complet *</label><input id="name" name="name" autocomplete="name" required readonly></div>
-<div class="field"><label for="phone">Téléphone *</label><input id="phone" name="phone" type="tel" autocomplete="tel" required readonly></div>
-<div class="field"><label for="service">Service souhaité *</label><select id="service" name="service" required><option value="">Choisir un service</option><option>Dépannage</option><option>Nettoyage</option><option>Livraison</option><option>Courses</option><option>Petits travaux</option><option>Assistance technique</option><option>Transport</option><option>Loisirs & sorties</option><option>Beauté & bien-être</option><option>Appartements meublés</option><option>Autres services</option></select></div>
-<div class="field"><label for="serviceDetail">Prestation souhaitée</label><input id="serviceDetail" name="serviceDetail" placeholder="Ex. plomberie, ménage…"></div>
-<div class="field"><label for="city">Commune *</label><input id="city" name="city" list="communes" required placeholder="Ex. Cotonou"><datalist id="communes"><option>Cotonou</option><option>Abomey-Calavi</option><option>Porto-Novo</option><option>Ouidah</option><option>Sèmè-Podji</option><option>Parakou</option><option>Bohicon</option><option>Abomey</option><option>Lokossa</option><option>Natitingou</option><option>Djougou</option></datalist></div>
-<div class="field"><label for="area">Quartier / repère *</label><input id="area" name="area" required></div>
-<div class="field"><label for="when">Moment souhaité</label><select id="when" name="when"><option>Dès que possible</option><option>Aujourd’hui</option><option>Demain</option><option>À une date à convenir</option></select></div>
-<div class="field"><label for="provider">Professionnel (facultatif)</label><select id="provider" name="provider"><option value="">Attribution par XWELIO</option></select></div>
-<div class="field full"><label for="details">Description du besoin *</label><textarea id="details" name="details" required placeholder="Décrivez votre besoin…"></textarea></div>
-</div>
-<button id="send" type="submit">Envoyer la demande</button>
-<p id="status" class="status" role="status" aria-live="polite"></p>
-</form>
-<div id="success" class="success">
-<strong>Demande enregistrée</strong>
-<p>Référence :</p><div id="reference" class="ref"></div>
-<p id="assigned"></p>
-<p>Votre demande est transmise à XWELIO pour vérification et attribution. Aucun paiement n'a été effectué.</p>
-<button type="button" id="newRequest">Nouvelle demande</button>
-</div>
-</section>
-<section class="panel">
-<h2>Mes demandes</h2>
-<div id="myRequests" class="request-list"><p class="muted">Chargement…</p></div>
-<p id="requestsStatus" class="status" role="status" aria-live="polite"></p>
-</section>
-</main>
-<script>
+<body><header><a class="brand" href="/" aria-label="XWELIO SERVICES"><img src="/assets/logo-xwelio.png" alt="XWELIO SERVICES" onerror="this.style.display='none';this.parentElement.textContent='XWELIO SERVICES'"></a></header>
+<main id="clientMain" class="hidden"><h1 class="page-title">ESPACE PERSONNEL</h1><section class="welcome"><div class="eyebrow">Votre espace client</div><h2 id="clientName">Bonjour</h2><p>Retrouvez vos informations et suivez toutes vos demandes XWELIO.</p></section>
+<nav class="cards"><button class="nav-card active" type="button" data-panel="profilePanel"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><strong>Mes coordonnées personnelles</strong><small>Consulter vos informations de contact</small></button><button class="nav-card" type="button" data-panel="requestsPanel"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 4h8M8 2h8v4H8zM6 4H4v18h16V4h-2M8 11h8M8 15h8"/></svg></span><strong>Mes demandes</strong><small>Consulter vos demandes et leur avancement</small></button><button class="nav-card" type="button" data-panel="securityPanel"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/></svg></span><strong>Compte et sécurité</strong><small>Informations du compte et protection de l'accès</small></button></nav>
+<section id="profilePanel" class="panel active"><h2>Mes coordonnées personnelles</h2><div class="grid"><div class="field"><label>Nom complet</label><input id="profileName" readonly></div><div class="field"><label>Adresse e-mail</label><input id="profileEmail" readonly></div><div class="field"><label>Téléphone</label><input id="profilePhone" readonly></div></div></section>
+<section id="requestsPanel" class="panel"><h2>Mes demandes</h2><p class="muted">Retrouvez ici vos demandes et leur état d’avancement.</p><div id="myRequests" class="request-list"><p class="muted">Chargement…</p></div><p id="requestsStatus" class="status" role="status"></p><hr style="border:0;border-top:1px solid var(--line);margin:24px 0"><h2>Faire une nouvelle demande</h2>
+<form id="requestForm"><div class="grid"><div class="field"><label for="name">Nom complet *</label><input id="name" name="name" required readonly></div><div class="field"><label for="phone">Téléphone *</label><input id="phone" name="phone" type="tel" required readonly></div><div class="field"><label for="service">Service souhaité *</label><select id="service" name="service" required><option value="">Choisir un service</option><option>Dépannage</option><option>Nettoyage</option><option>Livraison</option><option>Courses</option><option>Petits travaux</option><option>Assistance technique</option><option>Transport</option><option>Loisirs & sorties</option><option>Beauté & bien-être</option><option>Appartements meublés</option><option>Autres services</option></select></div><div class="field"><label for="serviceDetail">Prestation souhaitée</label><input id="serviceDetail" name="serviceDetail"></div><div class="field"><label for="city">Commune *</label><input id="city" name="city" required placeholder="Ex. Cotonou"></div><div class="field"><label for="area">Quartier / repère *</label><input id="area" name="area" required></div><div class="field"><label for="when">Moment souhaité</label><select id="when" name="when"><option>Dès que possible</option><option>Aujourd’hui</option><option>Demain</option><option>À une date à convenir</option></select></div><div class="field"><label for="provider">Professionnel (facultatif)</label><select id="provider" name="provider"><option value="">Attribution par XWELIO</option></select></div><div class="field full"><label for="details">Description du besoin *</label><textarea id="details" name="details" required></textarea></div></div><button id="send" class="primary" type="submit">Envoyer la demande</button><p id="status" class="status" role="status"></p></form><div id="success" class="success"><strong>Demande enregistrée</strong><p>Référence :</p><div id="reference" class="ref"></div><p id="assigned"></p><button type="button" id="newRequest" class="primary">Faire une autre demande</button></div></section>
+<section id="securityPanel" class="panel"><h2>Compte et sécurité</h2><div class="security-note">Votre espace reste connecté sur cet appareil jusqu’à votre déconnexion volontaire. Ne partagez jamais votre mot de passe.</div><div class="field"><label>Adresse e-mail du compte</label><input id="securityEmail" readonly></div></section><div class="logout-wrap"><button id="logout" class="primary logout" type="button">Me déconnecter</button></div></main><script>
 const API="https://xwelio-api.xwelio-services.workers.dev",KEY="xwelioClientToken";
 const saved=localStorage.getItem(KEY);if(!saved&&sessionStorage.getItem(KEY)){localStorage.setItem(KEY,sessionStorage.getItem(KEY));sessionStorage.removeItem(KEY);}
 let clientPhone="";
@@ -93,7 +25,7 @@ const auth=()=>({"Authorization":"Bearer "+token()});
 const status=(m,k="")=>{$("status").textContent=m;$("status").className="status "+k;};
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{...(options.headers||{}),...auth()}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Une erreur est survenue.");return d;}
 async function loadRequests(){const d=await api("/api/clients/requests");const list=$("myRequests");list.innerHTML="";const requests=d.requests||[];if(!requests.length){list.innerHTML='<p class="muted">Aucune demande enregistrée.</p>';return;}requests.forEach(x=>{const card=document.createElement("article");card.className="request-item";const title=document.createElement("strong");title.textContent=[x.category,x.specialty].filter(Boolean).join(" · ");const details=document.createElement("div");details.textContent=x.description||"";const meta=document.createElement("div");meta.className="request-meta";meta.textContent=[x.city,x.district,"Statut : "+(x.status||"en attente"),x.created_at].filter(Boolean).join(" · ");card.append(title,details,meta);list.append(card);});}
-async function init(){if(!token()){location.replace("/connexion.html?espace=client");return;}try{const d=await api("/api/clients/me"),c=d.client||{};$("clientName").textContent=c.full_name||"";$("clientEmail").textContent=c.email||"";clientPhone=c.phone||"";$("name").value=c.full_name||"";$("phone").value=clientPhone;$("clientMain").classList.remove("hidden");$("logout").classList.remove("hidden");await loadRequests();}catch(e){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);location.replace("/connexion.html?espace=client");}}
+document.querySelectorAll(".nav-card").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".nav-card").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===btn.dataset.panel));}));\nasync function init(){if(!token()){location.replace("/connexion.html?espace=client");return;}try{const d=await api("/api/clients/me"),c=d.client||{};$("clientName").textContent="Bonjour "+(c.full_name||"");$("profileName").value=c.full_name||"";$("profileEmail").value=c.email||"";$("profilePhone").value=c.phone||"";$("securityEmail").value=c.email||"";clientPhone=c.phone||"";$("name").value=c.full_name||"";$("phone").value=clientPhone;$("clientMain").classList.remove("hidden");await loadRequests();}catch(e){if(String(e.message).includes("Session client invalide")){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);location.replace("/connexion.html?espace=client");return;}$("clientMain").classList.remove("hidden");$("requestsStatus").textContent=e.message;$("requestsStatus").classList.add("error");}}
 async function providers(){const category=$("service").value,city=$("city").value,s=$("provider");s.innerHTML='<option value="">Attribution par XWELIO</option>';if(!category)return;try{const q=new URLSearchParams({category,city});const r=await fetch(API+"/api/providers?"+q),d=await r.json();if(!r.ok)throw Error();(d.providers||[]).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=(p.business_name||p.full_name||"Professionnel")+" — "+[p.city,p.district].filter(Boolean).join(", ")+(p.record_type==="directory"?" · disponibilité à confirmer":"");s.append(o);});}catch{}}
 $("service").addEventListener("change",providers);$("city").addEventListener("change",providers);
 form.addEventListener("submit",async e=>{e.preventDefault();if(!form.reportValidity())return;const b=$("send");b.disabled=true;b.textContent="Envoi en cours…";status("Enregistrement…");try{const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json",...auth()},body:JSON.stringify(Object.fromEntries(new FormData(form)))});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.error||"Impossible d'enregistrer la demande.");$("reference").textContent=d.reference;$("assigned").textContent=d.assignedProvider||"Attribution à confirmer";form.classList.add("hidden");$("success").classList.add("show");b.disabled=false;b.textContent="Envoyer la demande";status("");await loadRequests();}catch(err){status(err.message,"error");b.disabled=false;b.textContent="Envoyer la demande";}});
