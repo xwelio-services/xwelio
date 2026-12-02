@@ -16,7 +16,7 @@ async function verifyClientPassword(password,saltHex,expectedHash){
  if(!saltHex||!expectedHash||!/^(?:[0-9a-f]{2})+$/i.test(saltHex)||!/^[0-9a-f]{64}$/i.test(expectedHash))return false;
  const salt=Uint8Array.from(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));
  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
- for(const iterations of [100000,210000]){
+ for(const iterations of [210000,100000]){
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,256);
   const actual=[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
   if(actual===expectedHash.toLowerCase())return true;
@@ -157,7 +157,7 @@ async function handlePartnerRoute(request,env,url,origin){
   let c=t?await DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(await sha(t)).first():null;
   if(!c&&t)c=await DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first();
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,reference,customer_name,phone,category,specialty,description,city,district,provider_id,status,amount_xof,commission_xof,partner_status,payment_status,payment_method,created_at FROM service_requests WHERE customer_id=? OR lower(customer_email)=lower(?) ORDER BY created_at DESC LIMIT 200").bind(c.id,c.email).all();
+  const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.status,s.amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.payment_method,s.created_at,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? OR lower(s.customer_email)=lower(?) ORDER BY s.created_at DESC LIMIT 200").bind(c.id,c.email).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
