@@ -136,7 +136,7 @@ export async function handlePartnerRoute(request,env,url,origin){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,reference,category,specialty,description,city,district,status,created_at FROM service_requests WHERE lower(customer_email)=lower(?) ORDER BY created_at DESC LIMIT 200").bind(c.email).all();
+  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE lower(customer_email)=lower(?) ORDER BY created_at DESC LIMIT 200").bind(c.email).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
