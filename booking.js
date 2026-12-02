@@ -17,7 +17,7 @@ const details={
 const form=$("bookingForm"), service=$("service"), city=$("city"), district=$("district"), detail=$("detail"), provider=$("provider"), hint=$("providerHint"), result=$("bookingResult"), submit=$("submitBooking");
 if(form && !$("amount_xof")){
  const wrap=document.createElement("label");wrap.className="field";wrap.innerHTML='<span>Montant proposé pour la prestation (FCFA) *</span><input id="amount_xof" name="amount_xof" type="number" min="1" max="1000000000" step="1" inputmode="numeric" placeholder="Ex. 20000" required><small>Vous indiquez le montant que vous proposez. La commission XWELIO de 15 % est calculée après confirmation de la prestation terminée.</small>';
- const submitArea=submit?.closest(".form-actions")||submit?.parentElement||form;form.insertBefore(wrap,submitArea);
+ if(submit?.parentElement)submit.parentElement.insertBefore(wrap,submit);else form.append(wrap);
 }
 let requestToken=0;
 function message(t,err=false){result.textContent=t;result.className="status"+(err?" error":"");}
