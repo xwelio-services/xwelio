@@ -77,7 +77,10 @@ export async function handlePartnerRoute(request,env,url,origin){
  }
  if(path==="/api/partners/requests"&&method==="GET"){
   const p=await partnerFor(request,env);if(!p)return json({error:"Session invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,customer_name,phone,category,specialty,description,city,district,status,created_at FROM service_requests WHERE provider_id=? ORDER BY created_at DESC LIMIT 200").bind(p.provider_id).all();
+  const r=await DB.prepare(`SELECT r.id,r.customer_name,r.phone,r.category,r.specialty,r.description,r.city,r.district,r.status,r.created_at,
+ c.amount_total AS reported_amount,c.commission_rate,c.commission_amount,c.partner_net_amount,c.status AS commission_status
+ FROM service_requests r LEFT JOIN service_commissions c ON c.request_id=r.id
+ WHERE r.provider_id=? ORDER BY r.created_at DESC LIMIT 200`).bind(p.provider_id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path.startsWith("/api/partners/requests/")&&method==="PATCH"){
@@ -85,8 +88,24 @@ export async function handlePartnerRoute(request,env,url,origin){
   const requestId=path.slice("/api/partners/requests/".length);if(!requestId||requestId.includes("/"))return json({error:"Route introuvable."},404,origin);
   const b=await request.json().catch(()=>null),status=clean(b?.status,30);
   if(!["accepted","in_progress","completed"].includes(status))return json({error:"Statut non autorisé."},400,origin);
-  const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=?").bind(status,requestId,p.provider_id).run();
-  if(!r.meta?.changes)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  if(status==="completed"){
+   const amount=Math.round(Number(b?.amount));
+   if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Indiquez le montant réellement payé par le client en FCFA."},400,origin);
+   const item=await DB.prepare("SELECT id,customer_id,status FROM service_requests WHERE id=? AND provider_id=? LIMIT 1").bind(requestId,p.provider_id).first();
+   if(!item)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+   if(!["accepted","in_progress"].includes(item.status))return json({error:"Cette demande ne peut pas être déclarée terminée dans son état actuel."},409,origin);
+   const existing=await DB.prepare("SELECT id FROM service_commissions WHERE request_id=? LIMIT 1").bind(requestId).first();
+   if(existing)return json({error:"Le montant de cette prestation a déjà été déclaré."},409,origin);
+   const rate=15,commission=Math.round(amount*rate/100),partnerNet=amount-commission,id=uid();
+   const commissionStatus=item.customer_id?"pending_customer_confirmation":"pending_admin_confirmation";
+   await DB.batch([
+    DB.prepare("INSERT INTO service_commissions (id,request_id,provider_id,customer_id,amount_total,commission_rate,commission_amount,partner_net_amount,status) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,requestId,p.provider_id,item.customer_id,amount,rate,commission,partnerNet,commissionStatus),
+    DB.prepare("UPDATE service_requests SET status='awaiting_customer_confirmation' WHERE id=? AND provider_id=?").bind(requestId,p.provider_id)
+   ]);
+   return json({success:true,status:"awaiting_customer_confirmation",commission_status:commissionStatus,amount_total:amount,commission_rate:rate,commission_amount:commission,partner_net_amount:partnerNet,message:"Prestation déclarée. La confirmation du client ou le contrôle administratif est attendu avant l'exigibilité de la commission."},200,origin);
+  }
+  const r=await DB.prepare("UPDATE service_requests SET status=? WHERE id=? AND provider_id=? AND status IN ('pending','assigned','accepted','in_progress')").bind(status,requestId,p.provider_id).run();
+  if(!r.meta?.changes)return json({error:"Demande introuvable ou transition non autorisée."},404,origin);
   return json({success:true,status},200,origin);
  }
  if(path==="/api/partners/logout"&&method==="POST"){
@@ -114,25 +133,86 @@ export async function handlePartnerRoute(request,env,url,origin){
   return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
  }
  if(path==="/api/clients/me"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id,c.full_name,c.email,c.phone FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
   return json({client:c},200,origin);
  }
  if(path==="/api/clients/requests"&&method==="GET"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT id,category,specialty,description,city,district,status,created_at FROM service_requests WHERE customer_id=? ORDER BY created_at DESC LIMIT 200").bind(c.id).all();
+  const r=await DB.prepare(`SELECT r.id,r.category,r.specialty,r.description,r.city,r.district,r.status,r.created_at,
+ c.amount_total AS amount_total,c.commission_rate,c.commission_amount,c.partner_net_amount,c.status AS commission_status
+ FROM service_requests r LEFT JOIN service_commissions c ON c.request_id=r.id
+ WHERE r.customer_id=? ORDER BY r.created_at DESC LIMIT 200`).bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
+ const confirmMatch=path.match(/^\/api\/clients\/requests\/([^/]+)\/confirm-payment$/);
+ if(confirmMatch&&method==="POST"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  const commission=await DB.prepare("SELECT id,status FROM service_commissions WHERE request_id=? AND customer_id=? LIMIT 1").bind(confirmMatch[1],c.id).first();
+  if(!commission)return json({error:"Commission ou demande introuvable pour ce compte client."},404,origin);
+  if(commission.status!=="pending_customer_confirmation")return json({error:"Cette confirmation n'est plus disponible ou a déjà été traitée."},409,origin);
+  await DB.batch([
+   DB.prepare("UPDATE service_commissions SET status='due',customer_confirmed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_customer_confirmation'").bind(commission.id),
+   DB.prepare("UPDATE service_requests SET status='completed' WHERE id=? AND customer_id=?").bind(confirmMatch[1],c.id)
+  ]);
+  return json({success:true,status:"due",message:"Confirmation enregistrée. La commission de XWELIO SERVICES est maintenant à régler."},200,origin);
+ }
+ const disputeMatch=path.match(/^\/api\/clients\/requests\/([^/]+)\/dispute$/);
+ if(disputeMatch&&method==="POST"){
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  const c=t?await DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(t)).first():null;
+  if(!c)return json({error:"Session client invalide. Reconnectez-vous."},401,origin);
+  const b=await request.json().catch(()=>({})),reason=clean(b?.reason,1000);
+  if(!reason)return json({error:"Décrivez le problème rencontré."},400,origin);
+  const row=await DB.prepare("SELECT id,status FROM service_commissions WHERE request_id=? AND customer_id=? LIMIT 1").bind(disputeMatch[1],c.id).first();
+  if(!row)return json({error:"Demande ou commission introuvable."},404,origin);
+  if(!["pending_customer_confirmation","due"].includes(row.status))return json({error:"Cette demande ne peut plus être contestée depuis cet espace."},409,origin);
+  await DB.prepare("UPDATE service_commissions SET status='disputed',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(reason,row.id).run();
+  return json({success:true,status:"disputed",message:"Votre signalement a été transmis à XWELIO SERVICES."},200,origin);
+ }
  if(path==="/api/clients/logout"&&method==="POST"){
-  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   if(t)await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(await sha(t)).run();
   return json({success:true},200,origin);
  }
  if(path.startsWith("/api/admin/")){
   if(!admin(request,env))return json({error:"Accès refusé"},401,origin);
+  if(path==="/api/admin/commissions"&&method==="GET"){
+   const r=await DB.prepare(`SELECT c.id,c.request_id,c.amount_total,c.commission_rate,c.commission_amount,c.partner_net_amount,c.status,c.created_at,c.customer_confirmed_at,c.paid_at,c.payment_reference,c.admin_note,
+    p.business_name,p.full_name AS partner_name,p.phone AS partner_phone,r.customer_name,r.phone AS customer_phone,r.category,r.specialty,r.city,r.district
+    FROM service_commissions c JOIN providers p ON p.id=c.provider_id JOIN service_requests r ON r.id=c.request_id
+    ORDER BY c.created_at DESC LIMIT 500`).all();
+   return json({commissions:r.results||[]},200,origin);
+  }
+  const commissionAction=path.match(/^\/api\/admin\/commissions\/([^/]+)\/(confirm|mark-paid|dispute)$/);
+  if(commissionAction&&method==="PATCH"){
+   const id=commissionAction[1],action=commissionAction[2],b=await request.json().catch(()=>({}));
+   const row=await DB.prepare("SELECT id,status FROM service_commissions WHERE id=?").bind(id).first();
+   if(!row)return json({error:"Commission introuvable."},404,origin);
+   if(action==="confirm"){
+    if(!["pending_customer_confirmation","pending_admin_confirmation"].includes(row.status))return json({error:"Cette commission ne peut plus être confirmée."},409,origin);
+    await DB.batch([
+     DB.prepare("UPDATE service_commissions SET status='due',customer_confirmed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id),
+     DB.prepare("UPDATE service_requests SET status='completed' WHERE id=(SELECT request_id FROM service_commissions WHERE id=?)").bind(id)
+    ]);
+    return json({success:true,status:"due"},200,origin);
+   }
+   if(action==="mark-paid"){
+    if(row.status!=="due")return json({error:"Seule une commission à régler peut être marquée comme payée."},409,origin);
+    const reference=clean(b?.payment_reference,160);
+    await DB.prepare("UPDATE service_commissions SET status='paid',paid_at=CURRENT_TIMESTAMP,payment_reference=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(reference||null,id).run();
+    return json({success:true,status:"paid"},200,origin);
+   }
+   const reason=clean(b?.reason,1000);
+   if(!reason)return json({error:"Indiquez le motif de contestation."},400,origin);
+   await DB.prepare("UPDATE service_commissions SET status='disputed',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(reason,id).run();
+   return json({success:true,status:"disputed"},200,origin);
+  }
   const fileMatch=path.match(/^\/api\/admin\/applications\/([^/]+)\/files\/([0-9]+)$/);
   if(fileMatch&&method==="GET"){
    const app=await DB.prepare("SELECT media_json FROM provider_applications WHERE id=?").bind(fileMatch[1]).first();if(!app)return json({error:"Candidature introuvable."},404,origin);
