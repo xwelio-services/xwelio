@@ -15,6 +15,10 @@ const details={
 "Appartements meublés":["Studio meublé","Appartement 1 chambre","Appartement 2 chambres","Appartement familial"],
 "Autres services":["Jardinage","Aide ponctuelle","Autre demande"]};
 const form=$("bookingForm"), service=$("service"), city=$("city"), district=$("district"), detail=$("detail"), provider=$("provider"), hint=$("providerHint"), result=$("bookingResult"), submit=$("submitBooking");
+if(form && !$("amount_xof")){
+ const wrap=document.createElement("label");wrap.className="field";wrap.innerHTML='<span>Montant proposé pour la prestation (FCFA) *</span><input id="amount_xof" name="amount_xof" type="number" min="1" max="1000000000" step="1" inputmode="numeric" placeholder="Ex. 20000" required><small>Vous indiquez le montant que vous proposez. La commission XWELIO de 15 % est calculée après confirmation de la prestation terminée.</small>';
+ const submitArea=submit?.closest(".form-actions")||submit?.parentElement||form;form.insertBefore(wrap,submitArea);
+}
 let requestToken=0;
 function message(t,err=false){result.textContent=t;result.className="status"+(err?" error":"");}
 function fillDetails(wanted=""){detail.replaceChildren(new Option("Choisir une prestation",""));(details[service.value]||[]).forEach(x=>detail.add(new Option(x,x)));if(wanted&&!([...detail.options].some(o=>o.value===wanted)))detail.add(new Option(wanted,wanted));if(wanted)detail.value=wanted;}
@@ -48,7 +52,7 @@ form.addEventListener("submit",async e=>{
  e.preventDefault();if(!form.reportValidity())return;
  submit.disabled=true;submit.textContent="Enregistrement de votre demande…";message("Enregistrement en cours. Merci de patienter.");
  const fd=new FormData(form);const payload=Object.fromEntries(fd.entries());
- payload.service=service.value;payload.serviceDetail=detail.value;
+ payload.service=service.value;payload.serviceDetail=detail.value;payload.amount_xof=$("amount_xof")?.value||"";
  const chosen=provider.selectedOptions[0];payload.provider=provider.value||"";payload.providerName=chosen?.dataset.name||chosen?.textContent||"";
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
  try{
