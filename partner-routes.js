@@ -93,7 +93,7 @@ export async function handlePartnerRoute(request,env,url,origin){
     const gross=Number(row.amount_xof),commission=Number(row.commission_xof)||Math.round(gross*0.15),providerAmount=gross-commission;
     await DB.batch([
       DB.prepare("UPDATE service_requests SET status='completed',partner_status='completed',commission_xof=?,completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(commission,requestId,p.provider_id),
-      DB.prepare("INSERT OR IGNORE INTO provider_commissions (id,request_id,provider_id,amount_xof,commission_xof,provider_amount_xof,status) VALUES(?,?,?,?,?,?,'due')").bind(uid(),requestId,p.provider_id,gross,commission,providerAmount)
+      DB.prepare("INSERT OR IGNORE INTO provider_commissions (id,service_request_id,provider_id,gross_amount_fcfa,commission_rate,commission_amount_fcfa,provider_net_amount_fcfa,service_status,payment_status,commission_status,completed_at,updated_at) VALUES(?,?,?,?,15,?,?, 'completed','unpaid','due',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(uid(),requestId,p.provider_id,gross,commission,providerAmount)
     ]);
     return json({success:true,status,commission_xof:commission,provider_amount_xof:providerAmount,commission_status:"due"},200,origin);
   }
