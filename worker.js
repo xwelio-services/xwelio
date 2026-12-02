@@ -24,7 +24,7 @@ async function verifyClientPassword(password,saltHex,expectedHash){
  return false;
 }
 function brandedEmail(content){
- const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
+ const logo="https://xwelio.bj/assets/logo-xwelio.svg";
  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="${logo}" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong style="color:#102b46">XWELIO SERVICES</strong><br>Votre plateforme multiservices du quotidien au Bénin<br><a href="mailto:contact@xwelio.bj" style="color:#102b46">contact@xwelio.bj</a><br><a href="tel:+2290197340635" style="color:#102b46">+229 01 97 34 06 35</a><br><span style="font-size:11px;color:#8190a0">© 2026 XWELIO SERVICES · Bénin</span></td></tr></table></body></html>`;
 }
 async function mailTo(env,to,subject,html){
@@ -282,7 +282,7 @@ function directoryZoneMatch(row, requested) {
 }
 async function readBody(req) { try { return await req.json(); } catch { return null; } }
 function brandSystemEmail(content) {
-  const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
+  const logo="https://xwelio.bj/assets/logo-xwelio.svg";
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#fff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="${logo}" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></body></html>`;
 }
 async function sendMail(env, subject, html) {
