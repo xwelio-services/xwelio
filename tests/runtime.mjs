@@ -193,6 +193,8 @@ await test("published profile saves address without changing account ownership o
  assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.client.id,client.client.id);
  assert.equal(r.data.client.email,"client@example.invalid");
  assert.equal((await call("/api/clients/me",{token:client.token})).data.client.address,"Adresse test");
+ const login=await call("/api/clients/login",{method:"POST",body:{email:"client@example.invalid",password:"Example-test-password-42"}});
+ assert.equal(login.data.client.address,"Adresse test","Do not erase saved profile fields after signing in again");
  assert.ok(!JSON.stringify(r.data).includes("password_hash"));
 });
 await test("published scheduled request can be edited then cancelled only by its owner",async()=>{
@@ -201,6 +203,7 @@ await test("published scheduled request can be edited then cancelled only by its
  let list=(await call("/api/clients/requests",{token:client.token})).data.requests;
  assert.equal(list.find(x=>x.id===r.data.id).requested_time,"09:30");
  const path="/api/clients/requests/"+r.data.id;
+ assert.equal((await call(path+"/update",{method:"POST",token:client.token,body:{description:"Invalid schedule",requested_date:"2030-01-10-invalid",requested_time:"09:30-extra"}})).status,400);
  assert.equal((await call(path+"/update",{method:"POST",token:guest.payment_access_token,body:{description:"Intrusion"}})).status,401);
  assert.equal((await call(path+"/update",{method:"POST",token:client.token,body:{description:"Nouvelle description",requested_date:"2030-02-11",requested_time:"10:00"}})).status,200);
  assert.equal((await call(path+"/cancel",{method:"POST",token:client.token,body:{reason:"Changement de programme"}})).status,200);

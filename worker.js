@@ -214,7 +214,7 @@ async function handlePartnerRoute(request,env,url,origin){
   if(action==="cancel"){
    result=await DB.prepare("UPDATE service_requests SET status='cancelled',partner_status='cancelled',cancellation_reason=?,updated_at=CURRENT_TIMESTAMP WHERE "+mutable).bind(clean(b.reason,1000)||"Annulée par le client",row.id,c.id).run();
   }else{
-   const description=clean(b.description,2500),date=clean(b.requested_date,10),time=clean(b.requested_time,5);
+   const description=clean(b.description,2500),date=clean(b.requested_date,40),time=clean(b.requested_time,20);
    if(!description||!validSchedule(date,time))return json({error:"Description, date ou heure invalide."},400,origin);
    result=await DB.prepare("UPDATE service_requests SET description=?,requested_date=?,requested_time=?,updated_at=CURRENT_TIMESTAMP WHERE "+mutable).bind(description,date||null,time||null,row.id,c.id).run();
   }
@@ -237,7 +237,7 @@ async function handlePartnerRoute(request,env,url,origin){
  if(path==="/api/clients/login"&&method==="POST"){
   const b=await request.json().catch(()=>null),email=clean(b?.email,180).toLowerCase(),password=String(b?.password||"");
   if(!email||!password)return json({error:"Saisissez votre adresse e-mail et votre mot de passe."},400,origin);
-  let a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash,is_active,'customer' AS account_source FROM customer_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
+  let a=await DB.prepare("SELECT id,full_name,email,phone,address,district,city,password_salt,password_hash,is_active,'customer' AS account_source FROM customer_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(a && Number(a.is_active)!==1)return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
   if(!a)a=await DB.prepare("SELECT id,full_name,email,phone,password_salt,password_hash,1 AS is_active,'client' AS account_source FROM client_accounts WHERE lower(email)=lower(?) LIMIT 1").bind(email).first();
   if(!a||!await verifyClientPassword(password,a.password_salt,a.password_hash))return json({error:"Adresse e-mail ou mot de passe incorrect."},401,origin);
@@ -247,7 +247,7 @@ async function handlePartnerRoute(request,env,url,origin){
   }else{
    await DB.prepare("INSERT INTO client_sessions (id,client_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)").bind(uid(),a.id,tokenHash,expires.expires_at).run();
   }
-  return json({success:true,token:raw,client:{id:a.id,full_name:a.full_name,email:a.email,phone:a.phone}},200,origin);
+  return json({success:true,token:raw,client:publicClient(a)},200,origin);
  }
  if(path==="/api/clients/me"&&method==="GET"){
   const c=await clientFor(request,DB);
