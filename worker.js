@@ -263,6 +263,14 @@ function directoryCategoryMatch(row, requested) {
  if(!wanted || wanted==="tous") return true;
  return canonicalCategory(row.category)===wanted;
 }
+function directoryZoneMatch(row, requested) {
+ const wanted = norm(requested);
+ if (!wanted) return true;
+ return [row.city, row.district, row.coverage_areas].some(value => {
+  const zone = norm(value);
+  return Boolean(zone && (zone.includes(wanted) || wanted.includes(zone)));
+ });
+}
 async function readBody(req) { try { return await req.json(); } catch { return null; } }
 function brandSystemEmail(content) {
   const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
@@ -483,7 +491,7 @@ export default {
         const parts=String(row.customer_name||"Client").trim().split(/\s+/),firstname=parts.shift()||"Client",lastname=parts.join(" ")||"XWELIO";
         let phone=String(row.phone||"").replace(/[^0-9+]/g,"");
         if(phone.startsWith("01")) phone="+229"+phone.slice(2); else if(phone.startsWith("0")) phone="+229"+phone.slice(1); else if(!phone.startsWith("+")) phone="+229"+phone;
-        const payload={description:"XWELIO "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone,country:"bj"}}};
+        const payload={description:"XWELIO "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+encodeURIComponent(authToken),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone,country:"bj"}}};
         const created=await fetch("https://api.fedapay.com/v1/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
         const createdData=await created.json().catch(()=>({}));
         if(!created.ok){console.error("FedaPay create",created.status,createdData);return json({error:createdData?.message||"FedaPay n'a pas pu créer la transaction."},502,origin);}
