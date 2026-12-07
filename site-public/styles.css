@@ -3181,3 +3181,4 @@ html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-si
 .footer-tagline{margin:8px 0;color:#596a73;font-size:13px;line-height:1.5}
 .directory-photo-status,.directory-status{margin:4px 0;color:#596a73;font-size:12px;line-height:1.5}
 .directory-photo-status{font-weight:700}
+.hidden{display:none!important}

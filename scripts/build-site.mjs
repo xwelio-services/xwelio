@@ -48,12 +48,19 @@ for(const file of walk(out).filter(f=>/\.(html|js)$/.test(f))){
     text=text.replace(/href="\/cdn-cgi\/l\/email-protection#([a-f0-9]+)"/gi,(_,h)=>'href="mailto:'+decodeEmail(h)+'"')
       .replace(/<span class="__cf_email__" data-cfemail="([a-f0-9]+)">[\s\S]*?<\/span>/gi,(_,h)=>decodeEmail(h))
       .replace(/<script[^>]*src="\/cdn-cgi\/scripts\/[^"]*email-decode[^"]*"[^>]*><\/script>/gi,"");
+    if(!/<link\b[^>]*href=["'][^"']*styles\.css(?:\?[^"']*)?["']/i.test(text)){
+      const sharedStyles='<link rel="stylesheet" href="styles.css">';
+      text=/<style\b/i.test(text)?text.replace(/<style\b/i,sharedStyles+"<style"):text.replace(/<\/head>/i,sharedStyles+"</head>");
+    }
     text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script></head>');
     const header=/<header\b[^>]*>[\s\S]*?<\/header>/i;
     const footer=/<footer\b[^>]*>[\s\S]*?<\/footer>/i;
     text=header.test(text)?text.replace(header,sharedHeader):text.replace(/<body\b[^>]*>/i,match=>match+sharedHeader);
     text=footer.test(text)?text.replace(footer,sharedFooter):text.replace(/<\/body>/i,sharedFooter+"</body>");
-    text=text.replace(/<\/body>/i,'<script defer src="site-shell.js"></script>'+(path.basename(file)==="admin.html"?'<script defer src="admin-email-test.js"></script>':"")+"</body>");
+    const adminScripts=path.basename(file)==="admin.html"
+      ? '<script>window.xwelioAdminSetToken=async sessionToken=>{token=sessionToken;try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");return true}catch(error){token="";throw error}};window.xwelioAdminLogout=async()=>{const activeToken=token;try{if(activeToken)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+activeToken},body:"{}"})}catch{}token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden")};</script><script defer src="admin-email-test.js"></script>'
+      : "";
+    text=text.replace(/<\/body>/i,'<script defer src="site-shell.js"></script>'+adminScripts+"</body>");
   }
   fs.writeFileSync(file,text);
 }

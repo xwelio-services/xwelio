@@ -298,8 +298,9 @@ async function handlePartnerRoute(request,env,url,origin){
   if(t){const h=await sha(t);await DB.prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(h).run();await DB.prepare("DELETE FROM client_sessions WHERE token_hash=?").bind(h).run();}
   return json({success:true},200,origin);
  }
+  if(path==="/api/admin/magic-login")return null;
  if(path.startsWith("/api/admin/")){
-  if(!admin(request,env))return json({error:"Accès refusé"},401,origin);
+   if(!await hasAdminAccess(request,env))return json({error:"Accès refusé"},401,origin);
   const fileMatch=path.match(/^\/api\/admin\/applications\/([^/]+)\/files\/([0-9]+)$/);
   if(fileMatch&&method==="GET"){
    const app=await DB.prepare("SELECT media_json FROM provider_applications WHERE id=?").bind(fileMatch[1]).first();if(!app)return json({error:"Candidature introuvable."},404,origin);
@@ -378,9 +379,19 @@ const json = (data, status=200, origin="") => new Response(JSON.stringify(data),
 });
 const clean = (v, max=2000) => v == null ? "" : String(v).trim().slice(0,max);
 const uid = () => crypto.randomUUID();
+const randomHex = (size=32) => [...crypto.getRandomValues(new Uint8Array(size))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const sqliteUtc = timestamp => new Date(timestamp).toISOString().slice(0,19).replace("T"," ");
 async function sha(value) {
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function hasAdminAccess(request, env) {
+  if(!env.ADMIN_TOKEN)return false;
+  const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+  if(!token)return false;
+  if(token===env.ADMIN_TOKEN)return true;
+  const session=await env.DB.prepare("SELECT 1 AS active FROM admin_sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(token)).first();
+  return Boolean(session);
 }
 const norm = s => clean(s,200).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const delivery = s => /livraison|livreur|coursier|course/.test(norm(s));
@@ -416,6 +427,12 @@ function brandSystemEmail(content) {
 }
 async function sendMail(env, subject, html) {
   return sendTransactionalEmail(env,env.NOTIFY_EMAIL || "xwelio.services@gmail.com",subject,brandSystemEmail(html));
+}
+async function createAdminMagicLink(env, requestId) {
+  const token=randomHex(32),expiresAt=sqliteUtc(Date.now()+15*60*1000);
+  await env.DB.prepare("INSERT INTO admin_magic_links(id,token_hash,request_id,expires_at) VALUES(?,?,?,?)")
+    .bind(uid(),await sha(token),requestId,expiresAt).run();
+  return "https://xwelio.bj/admin.html#admin-login="+token;
 }
 const esc = s => clean(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -593,8 +610,16 @@ export default {
           await sendTransactionalEmail(env,clientSession?.email||clean(b.email,180),"Votre demande XWELIO "+ref,customerHtml);
         }catch(error){console.error("Booking access notification failed",error);}
       }
+      let adminLoginLink="";
+      if(env.ADMIN_TOKEN&&env.RESEND_API_KEY&&env.RESEND_FROM){
+        try{adminLoginLink=await createAdminMagicLink(env,requestId);}
+        catch{console.error("Admin email login link unavailable");}
+      }
+      const adminAccess=adminLoginLink
+        ? `<p><a href="${adminLoginLink}">Ouvrir l’espace administrateur XWELIO</a></p><p>Ce lien personnel ne fonctionne qu’une fois et expire dans 15 minutes. Une confirmation sera demandée après son ouverture.</p>`
+        : `<p><a href="https://xwelio.bj/admin.html">Ouvrir l’espace administrateur XWELIO</a> (connexion requise).</p>`;
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
-        `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
+        `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>${adminAccess}`);
       return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
     }
 
@@ -685,8 +710,36 @@ export default {
       return json({couriers:r.results||[]},200,origin);
     }
 
+    if(path==="/api/admin/magic-login" && request.method==="POST"){
+      if(!env.ADMIN_TOKEN)return json({error:"La connexion administrateur par e-mail n’est pas configurée."},503,origin);
+      const body=await readBody(request),magicToken=clean(body?.token,100);
+      if(!/^[a-f0-9]{64}$/.test(magicToken))return json({error:"Lien de connexion invalide ou expiré."},401,origin);
+      try{
+        const link=await env.DB.prepare("SELECT id FROM admin_magic_links WHERE token_hash=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(await sha(magicToken)).first();
+        if(!link)return json({error:"Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau courriel de commande."},401,origin);
+        const sessionToken=randomHex(32),sessionId=uid(),expiresAt=sqliteUtc(Date.now()+4*60*60*1000);
+        await env.DB.prepare("INSERT INTO admin_sessions(id,token_hash,expires_at) VALUES(?,?,?)").bind(sessionId,await sha(sessionToken),expiresAt).run();
+        const consumed=await env.DB.prepare("UPDATE admin_magic_links SET used_at=CURRENT_TIMESTAMP WHERE id=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP").bind(link.id).run();
+        if(!consumed.meta?.changes){
+          await env.DB.prepare("DELETE FROM admin_sessions WHERE id=?").bind(sessionId).run();
+          return json({error:"Ce lien a déjà été utilisé. Demandez un nouveau courriel de commande."},401,origin);
+        }
+        await env.DB.prepare("DELETE FROM admin_magic_links WHERE expires_at<=CURRENT_TIMESTAMP OR used_at IS NOT NULL").run();
+        await env.DB.prepare("DELETE FROM admin_sessions WHERE expires_at<=CURRENT_TIMESTAMP OR revoked_at IS NOT NULL").run();
+        return json({success:true,token:sessionToken,expires_at:new Date(Date.now()+4*60*60*1000).toISOString()},200,origin);
+      }catch{
+        console.error("Admin email login unavailable");
+        return json({error:"La connexion par e-mail n’est pas encore disponible. Utilisez la connexion administrateur habituelle."},503,origin);
+      }
+    }
+
     if (path.startsWith("/api/admin/")) {
-      if(!env.ADMIN_TOKEN || request.headers.get("Authorization")!==`Bearer ${env.ADMIN_TOKEN}`) return json({error:"Accès refusé"},401,origin);
+      if(!await hasAdminAccess(request,env)) return json({error:"Accès refusé"},401,origin);
+      if(path==="/api/admin/session/logout" && request.method==="POST"){
+        const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+        if(token&&token!==env.ADMIN_TOKEN)await env.DB.prepare("UPDATE admin_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL").bind(await sha(token)).run();
+        return json({success:true},200,origin);
+      }
       if(path==="/api/admin/test-email" && request.method==="POST"){
         const body=await readBody(request);
         if(body?.confirm!==true)return json({error:"Confirmez explicitement l’envoi d’un e-mail de test."},400,origin);

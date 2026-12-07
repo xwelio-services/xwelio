@@ -15,7 +15,7 @@ le site, ni qu’elle déploie le Worker.
 ## Configuration
 
 Secrets Worker :
-- `ADMIN_TOKEN` : administration.
+- `ADMIN_TOKEN` : authentification administrateur et émission des liens e-mail.
 - `FEDAPAY_SECRET_KEY` : clé correspondant à l’environnement FedaPay choisi.
 - `RESEND_API_KEY` : notifications.
 
@@ -33,6 +33,9 @@ Variables Worker :
 La clé publique FedaPay n’est pas nécessaire au parcours par redirection hébergée.
 Ne jamais mettre de clé dans le navigateur, le dépôt ou les fichiers publiés.
 Un secret défini sur Pages ne configure pas le Worker.
+Le paiement hébergé FedaPay s’ouvre dans un onglet distinct; XWELIO reste ouvert
+et vérifie ensuite le statut auprès de FedaPay. La validation reste une action
+explicite du client.
 
 ## Vérifier le schéma sans toucher aux données
 
@@ -64,7 +67,19 @@ Pour la base existante :
 7. `0007_published_customer_features.sql` reproduit les colonnes/table des
    fonctions déjà affichées sur le site publié. Elles ont toutes été vérifiées
    dans D1 le 7 décembre 2026 : **ne pas appliquer `0007` à cette base existante**.
-   Aucune migration n'est nécessaire sur le schéma réel observé.
+8. `0008_admin_email_login.sql` crée deux tables indépendantes pour le lien
+   administrateur à usage unique et les sessions révocables. Elle est requise
+   avant d’activer cette fonction sur le Worker; elle ne modifie aucune table
+   métier. Sauvegarder D1, vérifier l’absence des deux tables, puis appliquer
+   uniquement ce fichier après approbation de production. Ne pas appliquer
+   `0007` à sa place et ne pas déployer le Worker avant cette préparation.
+
+Les liens d’administration envoyés avec les nouvelles demandes expirent après
+15 minutes et ne s’utilisent qu’une fois. Ils créent une session révocable de
+4 heures; le bouton « Déconnexion » invalide aussi cette session côté Worker.
+Ils ne sont émis que si `ADMIN_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM` et les
+tables `0008` sont disponibles. Les anciens e-mails conservent la connexion
+administrateur habituelle.
 
 ## Conserver le site public réellement publié
 

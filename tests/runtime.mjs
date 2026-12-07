@@ -17,6 +17,9 @@ await test("every HTML inline script parses", () => {
   }
 });
 const { sql, db } = database();
+if (process.env.XWELIO_SCHEMA_FILE) {
+  sql.exec(fs.readFileSync(new URL("../migrations/0008_admin_email_login.sql", import.meta.url), "utf8"));
+}
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
   const headers = { Origin: "https://xwelio.bj" };
@@ -108,6 +111,35 @@ await test("admin email test is authorized, explicit and does not write D1",asyn
   assert.equal(messages.length,beforeMessages+1);
   assert.equal(messages.at(-1).subject,"[TEST] XWELIO — vérification de l’envoi");
   assert.equal(sql.prepare("SELECT total_changes() AS n").get().n,beforeChanges);
+});
+await test("order emails issue one-time admin login links and logout revokes the session",async()=>{
+  const beforeMessages=messages.length;
+  const order=await call("/api/bookings",{method:"POST",body:{...booking,email:"order-client@example.invalid"}});
+  assert.equal(order.status,201,JSON.stringify(order.data));
+  const adminMessage=messages.findLast(message=>message.subject===`Nouvelle demande client ${order.data.reference}`);
+  const customerMessage=messages.findLast(message=>message.subject===`Votre demande XWELIO ${order.data.reference}`);
+  assert.ok(adminMessage,"The administrator receives the order notification");
+  assert.ok(customerMessage,"The customer receives a separate confirmation");
+  assert.doesNotMatch(customerMessage.html,/admin-login=/,"The admin access link must never be sent to the customer");
+  const match=adminMessage.html.match(/admin\.html#admin-login=([a-f0-9]{64})/);
+  assert.ok(match,"Only the admin order email contains the one-time link");
+  assert.equal(messages.length,beforeMessages+2);
+  const login=await call("/api/admin/magic-login",{method:"POST",body:{token:match[1]}});
+  assert.equal(login.status,200,JSON.stringify(login.data));
+  assert.ok(login.data.expires_at);
+  assert.equal((await call("/api/admin/requests",{token:login.data.token})).status,200);
+  assert.equal((await call("/api/admin/magic-login",{method:"POST",body:{token:match[1]}})).status,401,"A magic link cannot be reused");
+  await call("/api/admin/session/logout",{method:"POST",token:login.data.token,body:{}});
+  assert.equal((await call("/api/admin/requests",{token:login.data.token})).status,401,"Logout revokes the session on the server");
+});
+await test("expired admin email login links are rejected",async()=>{
+  const order=await call("/api/bookings",{method:"POST",body:booking});
+  assert.equal(order.status,201);
+  const adminMessage=messages.findLast(message=>message.subject===`Nouvelle demande client ${order.data.reference}`);
+  const match=adminMessage?.html.match(/admin\.html#admin-login=([a-f0-9]{64})/);
+  assert.ok(match);
+  sql.prepare("UPDATE admin_magic_links SET expires_at=datetime('now','-1 minute') WHERE request_id=?").run(order.data.id);
+  assert.equal((await call("/api/admin/magic-login",{method:"POST",body:{token:match[1]}})).status,401);
 });
 const objects=new Map();
 env.MEDIA_BUCKET={
