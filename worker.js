@@ -244,41 +244,24 @@ const clean = (v, max=2000) => v == null ? "" : String(v).trim().slice(0,max);
 const uid = () => crypto.randomUUID();
 const norm = s => clean(s,200).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const delivery = s => /livraison|livreur|coursier|course/.test(norm(s));
-const categoryKeywords = {
-  "depannage": ["depannage","plomberie","plombier","electricite","electricien","climatisation","climatiseur","froid","reparation","serrurerie","electromenager"],
-  "plomberie": ["plomberie","plombier","canalisation","fuite"],
-  "electricite": ["electricite","electricien","electrique","energie"],
-  "climatisation": ["climatisation","climatiseur","climaticien","froid"],
-  "livraison": ["livraison","livreur","coursier","colis","express","shipping","delivery"],
-  "courses": ["courses","achat","marche","supermarche","pharmacie"],
-  "nettoyage": ["nettoyage","menage","entretien","cleaning","janitorial"],
-  "petits travaux": ["petits travaux","bricolage","peinture","menuiserie","maconnerie","vitrier","soudure"],
-  "assistance technique": ["assistance technique","informatique","ordinateur","computer","gsm","telephone","maintenance","reparation telephone"],
-  "transport": ["transport","chauffeur","taxi","demenagement","vehicle"],
-  "appartements meubles": ["hebergement","logement","appartement","hotel","meuble"],
-  "loisirs sorties": ["loisirs","restaurant","restauration","brunch","bar","lounge","rooftop","maquis","nightclub","night club","discotheque","club","evenement","spectacle","concert","festival","tourisme","activite","experience","plage","parc","cinema"],
-  "restaurants": ["restaurant","resto","restauration","brunch","cafe","café","hotel-restaurant"],
-  "bars lounges": ["bar","lounge","rooftop","maquis","terrasse","restaurant-bar"],
-  "nightclubs": ["nightclub","night club","discotheque","club","boite de nuit"],
-  "activites": ["activite","experience","loisir","plage","parc","cinema","tourisme","nautique"],
-  "evenements": ["evenement","spectacle","concert","festival","soiree"],
-  "sorties famille": ["famille","parc","plage","cinema","activite","loisir"],
-  "beaute bien etre": ["beaute","esthetique","massage","coiffure","spa","bien etre","salon de beaute"]
+const categoryAliases = {
+"depannage":"depannage","depannage technique":"depannage","plomberie":"depannage","electricite":"depannage","climatisation":"depannage",
+"livraison":"livraison","courses":"courses","nettoyage":"nettoyage","petits travaux":"petits travaux","assistance technique":"assistance technique",
+"transport":"transport","appartements meubles":"appartements meubles","loisirs sorties":"loisirs sorties",
+"restaurant":"restaurants","restaurants":"restaurants","restauration":"restaurants",
+"bar":"bars lounges","bars lounges":"bars lounges","lounge":"bars lounges","rooftop":"bars lounges","maquis":"bars lounges",
+"nightclub":"nightclubs","night club":"nightclubs","discotheque":"nightclubs","boite de nuit":"nightclubs",
+"activite":"activites","activites":"activites","evenement":"evenements","evenements":"evenements",
+"sorties famille":"sorties famille","beaute bien etre":"beaute bien etre"
 };
-function directoryCategoryMatch(row, requested) {
-  const c = norm(requested).replace(/[&-]/g," ").replace(/\s+/g," ").trim();
-  if (!c || c === "tous") return true;
-  const terms = categoryKeywords[c] || [c];
-  const haystack = norm([row.category,row.specialty,row.description,row.business_name].filter(Boolean).join(" "));
-  return terms.some(term => haystack.includes(norm(term)));
+function canonicalCategory(value) {
+ const key=norm(value).replace(/[&_-]/g," ").replace(/\s+/g," ").trim();
+ return categoryAliases[key] || key;
 }
-function directoryZoneMatch(row, requested) {
-  const c = norm(requested);
-  if (!c) return true;
-  return [row.city,row.district,row.coverage_areas].some(value => {
-    const zone = norm(value);
-    return Boolean(zone && (zone.includes(c) || c.includes(zone)));
-  });
+function directoryCategoryMatch(row, requested) {
+ const wanted=canonicalCategory(requested);
+ if(!wanted || wanted==="tous") return true;
+ return canonicalCategory(row.category)===wanted;
 }
 async function readBody(req) { try { return await req.json(); } catch { return null; } }
 function brandSystemEmail(content) {
@@ -411,7 +394,7 @@ export default {
       // Compatibilité avec les deux formats envoyés par les anciennes et nouvelles pages.
       const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), city=clean(b.city,100), area=clean(b.area || b.district,200), details=clean(b.details || b.description,2500), when=clean(b.when,100);
       if(!customer||!phone||!category||!city||!area||!details) return json({error:"Veuillez remplir tous les champs obligatoires."},400,origin);
-      const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase();
+      const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase(), paymentAccessToken=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
       let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="";
       const extra=[when?`Moment souhaité : ${when}`:"",b.eventDate?`Date : ${clean(b.eventDate,40)}`:"",b.eventTime?`Heure : ${clean(b.eventTime,20)}`:"",b.guestCount?`Nombre de personnes : ${clean(b.guestCount,8)}`:"",b.bookingMode?`Mode : ${clean(b.bookingMode,40)}`:""].filter(Boolean).join("\n");
       let fullDescription=[details,extra].filter(Boolean).join("\n\n").slice(0,2500);
@@ -451,29 +434,46 @@ export default {
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
       }
-      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientTokenHash=clientToken?await sha(clientToken):null;
-      let clientSession=clientTokenHash?await env.DB.prepare("SELECT c.id FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(clientTokenHash).first():null;
-      if(!clientSession&&clientTokenHash)clientSession=await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(clientTokenHash).first();
+      let clientSession=clientTokenHash?await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(clientTokenHash).first():null;
+      if(!clientSession&&clientTokenHash)clientSession=await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(clientTokenHash).first();
       const amountRaw=b.amount_xof ?? b.amount_fcfa ?? b.amount ?? b.budget_fcfa;
       const amountText=String(amountRaw ?? "").trim();
       const amountXof=amountText ? Number(amountText.replace(/[^0-9]/g,"")) : null;
       if(amountText && (!Number.isSafeInteger(amountXof)||amountXof<1||amountXof>1000000000)) return json({error:"Le montant proposé doit être un nombre valide en FCFA."},400,origin);
       const commissionXof=amountXof===null ? null : Math.round(amountXof*0.15);
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,clean(b.email,180)||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof).run();
+        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,payment_access_token_hash,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,(clientSession?.email||clean(b.email,180))||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof,await sha(paymentAccessToken)).run();
+      if((clientSession?.email||clean(b.email,180)) && env.RESEND_API_KEY && env.RESEND_FROM){
+        try{
+          const secureLink="https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+encodeURIComponent(paymentAccessToken);
+          const customerHtml=brandSystemEmail("<h2>Votre demande XWELIO est enregistrée</h2><p>Bonjour "+esc(customer)+",</p><p>Votre demande <strong>"+esc(ref)+"</strong> a bien été enregistrée.</p><p>Vous pourrez consulter le statut et payer lorsque le tarif définitif sera confirmé par XWELIO.</p><p><a href=\""+secureLink+"\">Consulter ma demande et son paiement sécurisé</a></p><p>Conservez ce lien personnel et ne le partagez pas.</p>");
+          const customerResponse=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[clientSession?.email||clean(b.email,180)],subject:"Votre demande XWELIO "+ref,html:customerHtml})});
+          if(!customerResponse.ok)console.error("Resend booking access notification",await customerResponse.text());
+        }catch(error){console.error("Booking access notification failed",error);}
+      }
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
-      return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
+      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
     }
 
     if(path==="/api/payments/create" && request.method==="POST"){
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
       const b=await readBody(request),requestId=clean(b?.request_id,100);
       if(!requestId) return json({error:"Référence de demande manquante."},400,origin);
-      const row=await env.DB.prepare("SELECT id,reference,customer_name,customer_email,phone,final_payment_amount_xof,payment_status,fedapay_transaction_id FROM service_requests WHERE id=?").bind(requestId).first();
+      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+      const authHash=authToken?await sha(authToken):"";
+      const row=await env.DB.prepare("SELECT id,reference,customer_id,customer_email,customer_name,phone,final_payment_amount_xof,payment_status,fedapay_transaction_id,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
+      let authorized=Boolean(authHash && row.payment_access_token_hash && authHash===row.payment_access_token_hash);
+      if(!authorized && authHash){
+        const client=await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(authHash).first()
+          || await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(authHash).first();
+        authorized=Boolean(client && ((row.customer_id && client.id===row.customer_id) || (row.customer_email && client.email?.toLowerCase()===row.customer_email.toLowerCase())));
+      }
+      if(!authorized)return json({error:"Accès refusé. Ouvrez le lien de paiement depuis votre confirmation de demande."},401,origin);
       if(row.payment_status==="paid") return json({error:"Cette demande est déjà réglée."},409,origin);
       const amount=Number(row.final_payment_amount_xof);
       if(!Number.isSafeInteger(amount)||amount<1) return json({error:"Le tarif définitif n'a pas encore été confirmé par XWELIO."},409,origin);
@@ -503,8 +503,17 @@ export default {
     if(path==="/api/payments/status" && request.method==="GET"){
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
       const requestId=clean(url.searchParams.get("request_id"),100);
-      const row=await env.DB.prepare("SELECT id,fedapay_transaction_id,payment_status FROM service_requests WHERE id=?").bind(requestId).first();
+      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+      const authHash=authToken?await sha(authToken):"";
+      const row=await env.DB.prepare("SELECT id,customer_id,customer_email,fedapay_transaction_id,payment_status,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
+      let authorized=Boolean(authHash && row.payment_access_token_hash && authHash===row.payment_access_token_hash);
+      if(!authorized && authHash){
+        const client=await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(authHash).first()
+          || await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(authHash).first();
+        authorized=Boolean(client && ((row.customer_id && client.id===row.customer_id) || (row.customer_email && client.email?.toLowerCase()===row.customer_email.toLowerCase())));
+      }
+      if(!authorized)return json({error:"Accès refusé. Ouvrez le lien de paiement depuis votre confirmation de demande."},401,origin);
       if(row.payment_status==="paid") return json({success:true,payment_status:"paid"},200,origin);
       if(!row.fedapay_transaction_id)return json({success:true,payment_status:row.payment_status||"unpaid"},200,origin);
       const check=await fetch("https://api.fedapay.com/v1/transactions/"+encodeURIComponent(row.fedapay_transaction_id),{headers:{"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY}});
@@ -529,11 +538,20 @@ export default {
       if(priceMatch && request.method==="PATCH"){
         const b=await readBody(request), amount=Number(b?.amount_xof);
         if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000) return json({error:"Indiquez un tarif final valide en FCFA."},400,origin);
-        const row=await env.DB.prepare("SELECT id,payment_status FROM service_requests WHERE id=?").bind(priceMatch[1]).first();
+        const row=await env.DB.prepare("SELECT id,reference,payment_status,customer_email,customer_name FROM service_requests WHERE id=?").bind(priceMatch[1]).first();
         if(!row) return json({error:"Demande introuvable."},404,origin);
         if(row.payment_status==="paid") return json({error:"Cette demande est déjà réglée."},409,origin);
         await env.DB.prepare("UPDATE service_requests SET final_payment_amount_xof=?,payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(amount,priceMatch[1]).run();
-        return json({success:true,payment_status:"ready",final_amount_xof:amount},200,origin);
+        let customerEmailSent=false;
+        if(row.customer_email && env.RESEND_API_KEY && env.RESEND_FROM){
+          try{
+            const html=brandSystemEmail("<h2>Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(row.customer_name||"Client")+",</p><p>Le montant de votre prestation est de <strong>"+amount.toLocaleString("fr-FR")+" FCFA</strong>.</p><p>Référence : "+esc(row.reference||priceMatch[1])+"</p><p>Retrouvez votre demande sur <a href=\"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(priceMatch[1])+"\">la page de paiement XWELIO</a>. Utilisez le lien personnel reçu après votre demande.</p>");
+            const emailResponse=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[row.customer_email],subject:"Votre tarif XWELIO est confirmé — "+(row.reference||priceMatch[1]),html})});
+            customerEmailSent=emailResponse.ok;
+            if(!emailResponse.ok)console.error("Resend customer price notification",await emailResponse.text());
+          }catch(error){console.error("Customer price notification failed",error);}
+        }
+        return json({success:true,payment_status:"ready",final_amount_xof:amount,customer_email_sent:customerEmailSent},200,origin);
       }
       const assignMatch=path.startsWith("/api/admin/requests/") && path.endsWith("/assign") ? path.slice("/api/admin/requests/".length,-"/assign".length) : "";
       if(assignMatch && request.method==="POST"){

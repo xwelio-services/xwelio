@@ -3,40 +3,57 @@
 ## 1. Cloudflare Pages
 - Projet : `xwelio-services`
 - Source : dépôt GitHub `xwelio-services/xwelio`
-- Branche : `main`
+- Branche : `main` (après fusion de la PR de correction)
 - Répertoire racine : `/`
 - Commande de build : aucune
 - Répertoire de sortie : `/`
 
-Les pages du site sont servies depuis la racine du dépôt. L'API appelée par le site est `https://xwelio-api.xwelio-services.workers.dev`.
+Le site appelle l'API `https://xwelio-api.xwelio-services.workers.dev`.
 
 ## 2. Cloudflare Worker
-- Nom du Worker : `xwelio-api`
+- Nom : `xwelio-api`
 - Fichier d'entrée : `worker.js`
-- Binding D1 : `DB`
-- Base attendue : `xwelio-db`
+- Binding D1 : `DB` vers `xwelio-db`
+- Binding R2 : `MEDIA_BUCKET` vers `xwelio-partner-files`
 
-Dans `wrangler.toml`, remplacer uniquement `REMPLACER_PAR_ID_D1` par l'identifiant de la base D1 existante. Ne pas créer une seconde base par erreur.
+Ne pas remplacer l'identifiant D1 existant et ne pas créer une deuxième base.
 
-Variables / secrets du Worker :
-- `ADMIN_TOKEN` : jeton d'accès au tableau de bord `/admin.html`
-- `RESEND_API_KEY` : clé API Resend
-- `RESEND_FROM` : adresse expéditrice autorisée par Resend
-- `NOTIFY_EMAIL` : boîte de réception des alertes (par défaut xwelio.services@gmail.com)
+Secrets / variables du Worker :
+- `ADMIN_TOKEN`
+- `FEDAPAY_PUBLIC_KEY`
+- `FEDAPAY_SECRET_KEY`
+- `RESEND_API_KEY`
+- `RESEND_FROM`
+- `NOTIFY_EMAIL` (facultatif)
 
-Ne jamais mettre ces valeurs dans les fichiers du dépôt.
+Ne jamais mettre de secrets dans GitHub ni dans les fichiers du site.
 
-## 3. Base D1
-`schema.sql` sert uniquement à initialiser une base neuve. La base de production existante contient déjà des données : ne pas exécuter de script qui supprime ou recrée les tables.
+## 3. Migration D1 obligatoire avant déploiement du nouveau Worker
 
-L'import initial de l'annuaire doit être exécuté séparément et une seule fois, après vérification des doublons. Les fiches d'annuaire ne sont pas des partenaires XWELIO et leur disponibilité reste à confirmer.
+La migration `migrations/0005_secure_payment_access.sql` ajoute le hash du jeton d'accès personnel aux demandes. Elle est nécessaire pour sécuriser les routes FedaPay.
 
-## 4. Contrôles après déploiement
-1. Ouvrir `https://xwelio-api.xwelio-services.workers.dev/` et vérifier la réponse API.
-2. Ouvrir le site Pages et vérifier le chargement du réseau.
-3. Envoyer une candidature test et vérifier qu'elle apparaît dans `/admin.html`.
-4. Envoyer une demande test et vérifier son enregistrement dans l'administration.
-5. Tester l'e-mail Resend séparément.
+Depuis un terminal connecté à Cloudflare, exécuter une seule fois :
 
-## Paiement
-FedaPay n'est pas encore activé dans le Worker. Le site ne prétend donc pas accepter un paiement en ligne : le parcours enregistre la demande et affiche le statut d'activation, sans prélèvement.
+```bash
+npx wrangler d1 execute xwelio-db --remote --file=migrations/0005_secure_payment_access.sql
+```
+
+Ne pas réexécuter cette migration si la colonne `payment_access_token_hash` existe déjà. En cas de doute, vérifier d'abord :
+
+```bash
+npx wrangler d1 execute xwelio-db --remote --command="PRAGMA table_info(service_requests);"
+```
+
+`schema.sql` sert uniquement à initialiser une base neuve. Ne pas l'exécuter sur la base de production existante.
+
+## 4. Ordre de déploiement
+1. Fusionner la PR de correction après validation des tests.
+2. Appliquer la migration D1 ci-dessus.
+3. Déployer le Worker depuis la racine du dépôt : `npx wrangler deploy`.
+4. Laisser Cloudflare Pages publier la branche `main` après fusion.
+5. Vérifier l'API, les pages, l'espace client, les catégories, les demandes et le parcours de paiement.
+
+## 5. Paiement et notifications
+FedaPay est implémenté dans le Worker. Les routes de création et de vérification exigent un jeton personnel lié à la demande ou une session client propriétaire. Le client reçoit un lien personnel par e-mail lorsque son adresse est disponible. Le paiement reste bloqué jusqu'à la confirmation du tarif par l'administration.
+
+Tester d'abord avec une demande et un paiement de faible montant en environnement de test FedaPay. Ne pas annoncer le paiement en production comme validé avant un paiement réel de bout en bout.

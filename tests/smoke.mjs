@@ -17,3 +17,8 @@ for(const table of ["providers","provider_applications","service_requests","acco
 for(const asset of ["assets/logo-xwelio.svg","assets/favicon.svg"]) assert(fs.existsSync(new URL("../"+asset,import.meta.url)),"Fichier manquant : "+asset);
 assert(css.includes("@media"),"Les styles responsive ne sont pas présents.");
 console.log("XWELIO smoke tests: OK");
+
+assert(worker.includes("canonicalCategory(row.category)===wanted"),"Category matching must be strict.");
+assert(worker.includes("payment_access_token_hash"),"Payment access must use a request secret.");
+assert(worker.includes("customer_email_sent"),"Price confirmation must notify customer.");
+assert(read("paiement.html").includes("paymentAccessToken"),"Payment page must send the request token.");
