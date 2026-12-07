@@ -2,6 +2,43 @@ function validSchedule(date,time){
  if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))return false;
  return !time||(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&Boolean(date));
 }
+function emailPlainText(html){
+ const decode=text=>text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(all,entity)=>{
+  const name=entity.toLowerCase();
+  if(name[0]==="#"){
+   const n=parseInt(name.startsWith("#x")?name.slice(2):name.slice(1),name.startsWith("#x")?16:10);
+   return Number.isFinite(n)&&n>0&&n<=0x10ffff?String.fromCodePoint(n):all;
+  }
+  return {amp:"&",lt:"<",gt:">",quot:'"',apos:"'",nbsp:" "}[name]||all;
+ });
+ return decode(String(html)
+  .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"")
+  .replace(/<a\b[^>]*href\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a\s*>/gi,(_,quote,url,label)=>{
+   const text=label.replace(/<[^>]*>/g,"").trim();
+   return /^(?:https?:|mailto:|tel:)/i.test(url)?text+" ("+url+")":text;
+  })
+  .replace(/<img\b[^>]*>/gi,"")
+  .replace(/<br\s*\/?>|<\/(?:p|div|tr|h[1-6]|li|ul|ol|table|section)>/gi,"\n")
+  .replace(/<[^>]*>/g,""))
+  .replace(/[ \t]+\n/g,"\n").replace(/\n[ \t]+/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+async function sendTransactionalEmail(env,to,subject,html){
+ if(!env.RESEND_API_KEY||!env.RESEND_FROM)return {sent:false,reason:"email_not_configured"};
+ // Authentication and inbox placement are decided by Resend/mailbox providers,
+ // not spoofable headers. Every existing email gets the same MIME/brand policy.
+ const payload={
+  from:env.RESEND_FROM,to:[to],subject,html,text:emailPlainText(html),
+  reply_to:env.RESEND_REPLY_TO||"contact@xwelio.bj",
+  tags:[{name:"app",value:"xwelio"},{name:"stream",value:"transactional"}],
+  attachments:[{filename:"logo-xwelio-officiel.png",path:"https://xwelio.bj/assets/logo-xwelio-officiel.png",content_id:"xwelio-logo"}]
+ };
+ try{
+  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  if(!response.ok){console.error("Resend email rejected",response.status);return {sent:false,reason:"email_provider_error"};}
+  // Accepted by the sending service, not proof of inbox delivery.
+  return {sent:true};
+ }catch{console.error("Resend network failure");return {sent:false,reason:"email_network_error"};}
+}
 const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
 const clean=(v,n=2000)=>v==null?"":String(v).trim().slice(0,n);
@@ -49,11 +86,7 @@ function brandedEmail(content){
  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong style="color:#102b46">XWELIO SERVICES</strong><br>Votre plateforme multiservices du quotidien au Bénin<br><a href="mailto:contact@xwelio.bj" style="color:#102b46">contact@xwelio.bj</a><br><a href="tel:+2290197340635" style="color:#102b46">+229 01 97 34 06 35</a><br><span style="font-size:11px;color:#8190a0">© 2026 XWELIO SERVICES · Bénin</span></td></tr></table></body></html>`;
 }
 async function mailTo(env,to,subject,html){
- if(!env.RESEND_API_KEY||!env.RESEND_FROM)return false;
- try {
- const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[to],subject,html:brandedEmail(html),attachments:[{filename:"logo-xwelio-officiel.png",path:"https://xwelio.bj/assets/logo-xwelio-officiel.png",content_id:"xwelio-logo"}]})});
- if(!r.ok){console.error("Resend email failed",r.status);return false;}return true;
- } catch { console.error("Resend network failure");return false; }
+ return (await sendTransactionalEmail(env,to,subject,brandedEmail(html))).sent;
 }
 async function partnerFor(req,env){
  const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
@@ -382,19 +415,7 @@ function brandSystemEmail(content) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#fff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></body></html>`;
 }
 async function sendMail(env, subject, html) {
-  if (!env.RESEND_API_KEY || !env.RESEND_FROM) return { sent:false, reason:"email_not_configured" };
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method:"POST",
-      headers:{"Authorization":`Bearer ${env.RESEND_API_KEY}`,"Content-Type":"application/json"},
-      body:JSON.stringify({from:env.RESEND_FROM,to:[env.NOTIFY_EMAIL || "xwelio.services@gmail.com"],subject,html:brandSystemEmail(html),attachments:[{filename:"logo-xwelio-officiel.png",path:"https://xwelio.bj/assets/logo-xwelio-officiel.png",content_id:"xwelio-logo"}]})
-    });
-    if (!r.ok) { console.error("Resend error", await r.text()); return {sent:false,reason:"email_provider_error"}; }
-    return {sent:true};
-  } catch (error) {
-    console.error("Resend network error", error);
-    return {sent:false,reason:"email_network_error"};
-  }
+  return sendTransactionalEmail(env,env.NOTIFY_EMAIL || "xwelio.services@gmail.com",subject,brandSystemEmail(html));
 }
 const esc = s => clean(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -568,8 +589,7 @@ export default {
         try{
           const secureLink="https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+encodeURIComponent(paymentAccessToken);
           const customerHtml=brandSystemEmail("<h2>Votre demande XWELIO est enregistrée</h2><p>Bonjour "+esc(customer)+",</p><p>Votre demande <strong>"+esc(ref)+"</strong> a bien été enregistrée.</p><p>Vous pourrez consulter le statut et payer lorsque le tarif définitif sera confirmé par XWELIO.</p><p><a href=\""+secureLink+"\">Consulter ma demande et son paiement sécurisé</a></p><p>Conservez ce lien personnel et ne le partagez pas.</p>");
-          const customerResponse=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[clientSession?.email||clean(b.email,180)],subject:"Votre demande XWELIO "+ref,html:customerHtml})});
-          if(!customerResponse.ok)console.error("Resend booking access notification",await customerResponse.text());
+          await sendTransactionalEmail(env,clientSession?.email||clean(b.email,180),"Votre demande XWELIO "+ref,customerHtml);
         }catch(error){console.error("Booking access notification failed",error);}
       }
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
@@ -679,9 +699,8 @@ export default {
         if(row.customer_email && env.RESEND_API_KEY && env.RESEND_FROM){
           try{
             const html=brandSystemEmail("<h2>Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(row.customer_name||"Client")+",</p><p>Le montant de votre prestation est de <strong>"+amount.toLocaleString("fr-FR")+" FCFA</strong>.</p><p>Référence : "+esc(row.reference||priceMatch[1])+"</p><p>Retrouvez votre demande sur <a href=\"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(priceMatch[1])+"\">la page de paiement XWELIO</a>. Utilisez le lien personnel reçu après votre demande.</p>");
-            const emailResponse=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RESEND_FROM,to:[row.customer_email],subject:"Votre tarif XWELIO est confirmé — "+(row.reference||priceMatch[1]),html})});
-            customerEmailSent=emailResponse.ok;
-            if(!emailResponse.ok)console.error("Resend customer price notification",await emailResponse.text());
+            const emailResult=await sendTransactionalEmail(env,row.customer_email,"Votre tarif XWELIO est confirmé — "+(row.reference||priceMatch[1]),html);
+            customerEmailSent=emailResult.sent;
           }catch(error){console.error("Customer price notification failed",error);}
         }
         return json({success:true,payment_status:"ready",final_amount_xof:amount,customer_email_sent:customerEmailSent},200,origin);

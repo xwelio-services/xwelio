@@ -25,6 +25,9 @@ Variables Worker :
   automatique ni lecture du contenu de la clé n’est effectué.
 - `RESEND_FROM` : identité d’expédition autorisée par Resend. Indispensable
   pour envoyer les confirmations et les activations.
+- `RESEND_REPLY_TO` : adresse de réponse de l’entreprise.
+  Le fichier Wrangler configure l’expéditeur testé et la réponse pour la
+  prochaine publication approuvée ; cela ne modifie pas le Worker déjà en ligne.
 - `NOTIFY_EMAIL` : facultatif ; destinataire administratif.
 
 La clé publique FedaPay n’est pas nécessaire au parcours par redirection hébergée.
@@ -105,6 +108,11 @@ au code antérieur si nécessaire ; ne pas supprimer les colonnes additives.
   contrôle du montant/devise/identifiant et enregistrement du statut.
 - Les tests automatisés ne débitent rien. Un paiement réel exige un accord
   distinct. Ne pas annoncer la production financière comme validée avant cela.
+
+Le test Resend de la conversation a été reçu en boîte de réception, mais le
+Worker doit encore être testé après publication approuvée. Voir
+[EMAIL_DELIVERABILITY.md](EMAIL_DELIVERABILITY.md) : l'application améliore ses
+messages, elle ne peut pas forcer le classement chez tous les destinataires.
 
 ## Paiement interrompu ou incertain
 

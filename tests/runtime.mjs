@@ -125,6 +125,34 @@ await test("approval, one-use activation, partner login and profile",async()=>{
   assert.equal(login.status,200,JSON.stringify(login.data));partnerToken=login.data.token;
   assert.equal((await call("/api/partners/me",{token:partnerToken})).status,200);
 });
+await test("every transactional email has readable text, working action links and consistent branding",async()=>{
+ const registered=await call("/api/clients/register",{method:"POST",body:{full_name:"Client & Courriel",email:"emailpayload@example.invalid",phone:"0197340000",password:"Email-payload-test-42"}});
+ assert.equal(registered.status,201);assert.equal(registered.data.welcome_email_sent,true);
+ const requested=await call("/api/bookings",{method:"POST",body:{...booking,email:"emailpayload@example.invalid"}});
+ assert.equal(requested.status,201);
+ const price=await call("/api/admin/requests/"+requested.data.id+"/confirm-price",{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:14500}});
+ assert.equal(price.status,200);assert.equal(price.data.customer_email_sent,true);
+ assert.equal((await call("/api/clients/password-reset/request",{method:"POST",body:{email:"emailpayload@example.invalid"}})).status,200);
+ for(const subject of ["Bienvenue chez XWELIO SERVICES","Votre demande XWELIO ","Votre tarif XWELIO est confirmé","Réinitialisez votre mot de passe XWELIO","Activez votre espace partenaire XWELIO","Nouvelle candidature partenaire"]){
+  assert.ok(messages.some(m=>m.subject.startsWith(subject)),"Missing message path: "+subject);
+ }
+ for(const mail of messages){
+  assert.equal(mail.from,env.RESEND_FROM);
+  assert.equal(mail.reply_to,"contact@xwelio.bj");
+  assert.ok(mail.text?.trim().length>40);
+  assert.ok(!/<(?:table|html|style)\b/i.test(mail.text));
+  assert.match(mail.html,/XWELIO SERVICES/);
+  assert.ok(mail.attachments.some(a=>a.content_id==="xwelio-logo"));
+  assert.ok(mail.tags.some(t=>t.name==="stream"&&t.value==="transactional"));
+  assert.equal(mail.headers?.["X-Spam-Flag"],undefined,"Never pretend to override a mailbox's classification");
+ }
+ assert.ok(messages.some(m=>m.text.includes("Client & Courriel")));
+ const reset=messages.find(m=>m.subject==="Réinitialisez votre mot de passe XWELIO");
+ assert.match(reset.text,/https:\/\/xwelio\.bj\/connexion\.html\?espace=client&reset=[a-f0-9]+/);
+ assert.ok(!reset.text.includes("&amp;"));
+ const access=messages.find(m=>m.subject.startsWith("Votre demande XWELIO "));
+ assert.match(access.text,/https:\/\/xwelio\.bj\/paiement\.html\?request_id=[^&\s]+&access_token=[a-f0-9]+/);
+});
 await test("assignment, valid status transitions and 15% commission on confirmed tariff",async()=>{
   const assigned=await call(`/api/admin/requests/${guest.id}/assign`,{method:"POST",token:env.ADMIN_TOKEN,body:{provider_id:providerId}});
   assert.equal(assigned.status,200);

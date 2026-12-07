@@ -49,7 +49,7 @@ autonomes divergentes. Le bundle autonome se génère avec `npm run build:worker
 ## Vérifications
 
 - Smoke tests des fichiers et contrats.
-- 23 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
+- 24 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
   prestataires externes simulés.
 - Parcours Chromium desktop et mobile : inscription, demande, historique,
   administration, tarif, activation et prestation partenaire, commission,
@@ -70,7 +70,8 @@ a déjà terminé.
 - Les noms des secrets administrateur, FedaPay et Resend sont présents
   dans le Worker ; aucune valeur n’a été lue ou publiée.
 - `RESEND_FROM` n’est pas présent parmi les bindings retournés.
-  Le code exige cette variable pour envoyer les messages.
+  Le code exige cette variable pour envoyer les messages. L'expéditeur testé est
+  configuré dans Wrangler pour la prochaine publication approuvée uniquement.
 - L’inventaire R2 est accessible ; les documents clients réels n’ont pas été lus.
 - Le domaine public R2 géré est désactivé et aucun domaine personnalisé n'est
   configuré sur le bucket de documents partenaires.
@@ -128,7 +129,8 @@ car il pourrait transmettre la session client à un service tiers.
 
 1. Lecture D1 débloquée et schéma vérifié ; ne pas rejouer les migrations
    déjà présentes. Toute future écriture nécessite un accord explicite.
-2. Identité d’expédition Resend autorisée dans `RESEND_FROM`, puis essai réel.
+2. Expéditeur Resend testé et reçu en boîte de réception par le propriétaire,
+   mais configuration et essai du Worker publié restent à valider.
 3. Environnement et clé FedaPay sandbox configurés par le canal sécurisé,
    puis parcours externe complet sans débit réel.
 4. Validation du déploiement coordonné Worker/Pages après sauvegarde D1.
@@ -136,3 +138,11 @@ car il pourrait transmettre la session client à un service tiers.
 Cette livraison est une version corrigée et testée du code existant,
 pas une certification de la production ni une autorisation de débiter,
 de publier ou de modifier les données réelles.
+
+## Délivrabilité des e-mails
+
+Le flux transactionnel partage une politique d'envoi : HTML existant, texte
+lisible et liens complets, adresse de réponse stable, logo CID correctement
+joint et tags de suivi. Le DNS public SPF/DKIM/DMARC a été inspecté, sans
+modification. Aucun classement obligatoire en boîte de réception n'est promis :
+voir `EMAIL_DELIVERABILITY.md` pour les preuves, limites et contrôles restants.
