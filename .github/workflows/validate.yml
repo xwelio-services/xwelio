@@ -11,11 +11,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Check JavaScript syntax
         run: |
           node --check script.js
           node --check worker.js
           node --check partner-routes.js
+          node --check booking.js
       - name: Check site files and API contracts
-        run: node tests/smoke.mjs
+        run: npm test
+      - name: Build Cloudflare Worker without deploying
+        run: npm run build:worker
+      - run: npx playwright install --with-deps chromium --only-shell
+      - name: Test desktop and mobile journeys in Chromium
+        run: npm run test:browser

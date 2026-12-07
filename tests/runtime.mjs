@@ -1,0 +1,193 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import worker from "../worker.js";
+import { database } from "./database.mjs";
+let count = 0;
+const failures = [];
+async function test(name, run) {
+  try { await run(); console.log("PASS", name); count++; }
+  catch (e) { failures.push(name); console.error("FAIL", name, e.message); }
+}
+await test("every HTML inline script parses", () => {
+  for (const file of fs.readdirSync(new URL("../", import.meta.url)).filter(f => f.endsWith(".html"))) {
+    for (const match of fs.readFileSync(new URL("../" + file, import.meta.url), "utf8").matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+      new vm.Script(match[1], { filename: file });
+    }
+  }
+});
+const { sql, db } = database();
+const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
+async function call(path, { method = "GET", body, token, raw } = {}) {
+  const headers = { Origin: "https://xwelio.bj" };
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await worker.fetch(new Request("https://test.invalid" + path, {
+    method, headers, body: raw || (body ? JSON.stringify(body) : undefined)
+  }), env);
+  const data = await r.json();
+  return { status: r.status, data, headers: r.headers };
+}
+const booking = { name: "Client Test", phone: "0197340000", service: "Nettoyage", city: "Cotonou", area: "Test", details: "Test isolé", amount_xof: 10000 };
+let guest, client;
+await test("guest booking is persisted and returns payment access", async () => {
+  const r = await call("/api/bookings", { method: "POST", body: booking });
+  assert.equal(r.status, 201, JSON.stringify(r.data)); guest = r.data;
+  assert.ok(guest.payment_access_token);
+});
+await test("client registration and login execute against migrated schema", async () => {
+  const r = await call("/api/clients/register", { method: "POST", body: { full_name: "Client Test", email: "client@example.invalid", phone: "0197340000", password: "Example-test-password-42" } });
+  assert.equal(r.status, 201, JSON.stringify(r.data)); client = r.data;
+  const login = await call("/api/clients/login", { method: "POST", body: { email: "client@example.invalid", password: "Example-test-password-42" } });
+  assert.equal(login.status, 200); assert.ok(login.data.token);
+  assert.equal((await call("/api/clients/me", { token: login.data.token })).status, 200);
+  await call("/api/clients/logout", { method: "POST", token: login.data.token });
+  assert.equal((await call("/api/clients/me", { token: login.data.token })).status, 401);
+});
+await test("filtered directory uses category and coverage", async () => {
+  sql.exec(`INSERT INTO directory_listings(id,business_name,category,city,coverage_areas,is_published) VALUES
+    ('directory-1','Test Nettoyage','Nettoyage','Porto-Novo','Cotonou, Abomey-Calavi',1),
+    ('directory-2','Restaurant avec bar','Restaurants','Cotonou',NULL,1);`);
+  const r = await call("/api/providers?category=Nettoyage&city=Cotonou");
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.providers.length, 1);
+  assert.equal((await call("/api/providers?category=Bars%20%26%20lounges")).data.providers.length, 0);
+});
+await test("authenticated booking belongs to the client", async () => {
+  assert.ok(client);
+  const r = await call("/api/bookings", { method: "POST", body: booking, token: client.token });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const list = await call("/api/clients/requests", { token: client.token });
+  assert.equal(list.status, 200);
+  assert.ok(list.data.requests.some(x => x.id === r.data.id));
+});
+await test("admin API refuses unauthenticated access", async () => {
+  assert.equal((await call("/api/admin/requests")).status, 401);
+});
+await test("invalid amounts cannot become a different amount", async () => {
+  for (const amount of ["-100", "100.50", "abc100"]) {
+    const r = await call("/api/bookings", { method: "POST", body: { ...booking, amount_xof: amount } });
+    assert.equal(r.status, 400, amount);
+  }
+});
+await test("price confirmation and payment authorization", async () => {
+  assert.ok(guest);
+  const price = await call("/api/admin/requests/" + guest.id + "/confirm-price", { method: "PATCH", token: env.ADMIN_TOKEN, body: { amount_xof: 12000 } });
+  assert.equal(price.status, 200);
+  assert.equal((await call("/api/payments/status?request_id=" + guest.id)).status, 401);
+  const status = await call("/api/payments/status?request_id=" + guest.id, { token: guest.payment_access_token });
+  assert.equal(status.status, 200);
+  assert.equal(status.data.final_amount_xof, 12000);
+});
+await test("guest email alone never grants account access to a booking", async () => {
+  assert.ok(client);
+  const r=await call("/api/bookings",{method:"POST",body:{...booking,email:"client@example.invalid"}});
+  assert.equal(r.status,201);
+  const list=await call("/api/clients/requests",{token:client.token});
+  assert.ok(!list.data.requests.some(x=>x.id===r.data.id));
+  assert.equal((await call("/api/payments/status?request_id="+r.data.id,{token:client.token})).status,401);
+});
+const realFetch=globalThis.fetch;
+const messages=[];
+env.RESEND_API_KEY="test-only-not-valid";env.RESEND_FROM="XWELIO <test@example.invalid>";
+globalThis.fetch=async (url,options={})=>{
+  if(String(url)!=="https://api.resend.com/emails")throw Error("Unexpected external request: "+url);
+  messages.push(JSON.parse(options.body));
+  return Response.json({id:"email-test"});
+};
+const objects=new Map();
+env.MEDIA_BUCKET={
+  async put(key,stream){objects.set(key,await new Response(stream).arrayBuffer());},
+  async get(key){return objects.has(key)?{body:objects.get(key)}:null;},
+  async delete(key){objects.delete(key);}
+};
+let application,partnerToken,providerId;
+await test("multipart partner application persists R2 metadata and private document",async()=>{
+  const form=new FormData();
+  for(const [key,value] of Object.entries({full_name:"Partenaire Test",business_name:"Test Entreprise",email:"partner@example.invalid",phone:"0197340000",business_address:"Rue Test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",category:"Nettoyage",specialty:"Nettoyage de maison",description:"Entreprise de test"}))form.set(key,value);
+  form.append("files",new Blob(["test PDF"],{type:"application/pdf"}),"Pièce test.pdf");
+  const result=await call("/api/partners/apply",{method:"POST",raw:form});
+  assert.equal(result.status,201,JSON.stringify(result.data));application=result.data.id;
+  const unauthorized=await worker.fetch(new Request(`https://test.invalid/api/admin/applications/${application}/files/0`),env);
+  assert.equal(unauthorized.status,401);
+  const file=await worker.fetch(new Request(`https://test.invalid/api/admin/applications/${application}/files/0`,{headers:{Authorization:"Bearer "+env.ADMIN_TOKEN}}),env);
+  assert.equal(file.status,200);assert.equal(await file.text(),"test PDF");
+  assert.match(file.headers.get("Content-Disposition"),/UTF-8/);
+});
+await test("approval, one-use activation, partner login and profile",async()=>{
+  const approved=await call(`/api/admin/applications/${application}/approve`,{method:"POST",token:env.ADMIN_TOKEN,body:{}});
+  assert.equal(approved.status,200,JSON.stringify(approved.data));providerId=approved.data.provider_id;
+  const message=messages.find(x=>x.subject==="Activez votre espace partenaire XWELIO");
+  const activationToken=new URL(message.html.match(/href="([^"]*activation-partenaire[^"]*)"/)[1]).searchParams.get("token");
+  const body={token:activationToken,password:"Partner-password-test-42"};
+  assert.equal((await call("/api/partners/activate",{method:"POST",body})).status,200);
+  assert.equal((await call("/api/partners/activate",{method:"POST",body})).status,410);
+  const login=await call("/api/partners/login",{method:"POST",body:{email:"partner@example.invalid",password:body.password}});
+  assert.equal(login.status,200,JSON.stringify(login.data));partnerToken=login.data.token;
+  assert.equal((await call("/api/partners/me",{token:partnerToken})).status,200);
+});
+await test("assignment, valid status transitions and 15% commission on confirmed tariff",async()=>{
+  const assigned=await call(`/api/admin/requests/${guest.id}/assign`,{method:"POST",token:env.ADMIN_TOKEN,body:{provider_id:providerId}});
+  assert.equal(assigned.status,200);
+  const patch=status=>call(`/api/partners/requests/${guest.id}`,{method:"PATCH",token:partnerToken,body:{status}});
+  assert.equal((await patch("completed")).status,409);
+  assert.equal((await patch("accepted")).status,200);
+  assert.equal((await patch("in_progress")).status,200);
+  assert.equal((await patch("completed")).status,200);
+  assert.equal((await patch("completed")).status,200);
+  assert.equal((await patch("accepted")).status,409);
+  const commissions=await call("/api/admin/commissions",{token:env.ADMIN_TOKEN});
+  assert.equal(commissions.status,200);
+  assert.equal(commissions.data.commissions.length,1);
+  const c=commissions.data.commissions[0];
+  assert.equal(c.amount_xof,12000);assert.equal(c.commission_xof,1800);assert.equal(c.provider_amount_xof,10200);
+  assert.equal((await call(`/api/admin/commissions/${c.id}/paid`,{method:"PATCH",token:env.ADMIN_TOKEN})).status,200);
+  assert.equal((await call(`/api/admin/commissions/${c.id}/paid`,{method:"PATCH",token:env.ADMIN_TOKEN})).status,404);
+});
+await test("suspension revokes sessions, reactivation cannot revive an old session",async()=>{
+  assert.equal((await call(`/api/admin/providers/${providerId}/suspend`,{method:"PATCH",token:env.ADMIN_TOKEN})).status,200);
+  assert.equal((await call("/api/partners/me",{token:partnerToken})).status,401);
+  assert.equal((await call("/api/partners/login",{method:"POST",body:{email:"partner@example.invalid",password:"Partner-password-test-42"}})).status,401);
+  await call(`/api/admin/providers/${providerId}/reactivate`,{method:"PATCH",token:env.ADMIN_TOKEN});
+  assert.equal((await call("/api/partners/me",{token:partnerToken})).status,401);
+});
+await test("notification failure never rolls back an already persisted registration",async()=>{
+  globalThis.fetch=async()=>{throw Error("simulated network failure");};
+  const result=await call("/api/clients/register",{method:"POST",body:{full_name:"Second Test",email:"second@example.invalid",phone:"0197340000",password:"Test-password-45678"}});
+  assert.equal(result.status,201);assert.equal(result.data.welcome_email_sent,false);
+});
+await test("FedaPay sandbox checkout preserves Benin prefix and verifies real provider result",async()=>{
+  delete env.RESEND_API_KEY;
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:15000}});
+  let transactions=0;
+  globalThis.fetch=async(url,options={})=>{
+    assert.ok(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions"));
+    if(String(url).endsWith("/token"))return Response.json({token:"test-checkout-token",url:"https://sandbox-checkout.fedapay.com/test"});
+    if(options.method==="POST"){
+      transactions++;const data=JSON.parse(options.body);assert.equal(data.amount,15000);
+      assert.equal(data.customer.phone_number.number,"+2290197340000");
+      return Response.json({"v1/transaction":{id:12345}});
+    }
+    return Response.json({"v1/transaction":{id:12345,amount:15000,currency:{iso:"XOF"},status:"approved"}});
+  };
+  const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  assert.equal(checkout.status,200,JSON.stringify(checkout.data));
+  assert.equal(checkout.data.payment_url,"https://sandbox-checkout.fedapay.com/test");
+  assert.equal((await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:20000}})).status,409);
+  const resumed=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  assert.equal(resumed.status,200);assert.equal(transactions,1);
+  const status=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(status.status,200);assert.equal(status.data.payment_status,"paid");
+});
+await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
+  const r=await call("/api/bookings",{method:"POST",body:booking});
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:17000}});
+  sql.prepare("UPDATE service_requests SET fedapay_transaction_id='test-other',payment_status='pending' WHERE id=?").run(r.data.id);
+  globalThis.fetch=async()=>Response.json({"v1/transaction":{id:"test-other",amount:1,currency:{iso:"XOF"},status:"approved"}});
+  assert.equal((await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token})).status,409);
+  assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"pending");
+});
+globalThis.fetch=realFetch;
+console.log(`${count} runtime tests passed; ${failures.length} failed.`);
+if (failures.length) process.exitCode = 1;

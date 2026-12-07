@@ -1,0 +1,140 @@
+import { chromium } from "playwright";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import worker from "../worker.js";
+import { database } from "./database.mjs";
+
+// Real browser, real application JS, real Worker + SQLite; external mail/payment
+// providers are isolated. No request is sent to the live XWELIO API.
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const {db,sql}=database();
+const env={DB:db,ADMIN_TOKEN:"browser-test-only"};
+const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png"};
+const server=http.createServer((req,res)=>{
+  let name=decodeURIComponent(new URL(req.url,"http://test").pathname);
+  if(name==="/")name="/index.html";
+  const file=path.resolve(root,"."+name);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+  res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});fs.createReadStream(file).pipe(res);
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const base="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.XWELIO_CHROMIUM_PATH?{executablePath:process.env.XWELIO_CHROMIUM_PATH}:{}),args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+const errors=[];
+async function context(viewport){
+  const ctx=await browser.newContext({viewport});
+  ctx.setDefaultTimeout(15000);ctx.setDefaultNavigationTimeout(15000);
+  await ctx.route("**/*",async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
+      const response=await worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postDataBuffer()||undefined}),env);
+      // Only the harness uses localhost; production CORS remains unchanged.
+      await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
+    }
+    if(url.origin!==base){await route.abort();return;}
+    await route.continue();
+  });
+  ctx.on("page",page=>page.on("pageerror",e=>errors.push(e.message)));
+  return ctx;
+}
+try{
+  const ctx=await context({width:1365,height:900}),page=await ctx.newPage();
+  await page.goto(base+"/connexion.html?espace=client");
+  // Use the actual registration form rather than injecting a session.
+  await page.locator("#showRegister, #registerTab, [data-tab=register]").first().click().catch(async()=>{
+    const buttons=page.getByRole("button",{name:/créer|inscri/i});await buttons.first().click();
+  });
+  await page.locator("#fullName").fill("Client Navigateur");
+  await page.locator("#email").fill("browser@example.invalid");
+  await page.locator("#phone").fill("0197340000");
+  await page.locator("#password").fill("Browser-password-test-42");
+  await page.locator("#confirm").fill("Browser-password-test-42");
+  await page.locator("#registerButton").click();
+  await page.waitForURL("**/espace-client.html");
+  await page.locator("#clientMain:not(.hidden)").waitFor();
+  await page.locator("#quickNewOrder").click();
+  await page.locator("#service").selectOption({label:"Nettoyage"});
+  await page.locator("#serviceDetail").selectOption({label:"Nettoyage de maison"});
+  await page.locator("#city").fill("Cotonou");
+  await page.locator("#area").fill("Test");
+  await page.locator("#amount_xof").fill("10000");
+  await page.locator("#details").fill("Demande navigateur isolée.");
+  await page.locator("#send").click();
+  await page.locator("#success.show").waitFor();
+  assert.match(await page.locator("#reference").innerText(),/^XW-/);
+  console.log("PASS browser: registration, client dashboard, booking and history");
+  const booking=sql.prepare("SELECT id FROM service_requests ORDER BY created_at DESC LIMIT 1").get();
+  await page.goto(base+"/admin.html");
+  await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
+  await page.locator("#dashboard:not(.hidden)").waitFor();
+  await page.locator(".final-price").fill("15000");
+  await page.locator(".confirm-price").click();
+  await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("ready"));
+  await page.goto(base+"/paiement.html?request_id="+booking.id);
+  await page.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("15"));
+  assert.match(await page.locator("#confirmedAmount").innerText(),/15.000 FCFA/);
+  console.log("PASS browser: admin login, final price confirmation and client payment summary");
+  // Seed only an unactivated account, then exercise activation and login in the UI.
+  sql.exec(`INSERT INTO provider_applications(id,full_name,business_name,phone,email,category,specialty,city,status)
+    VALUES('browser-app','Partenaire Navigateur','Test partenaire','0197340000','partner-browser@example.invalid','Nettoyage','Maison','Cotonou','approved');
+    INSERT INTO providers(id,full_name,business_name,phone,category,specialty,city,status)
+    VALUES('browser-provider','Partenaire Navigateur','Test partenaire','0197340000','Nettoyage','Maison','Cotonou','approved');
+    INSERT INTO partner_accounts(id,application_id,provider_id,email)
+    VALUES('browser-partner','browser-app','browser-provider','partner-browser@example.invalid');`);
+  const activation="browser-test-activation-only";
+  const hash=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(activation))).toString("hex");
+  sql.prepare("INSERT INTO partner_activation_tokens(id,partner_id,token_hash,expires_at) VALUES('browser-activation','browser-partner',?,datetime('now','+1 day'))").run(hash);
+  sql.prepare("UPDATE service_requests SET provider_id='browser-provider',status='assigned' WHERE id=?").run(booking.id);
+  await page.goto(base+"/activation-partenaire.html?token="+activation);
+  await page.locator("#password").fill("Partner-browser-password-42");
+  await page.locator("#confirm").fill("Partner-browser-password-42");
+  await page.locator("#submit").click();await page.waitForURL("**/espace-partenaire.html");
+  await page.locator("#email").fill("partner-browser@example.invalid");
+  await page.locator("#password").fill("Partner-browser-password-42");
+  await page.locator("#loginButton").click();await page.locator("#dashboard:not(.hidden)").waitFor();
+  await page.getByRole("button",{name:"Accepter",exact:true}).click();
+  await page.getByRole("button",{name:"Commencer",exact:true}).click();
+  await page.getByRole("button",{name:"Terminer",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("completed"));
+  assert.equal(sql.prepare("SELECT commission_amount_fcfa FROM provider_commissions WHERE service_request_id=?").get(booking.id).commission_amount_fcfa,2250);
+  console.log("PASS browser: partner activation, login, accept/start/complete and commission");
+  await ctx.close();
+  const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
+  await phone.goto(base+"/reservation.html?service=beaute-bien-etre");
+  console.log("Browser: mobile reservation opened");
+  assert.equal(await phone.locator("#service").inputValue(),"Beauté & bien-être");
+  await phone.locator("#name").fill("Invité Test");
+  await phone.locator("#phone").fill("0197340000");
+  await phone.locator("#detail").selectOption({label:"Coiffure"});
+  await phone.locator("#city").fill("Cotonou");
+  await phone.locator("#district").fill("Test");
+  await phone.locator("#amount_xof").fill("5000");
+  await phone.locator("#details").fill("Réservation invitée sur mobile.");
+  await phone.locator("#submitBooking").click();await phone.waitForURL("**/recapitulatif.html");
+  console.log("Browser: mobile recap opened");
+  await phone.getByRole("link",{name:"Consulter la page de paiement"}).click();
+  await phone.waitForFunction(()=>document.querySelector("#paymentStatus")?.textContent.includes("confirmation"));
+  assert.ok(await phone.evaluate(()=>Boolean(sessionStorage.getItem("xwelioBookingDraft"))));
+  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  console.log("PASS browser: mobile reservation, recap and request-bound guest payment access");
+  await phone.goto(base+"/index.html");
+  await phone.locator("#reqName").fill("Invité Accueil");
+  await phone.locator("#reqPhone").fill("0197340000");
+  await phone.locator("#reqService").selectOption({label:"Nettoyage"});
+  await phone.locator("#reqCity").fill("Cotonou");
+  await phone.locator("#reqArea").fill("Test");
+  await phone.locator("#reqDetails").fill("Demande depuis le formulaire principal.");
+  await phone.locator("#submitRequest").click();
+  await phone.locator("#requestPaymentLink").waitFor();
+  await phone.locator("#requestPaymentLink").click();
+  await phone.waitForFunction(()=>document.querySelector("#paymentStatus")?.textContent.includes("confirmation"));
+  console.log("PASS browser: homepage request and guest payment follow-up");
+  for(const file of ["index.html","espace-partenaire.html","candidature-partenaire.html","activation-partenaire.html"]){
+    await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
+  }
+  assert.deepEqual(errors,[]);
+  console.log("PASS browser: public/partner page startup; zero uncaught JavaScript errors");
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

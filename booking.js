@@ -2,7 +2,8 @@
 const API="https://xwelio-api.xwelio-services.workers.dev";
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-const serviceMap={"depannage":"Dépannage","nettoyage":"Nettoyage","livraison":"Livraison","courses":"Courses","petits-travaux":"Petits travaux","assistance-technique":"Assistance technique","transport":"Transport","loisirs":"Loisirs & sorties","appartements-meubles":"Appartements meublés","autres-services":"Autres services"};
+const serviceMap={"depannage":"Dépannage","nettoyage":"Nettoyage","livraison":"Livraison","courses":"Courses","petits-travaux":"Petits travaux","assistance-technique":"Assistance technique","transport":"Transport","loisirs":"Loisirs & sorties","beaute-bien-etre":"Beauté & bien-être","appartements-meubles":"Appartements meublés","autres-services":"Autres services"};
+params.set("service",(params.get("service")||"").replace(/\s+/g,"-"));
 const details={
 "Dépannage":["Plomberie","Électricité","Climatisation","Réparation électroménager","Serrurerie"],
 "Nettoyage":["Nettoyage de maison","Nettoyage d'appartement","Nettoyage de bureaux"],
@@ -13,6 +14,7 @@ const details={
 "Transport":["Transport avec chauffeur","Transfert aéroport","Déménagement léger"],
 "Loisirs & sorties":["Restaurant","Night-club / discothèque","Bar / lounge","Activité & expérience","Événement / spectacle","Sortie en famille"],
 "Appartements meublés":["Studio meublé","Appartement 1 chambre","Appartement 2 chambres","Appartement familial"],
+"Beauté & bien-être":["Coiffure","Esthétique","Massage","Spa"],
 "Autres services":["Jardinage","Aide ponctuelle","Autre demande"]};
 const form=$("bookingForm"), service=$("service"), city=$("city"), district=$("district"), detail=$("detail"), provider=$("provider"), hint=$("providerHint"), result=$("bookingResult"), submit=$("submitBooking");
 if(form && !$("amount_xof")){
@@ -34,7 +36,7 @@ async function loadProviders(){
   if(!r.ok)throw new Error("Service indisponible (HTTP "+r.status+")");
   const data=await r.json();if(token!==requestToken)return;
   const list=Array.isArray(data.providers)?data.providers:[];
-  provider.replaceChildren(new Option(cat==="Appartements meublés"?"Choisir un logement":"Choisir un professionnel",""));
+  provider.replaceChildren(new Option("Attribution par XWELIO (facultatif)",""));
   list.forEach(p=>{const name=p.business_name||p.title||p.full_name||"Fiche référencée";const extra=[p.district,p.city,p.specialty,p.price_amount?new Intl.NumberFormat("fr-FR").format(p.price_amount)+" "+(p.price_currency||"FCFA"):""].filter(Boolean).join(" · ");const o=new Option(name+(extra?" — "+extra:""),String(p.id));o.dataset.name=name;provider.add(o);});
   const wanted=params.get("provider");
   const wantedIsListed=Boolean(wanted && list.some(p=>String(p.id)===wanted));
@@ -65,7 +67,9 @@ form.addEventListener("submit",async e=>{
   const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{};}catch(_){throw new Error("Réponse serveur illisible (HTTP "+r.status+").");}
   if(!r.ok||data.success===false)throw new Error(data.error||data.detail||data.message||"La demande n’a pas été enregistrée.");
   const booking={...payload,reference:data.reference||("XW-"+Date.now()),id:data.id||"",assignedProvider:data.assignedProvider||"Attribution à confirmer",assignedListing:data.assignedListing||"",assignmentStatus:data.assignmentStatus||"pending",paymentAccessToken:data.payment_access_token||""};
-  sessionStorage.setItem("xwelioBookingDraft",JSON.stringify(booking));location.href="recapitulatif.html";
+  sessionStorage.setItem("xwelioBookingDraft",JSON.stringify(booking));
+  if(booking.id&&booking.paymentAccessToken)sessionStorage.setItem("xwelioPayment:"+booking.id,booking.paymentAccessToken);
+  location.href="recapitulatif.html";
  }catch(err){message(err.name==="AbortError"?"Le serveur ne répond pas dans le délai prévu. Réessayez dans un instant.":err.message,true);submit.disabled=false;submit.textContent="Continuer vers le récapitulatif";}
  finally{clearTimeout(timer);}
 });
