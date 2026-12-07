@@ -22,8 +22,12 @@ jobs:
           node --check booking.js
       - name: Check site files and API contracts
         run: npm test
+      - name: Check compatibility with the inspected production schema
+        run: npm run test:production-schema
       - name: Build Cloudflare Worker without deploying
         run: npm run build:worker
       - run: npx playwright install --with-deps chromium --only-shell
       - name: Test desktop and mobile journeys in Chromium
         run: npm run test:browser
+      - name: Test restored published site and its connected customer journeys
+        run: npm run test:published

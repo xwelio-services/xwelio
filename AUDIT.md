@@ -49,15 +49,17 @@ autonomes divergentes. Le bundle autonome se génère avec `npm run build:worker
 ## Vérifications
 
 - Smoke tests des fichiers et contrats.
-- 16 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
+- 22 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
   prestataires externes simulés.
 - Parcours Chromium desktop et mobile : inscription, demande, historique,
   administration, tarif, activation et prestation partenaire, commission,
   réservation invitée, récapitulatif et suivi du paiement.
 - Compilation Wrangler sans déploiement.
 
-Les tests ne prouvent ni l’état du schéma D1 réel ni le bon fonctionnement
-de comptes FedaPay/Resend externes. Les résultats CI et les tests locaux
+Les mêmes tests sont aussi exécutés sur une base isolée créée avec les seuls
+`CREATE TABLE` du schéma D1 réel, sans copie des données client.
+Les tests ne prouvent pas le bon fonctionnement de comptes FedaPay/Resend
+externes. Les résultats CI et les tests locaux
 doivent être distingués : une exécution locale réussie n’implique pas que CI
 a déjà terminé.
 
@@ -70,13 +72,43 @@ a déjà terminé.
 - `RESEND_FROM` n’est pas présent parmi les bindings retournés.
   Le code exige cette variable pour envoyer les messages.
 - L’inventaire R2 est accessible ; les documents clients réels n’ont pas été lus.
-- La liste D1 retourne `401 Authentication error` avec cette connexion.
-  Il est impossible de certifier les migrations et les données réelles.
+- Le domaine public R2 géré est désactivé et aucun domaine personnalisé n'est
+  configuré sur le bucket de documents partenaires.
+- Après correction des permissions par le propriétaire, l'accès D1 fonctionne.
+  Le schéma réel est compatible, y compris avec `0007` : aucune migration de
+  production n'est nécessaire pour cette livraison. Aucun `ALTER` n'a été lancé.
+  Les lectures ont renvoyé `changed_db=false` et `rows_written=0`.
+- Les contrôles agrégés constatent 12 demandes, 7 comptes clients, 41 fiches
+  d'annuaire, 1 prestataire et aucun compte partenaire ni commission.
+  Aucun lien client ou commission orphelin n'a été trouvé par les deux requêtes
+  ciblées ; cela ne constitue pas un contrôle exhaustif de toutes les données.
 - L’API publique répond, y compris à une recherche filtrée, alors que le même
   parcours échouait dans `main` avant correction : le déploiement réel ne peut
   pas être assimilé au code Git sans vérification supplémentaire.
 - La dernière publication Pages est manuelle, sans hash Git utilisable pour
   la rapprocher d’un commit du dépôt.
+
+## Divergence de production récupérée sans remplacer le site
+
+L'accueil réellement publié n'est pas celui de `main`. Des pages de services,
+recherche, partenaires, contact, récapitulatif, confirmation, espace client et
+gestion de demandes étaient absentes du dépôt, avec leurs styles et images.
+Leurs sources publiques ont été conservées dans `site-public/`. Le build Pages
+réunit cette identité publique avec les interfaces privées corrigées.
+Le formulaire de l'ancien accueil du dépôt reste disponible séparément.
+
+Le Worker réellement déployé a été téléchargé en lecture seule et comparé aux
+corrections. Aucune route de ce Worker n'est supprimée par la livraison.
+Le site publié appelait en plus des routes que ce Worker ne gérait pas :
+profil, réinitialisation du mot de passe, modification, annulation et assistance
+sur une demande client. Elles sont maintenant implémentées, avec contrôle du
+propriétaire, conservation des dates/heures et refus de modifier une demande
+payée ou déjà engagée chez FedaPay. Les réinitialisations sont temporaires,
+stockées hachées, limitées en fréquence et à usage unique ; elles révoquent les
+sessions. Le support ne prétend jamais avoir envoyé un message si l'e-mail échoue.
+
+La copie du schéma dans les tests ne contient que les définitions des tables,
+aucun compte, mot de passe, jeton ou contenu de demande réel.
 
 ## Travail existant préservé
 
@@ -94,8 +126,8 @@ car il pourrait transmettre la session client à un service tiers.
 
 ## Conditions restantes avant validation de production
 
-1. Accès Cloudflare autorisé à lire D1 pour vérifier le schéma réel ; droits
-   d’écriture et accord explicite uniquement si une migration est nécessaire.
+1. Lecture D1 débloquée et schéma vérifié ; ne pas rejouer les migrations
+   déjà présentes. Toute future écriture nécessite un accord explicite.
 2. Identité d’expédition Resend autorisée dans `RESEND_FROM`, puis essai réel.
 3. Environnement et clé FedaPay sandbox configurés par le canal sécurisé,
    puis parcours externe complet sans débit réel.

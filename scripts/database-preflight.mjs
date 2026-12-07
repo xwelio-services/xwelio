@@ -8,7 +8,7 @@ import { database } from "../tests/database.mjs";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const remote=process.argv.includes("--remote");
 const wrangler=process.platform==="win32"?"wrangler.cmd":"wrangler";
-const {sql:expected}=database();
+const {sql:expected}=database({snapshot:null});
 const expectedTables=expected.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r=>r.name);
 // Fetch all metadata in one Worker startup/API round trip, rather than one per table.
 const command="SELECT m.name AS table_name,p.name AS column_name FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS p WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%';";

@@ -188,6 +188,74 @@ await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   assert.equal((await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token})).status,409);
   assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"pending");
 });
+await test("published profile saves address without changing account ownership or email",async()=>{
+ const r=await call("/api/clients/profile",{method:"POST",token:client.token,body:{full_name:"Client Profil",phone:"0197340000",address:"Adresse test",district:"Quartier test",city:"Cotonou",email:"attacker@example.invalid",id:"another"}});
+ assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.client.id,client.client.id);
+ assert.equal(r.data.client.email,"client@example.invalid");
+ assert.equal((await call("/api/clients/me",{token:client.token})).data.client.address,"Adresse test");
+ assert.ok(!JSON.stringify(r.data).includes("password_hash"));
+});
+await test("published scheduled request can be edited then cancelled only by its owner",async()=>{
+ const r=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,requestedDate:"2030-01-10",requestedTime:"09:30"}});
+ assert.equal(r.status,201);
+ let list=(await call("/api/clients/requests",{token:client.token})).data.requests;
+ assert.equal(list.find(x=>x.id===r.data.id).requested_time,"09:30");
+ const path="/api/clients/requests/"+r.data.id;
+ assert.equal((await call(path+"/update",{method:"POST",token:guest.payment_access_token,body:{description:"Intrusion"}})).status,401);
+ assert.equal((await call(path+"/update",{method:"POST",token:client.token,body:{description:"Nouvelle description",requested_date:"2030-02-11",requested_time:"10:00"}})).status,200);
+ assert.equal((await call(path+"/cancel",{method:"POST",token:client.token,body:{reason:"Changement de programme"}})).status,200);
+ assert.equal((await call(path+"/update",{method:"POST",token:client.token,body:{description:"Réouverture"}})).status,409);
+ assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(r.data.id).status,"cancelled");
+});
+await test("invalid calendar dates and times never persist",async()=>{
+ for(const fields of [{requestedDate:"2030-02-31"},{requestedDate:"2030-01-01",requestedTime:"25:00"},{requestedTime:"09:00"}]){
+  assert.equal((await call("/api/bookings",{method:"POST",body:{...booking,...fields}})).status,400);
+ }
+});
+await test("published support never claims delivery when mail is unavailable",async()=>{
+ const r=await call("/api/bookings",{method:"POST",token:client.token,body:booking});
+ const path="/api/clients/requests/"+r.data.id+"/support";
+ const saved=env.RESEND_FROM;delete env.RESEND_FROM;
+ assert.equal((await call(path,{method:"POST",token:client.token,body:{message:"Question test"}})).status,503);
+ env.RESEND_FROM=saved;
+});
+await test("password reset is private, throttled, single-use and revokes existing sessions",async()=>{
+ env.RESEND_API_KEY="mail-provider-test-only";env.RESEND_FROM="tests@example.invalid";
+ const sent=[];globalThis.fetch=async(url,options)=>{assert.equal(String(url),"https://api.resend.com/emails");sent.push(JSON.parse(options.body));return Response.json({id:"mock-reset-message"});};
+ const body={email:"client@example.invalid"};
+ const r=await call("/api/clients/password-reset/request",{method:"POST",body});
+ assert.equal(r.status,200);assert.equal(sent.length,1);
+ const raw=sent[0].html.match(/reset=([a-f0-9]+)/)?.[1];assert.ok(raw);
+ assert.ok(!JSON.stringify(r.data).includes(raw));
+ assert.ok(!JSON.stringify(sql.prepare("SELECT * FROM customer_password_resets").all()).includes(raw));
+ assert.equal((await call("/api/clients/password-reset/request",{method:"POST",body})).status,200);
+ assert.equal(sent.length,1);
+ const absent=await call("/api/clients/password-reset/request",{method:"POST",body:{email:"absent@example.invalid"}});
+ assert.deepEqual(absent.data,r.data);
+ const password="New-test-password-42";
+ assert.equal((await call("/api/clients/password-reset/confirm",{method:"POST",body:{token:raw,password}})).status,200);
+ assert.equal((await call("/api/clients/me",{token:client.token})).status,401);
+ assert.equal((await call("/api/clients/password-reset/confirm",{method:"POST",body:{token:raw,password}})).status,400);
+ assert.equal((await call("/api/clients/login",{method:"POST",body:{email:body.email,password:"Example-test-password-42"}})).status,401);
+ assert.equal((await call("/api/clients/login",{method:"POST",body:{email:body.email,password}})).status,200);
+});
+await test("legacy profiles preserve account identity and cannot bypass a suspended modern account",async()=>{
+ const source=sql.prepare("SELECT password_salt,password_hash FROM customer_accounts WHERE id=?").get(client.client.id);
+ sql.prepare("INSERT INTO client_accounts(id,full_name,email,phone,password_salt,password_hash) VALUES('legacy-profile','Client Historique','legacy@example.invalid','0197340000',?,?)").run(source.password_salt,source.password_hash);
+ const login=await call("/api/clients/login",{method:"POST",body:{email:"legacy@example.invalid",password:"New-test-password-42"}});
+ assert.equal(login.status,200);
+ const profile=await call("/api/clients/profile",{method:"POST",token:login.data.token,body:{full_name:"Client Historique",phone:"0197340000",address:"Adresse historique"}});
+ assert.equal(profile.status,200);assert.equal(profile.data.client.id,"legacy-profile");
+ sql.prepare("UPDATE customer_accounts SET is_active=0 WHERE id='legacy-profile'").run();
+ assert.equal((await call("/api/clients/me",{token:login.data.token})).status,401);
+ assert.equal((await call("/api/clients/requests",{token:login.data.token})).status,401);
+ assert.equal((await call("/api/bookings",{method:"POST",token:login.data.token,body:booking})).status,401);
+});
+await test("expired password reset cannot change an account password",async()=>{
+ const raw="expired-reset-test-only",hash=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))).toString("hex");
+ sql.prepare("INSERT INTO customer_password_resets(id,customer_id,token_hash,expires_at) VALUES('expired-reset',?,?,datetime('now','-1 minute'))").run(client.client.id,hash);
+ assert.equal((await call("/api/clients/password-reset/confirm",{method:"POST",body:{token:raw,password:"Another-test-password-42"}})).status,400);
+});
 globalThis.fetch=realFetch;
 console.log(`${count} runtime tests passed; ${failures.length} failed.`);
 if (failures.length) process.exitCode = 1;

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>Accès à l’espace client — XWELIO SERVICES</title>
+  <link rel="canonical" href="connexion.html?espace=client">
+  <script>
+    // Point d’entrée historique : un seul système de connexion et une seule session client.
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      params.set('espace', 'client');
+      const query = params.toString();
+      window.location.replace('connexion.html' + (query ? '?' + query : ''));
+    })();
+  </script>
+<script src="assets/xwelio-time-picker.js" defer></script></head>
+<body>
+  <p>Redirection vers la connexion sécurisée de votre espace client…</p>
+  <p><a href="connexion.html?espace=client">Accéder à l’espace client</a></p>
+</body>
+</html>

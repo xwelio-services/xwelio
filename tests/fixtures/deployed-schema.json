@@ -1,0 +1,58 @@
+[
+  {
+    "name": "accommodations",
+    "sql": "CREATE TABLE accommodations (   id TEXT PRIMARY KEY,   title TEXT NOT NULL,   city TEXT NOT NULL,   district TEXT,   description TEXT,   photo_url TEXT,   price_amount INTEGER,   price_period TEXT DEFAULT 'month',   contact_phone TEXT,   is_available INTEGER NOT NULL DEFAULT 1,   is_published INTEGER NOT NULL DEFAULT 0,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )"
+  },
+  {
+    "name": "client_accounts",
+    "sql": "CREATE TABLE client_accounts (   id TEXT PRIMARY KEY,   full_name TEXT NOT NULL,   email TEXT NOT NULL COLLATE NOCASE UNIQUE,   phone TEXT NOT NULL,   password_salt TEXT NOT NULL,   password_hash TEXT NOT NULL,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )"
+  },
+  {
+    "name": "client_sessions",
+    "sql": "CREATE TABLE client_sessions (   id TEXT PRIMARY KEY,   client_id TEXT NOT NULL REFERENCES client_accounts(id) ON DELETE CASCADE,   token_hash TEXT NOT NULL UNIQUE,   expires_at TEXT NOT NULL,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )"
+  },
+  {
+    "name": "customer_accounts",
+    "sql": "CREATE TABLE customer_accounts (   id TEXT PRIMARY KEY,   full_name TEXT NOT NULL,   email TEXT NOT NULL UNIQUE COLLATE NOCASE,   phone TEXT NOT NULL,   password_salt TEXT NOT NULL,   password_hash TEXT NOT NULL,   is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)),   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP , address TEXT NOT NULL DEFAULT '', district TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '')"
+  },
+  {
+    "name": "customer_password_resets",
+    "sql": "CREATE TABLE customer_password_resets (\n   id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,\n   expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n   FOREIGN KEY(customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE\n  )"
+  },
+  {
+    "name": "customer_sessions",
+    "sql": "CREATE TABLE customer_sessions (   id TEXT PRIMARY KEY,   customer_id TEXT NOT NULL,   token_hash TEXT NOT NULL UNIQUE,   expires_at TEXT NOT NULL,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   FOREIGN KEY(customer_id) REFERENCES customer_accounts(id) ON DELETE CASCADE )"
+  },
+  {
+    "name": "directory_listings",
+    "sql": "CREATE TABLE directory_listings (   id TEXT PRIMARY KEY,   business_name TEXT NOT NULL,   category TEXT NOT NULL,   specialty TEXT,   description TEXT,   phone TEXT,   whatsapp TEXT,   email TEXT,   website TEXT,   source_url TEXT,   city TEXT NOT NULL,   district TEXT,   coverage_areas TEXT,   photo_url TEXT,   availability_status TEXT NOT NULL DEFAULT 'À confirmer',   verification_status TEXT NOT NULL DEFAULT 'pending',   is_published INTEGER NOT NULL DEFAULT 0,   is_xwelio_partner INTEGER NOT NULL DEFAULT 0,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   updated_at TEXT )"
+  },
+  {
+    "name": "partner_accounts",
+    "sql": "CREATE TABLE partner_accounts (   id TEXT PRIMARY KEY,   application_id TEXT NOT NULL UNIQUE,   provider_id TEXT NOT NULL UNIQUE,   email TEXT NOT NULL UNIQUE COLLATE NOCASE,   password_salt TEXT,   password_hash TEXT,   is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   FOREIGN KEY (application_id) REFERENCES provider_applications(id),   FOREIGN KEY (provider_id) REFERENCES providers(id) )"
+  },
+  {
+    "name": "partner_activation_tokens",
+    "sql": "CREATE TABLE partner_activation_tokens (   id TEXT PRIMARY KEY,   partner_id TEXT NOT NULL,   token_hash TEXT NOT NULL UNIQUE,   expires_at TEXT NOT NULL,   used_at TEXT,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   FOREIGN KEY (partner_id) REFERENCES partner_accounts(id) ON DELETE CASCADE )"
+  },
+  {
+    "name": "partner_sessions",
+    "sql": "CREATE TABLE partner_sessions (   id TEXT PRIMARY KEY,   partner_id TEXT NOT NULL,   token_hash TEXT NOT NULL UNIQUE,   expires_at TEXT NOT NULL,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   FOREIGN KEY (partner_id) REFERENCES partner_accounts(id) ON DELETE CASCADE )"
+  },
+  {
+    "name": "provider_applications",
+    "sql": "CREATE TABLE provider_applications (   id TEXT PRIMARY KEY,   full_name TEXT NOT NULL,   business_name TEXT,   phone TEXT NOT NULL,   email TEXT,   category TEXT NOT NULL,   specialty TEXT NOT NULL,   city TEXT NOT NULL,   district TEXT,   description TEXT,   status TEXT NOT NULL DEFAULT 'pending',   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP , rccm TEXT, business_address TEXT, ifu TEXT, categories_json TEXT, category_details_json TEXT, media_json TEXT)"
+  },
+  {
+    "name": "provider_commissions",
+    "sql": "CREATE TABLE provider_commissions (   id TEXT PRIMARY KEY,   service_request_id TEXT NOT NULL UNIQUE,   provider_id TEXT NOT NULL,   gross_amount_fcfa INTEGER NOT NULL DEFAULT 0,   commission_rate REAL NOT NULL DEFAULT 15,   commission_amount_fcfa INTEGER NOT NULL DEFAULT 0,   provider_net_amount_fcfa INTEGER NOT NULL DEFAULT 0,   service_status TEXT NOT NULL DEFAULT 'pending',   payment_status TEXT NOT NULL DEFAULT 'unpaid',   commission_status TEXT NOT NULL DEFAULT 'not_due',   completed_at TEXT,   paid_at TEXT,   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   updated_at TEXT )"
+  },
+  {
+    "name": "providers",
+    "sql": "CREATE TABLE providers (   id TEXT PRIMARY KEY,   full_name TEXT NOT NULL,   business_name TEXT,   phone TEXT NOT NULL,   whatsapp TEXT,   email TEXT,   category TEXT NOT NULL,   specialty TEXT NOT NULL,   description TEXT,   city TEXT NOT NULL DEFAULT 'Cotonou',   district TEXT,   photo_url TEXT,   price_info TEXT,   availability TEXT DEFAULT 'à confirmer',   status TEXT NOT NULL DEFAULT 'pending',   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP , provider_type TEXT DEFAULT 'professional', is_available_for_delivery INTEGER NOT NULL DEFAULT 0)"
+  },
+  {
+    "name": "service_requests",
+    "sql": "CREATE TABLE service_requests (   id TEXT PRIMARY KEY,   customer_name TEXT NOT NULL,   phone TEXT NOT NULL,   category TEXT NOT NULL,   specialty TEXT,   description TEXT,   city TEXT DEFAULT 'Cotonou',   district TEXT,   provider_id TEXT,   status TEXT NOT NULL DEFAULT 'pending',   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, customer_id TEXT, customer_email TEXT, reference TEXT, amount_xof INTEGER, commission_xof INTEGER, partner_status TEXT DEFAULT 'pending', payment_status TEXT DEFAULT 'unpaid', payment_method TEXT, accepted_at TEXT, completed_at TEXT, updated_at TEXT, customer_confirmed_at TEXT, admin_notification_sent_at TEXT, customer_confirmation_sent_at TEXT, requested_date TEXT, requested_time TEXT, cancellation_reason TEXT, final_payment_amount_xof INTEGER, fedapay_transaction_id TEXT, payment_access_token_hash TEXT,   FOREIGN KEY (provider_id) REFERENCES providers(id) )"
+  }
+]

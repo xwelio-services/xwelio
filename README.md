@@ -6,7 +6,8 @@ R2, FedaPay et Resend sont conservés.
 
 ## Sources et points d’entrée
 
-- `index.html` : annuaire, profils et formulaire principal.
+- `site-public/` : accueil et pages réellement publiés, styles, logos et images.
+- `index.html` : ancien accueil du dépôt, conservé au build dans `demande-service.html`.
 - `reservation.html`, `recapitulatif.html`, `paiement.html` : réservation et paiement.
 - `connexion.html`, `espace-client.html` : comptes et historique client.
 - `candidature-partenaire.html`, `activation-partenaire.html`,
@@ -24,9 +25,12 @@ Node.js 24 recommandé (minimum 22.13).
 ```sh
 npm ci
 npm test
+npm run test:production-schema
 npx playwright install --with-deps chromium --only-shell
 npm run test:browser
+npm run test:published
 npm run build:worker
+npm run build:site
 ```
 
 Les tests API utilisent une base SQLite isolée avec les migrations réelles.
@@ -35,6 +39,8 @@ de production. FedaPay et les e-mails sont simulés dans les tests :
 un test vert ne vaut pas validation d’un paiement ou d’un e-mail réel.
 
 La compilation autonome se trouve dans `.wrangler/build/worker.js`.
+Le site Pages assemblé se trouve dans `.wrangler/site` : publier cette sortie,
+pas la racine du dépôt, afin de conserver le véritable site public.
 Pour le déploiement normal, utiliser `worker.js` avec Wrangler.
 Ne pas coller les fichiers de réexport dans l’éditeur Cloudflare.
 

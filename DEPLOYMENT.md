@@ -58,6 +58,27 @@ Pour la base existante :
    `service_requests.payment_access_token_hash` manque.
 6. Ne pas lancer aveuglément `wrangler d1 migrations apply` : les anciennes
    migrations `ALTER TABLE` ne sont pas toutes réexécutables.
+7. `0007_published_customer_features.sql` reproduit les colonnes/table des
+   fonctions déjà affichées sur le site publié. Elles ont toutes été vérifiées
+   dans D1 le 7 décembre 2026 : **ne pas appliquer `0007` à cette base existante**.
+   Aucune migration n'est nécessaire sur le schéma réel observé.
+
+## Conserver le site public réellement publié
+
+La publication manuelle en ligne diffère de l'ancien accueil du dépôt.
+`site-public/` en conserve les pages publiques, le CSS, les logos et les images ;
+les interfaces privées corrigées et le paiement sont assemblés avec ces sources.
+
+```sh
+npm run build:site
+npm run test:production-schema
+npm run test:published
+```
+
+Publier uniquement le contenu de **`.wrangler/site`** dans le projet Pages
+`xwelio-services`. Ne publier ni la racine du dépôt ni `site-public/` seul.
+Le build est local, reproductible et ne télécharge rien depuis la production.
+Il ne change pas la stack ni les ressources Cloudflare.
 
 ## Ordre de livraison contrôlé
 
@@ -66,7 +87,7 @@ Pour la base existante :
 3. Vérifier les bindings et variables du Worker sans afficher leurs secrets.
 4. `npm run build:worker` pour compiler sans déployer.
 5. Après accord explicite : `npm run deploy:worker`.
-6. Publier les pages et ressources frontend de la même version dans
+6. Exécuter `npm run build:site`, puis publier `.wrangler/site` dans
    **le projet Pages existant**. Si le dépôt Git est relié à Pages, n’utiliser
    son automatisation qu’après avoir confirmé cette liaison.
 7. Vérifier le domaine réel, les sessions et les parcours sur cette version.
