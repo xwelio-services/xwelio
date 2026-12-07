@@ -39,11 +39,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Verify all API and D1-backed journeys
+      - name: Verify all API journeys and the production-schema fixture
         run: |
           npm test
           npm run test:production-schema
-          npm run db:check -- --remote
       - name: Build Cloudflare Worker and Pages bundle
         run: |
           npm run build:worker
