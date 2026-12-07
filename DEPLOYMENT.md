@@ -67,12 +67,11 @@ Pour la base existante :
 7. `0007_published_customer_features.sql` reproduit les colonnes/table des
    fonctions déjà affichées sur le site publié. Elles ont toutes été vérifiées
    dans D1 le 7 décembre 2026 : **ne pas appliquer `0007` à cette base existante**.
-8. `0008_admin_email_login.sql` crée deux tables indépendantes pour le lien
-   administrateur à usage unique et les sessions révocables. Elle est requise
-   avant d’activer cette fonction sur le Worker; elle ne modifie aucune table
-   métier. Sauvegarder D1, vérifier l’absence des deux tables, puis appliquer
-   uniquement ce fichier après approbation de production. Ne pas appliquer
-   `0007` à sa place et ne pas déployer le Worker avant cette préparation.
+8. `0008_admin_email_login.sql` crée deux tables indépendantes et leurs index
+   pour le lien administrateur à usage unique et les sessions révocables. Elle
+   ne modifie aucune table métier. Vérifier l’absence des deux tables et
+   préserver une sauvegarde D1; appliquer uniquement ce fichier après
+   approbation de production. Ne pas appliquer `0007` à sa place.
 
 Les liens d’administration envoyés avec les nouvelles demandes expirent après
 15 minutes et ne s’utilisent qu’une fois. Ils créent une session révocable de
@@ -111,16 +110,15 @@ Il ne change pas la stack ni les ressources Cloudflare.
 7. Vérifier le domaine réel, les sessions et les parcours sur cette version.
 
 Pour la publication approuvée depuis GitHub, le workflow manuel
-`.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige une case
-de confirmation non cochée par défaut. Il teste les parcours et leur
-compatibilité avec l'instantané du schéma D1 inspecté ; il n'envoie aucune requête
-de modification D1 et ne lance aucune migration. Le schéma de production a déjà
-été vérifié séparément en lecture seule ; le jeton GitHub ne reçoit donc pas
-l'accès inutile à D1. Ajoutez `CLOUDFLARE_API_TOKEN` aux secrets du dépôt, avec
-uniquement Workers Scripts Write et Pages Write sur le compte XWELIO. Ne
-partagez jamais le jeton dans le chat. Lancez ensuite Actions → Publish XWELIO
-to Cloudflare → Run workflow, branche `main`, et cochez explicitement la
-confirmation.
+`.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige deux
+cases de confirmation non cochées par défaut : publication et migration D1.
+Il teste les parcours, applique uniquement `0008_admin_email_login.sql` à D1
+avant de publier le Worker, puis publie Pages. Il ne lance pas les migrations
+historiques. Le secret du dépôt `CLOUDFLARE_API_TOKEN` doit avoir les droits
+Workers Scripts Write, Pages Write et D1 Write sur le compte XWELIO. Ne partagez
+jamais le jeton dans le chat. Lancez ensuite Actions → Publish XWELIO to
+Cloudflare → Run workflow, branche `main`, et cochez explicitement les deux
+confirmations.
 
 Ne pas diffuser le frontend avant la migration et l’API correspondantes.
 Conserver la version Worker et le déploiement Pages précédents pour revenir

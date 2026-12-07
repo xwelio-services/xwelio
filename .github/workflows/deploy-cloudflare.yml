@@ -8,6 +8,11 @@ on:
         type: boolean
         required: true
         default: false
+      confirm_admin_migration:
+        description: "Confirm the additive 0008 admin email login migration on production D1"
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && inputs.confirm_production == true
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production == true && inputs.confirm_admin_migration == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -53,6 +58,8 @@ jobs:
           npx playwright install --with-deps chromium --only-shell
           npm run test:browser
           npm run test:published
+      - name: Apply the approved additive admin login migration to production D1
+        run: npx wrangler d1 execute xwelio-db --remote --file migrations/0008_admin_email_login.sql --yes
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch
