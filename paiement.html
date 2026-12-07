@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1d31">
+<meta name="description" content="Paiement sécurisé de vos prestations confirmées sur XWELIO SERVICES.">
+<title>Paiement — XWELIO SERVICES</title>
+<link rel="icon" href="assets/favicon.svg">
+<style>
+:root{--navy:#0b1d31;--navy2:#183653;--gold:#c9a45c;--ink:#1c2e40;--muted:#667789;--paper:#f5f7f9;--line:#e2e8ee;--white:#fff;--green:#267553;--shadow:0 16px 45px #0b1d3112}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;touch-action:manipulation;cursor:pointer}.wrap{width:min(1160px,calc(100% - 36px));margin:auto}
+header{height:84px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:18px}.logo img{width:190px;max-height:62px;object-fit:contain;display:block}.navlinks{display:flex;gap:24px;align-items:center;color:#405367;font-weight:650}.navright{display:flex;align-items:center;gap:10px}.pill{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:10px 17px;border-radius:9px;font-weight:750;border:1px solid var(--navy);background:var(--navy);color:white}.pill.outline{background:white;color:var(--navy)}.menu{display:none;border:0;background:transparent;color:var(--navy);font-size:28px}
+main{min-height:calc(100vh - 180px);padding:48px 0 64px}.page-head{margin-bottom:24px}.eyebrow{font-size:12px;letter-spacing:.16em;font-weight:800;color:#9a753b;text-transform:uppercase}.page-head h1{font-size:clamp(29px,4vw,40px);line-height:1.15;color:var(--navy);margin:8px 0}.page-head p{color:var(--muted);margin:0}.payment-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:25px;box-shadow:var(--shadow)}.panel h2{color:var(--navy);font-size:21px;margin:0 0 15px}.secure-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}.secure-mark{width:42px;height:42px;border-radius:12px;background:#eef3f7;display:grid;place-items:center;color:var(--navy);font-size:21px}.secure-head h2{margin:0}.secure-head p{margin:2px 0 0;color:var(--muted);font-size:13px}.status-box{border:1px solid #eadfc9;background:#fbf7ef;border-radius:12px;padding:17px}.status-box strong{display:block;color:#715323;margin-bottom:5px}.status-box p{margin:0;color:#6d6251;font-size:14px}.summary-list{display:grid;gap:12px}.summary-row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:10px}.summary-row span:first-child{color:var(--muted)}.summary-row strong{text-align:right;color:var(--navy)}.amount{font-size:26px;color:var(--navy);font-weight:850}.hint{color:var(--muted);font-size:13px;margin:14px 0 0}.back{display:inline-flex;margin-top:20px;color:var(--navy);font-weight:750}.back:hover{text-decoration:underline}footer{background:#091827;color:#d8e1e9;padding:32px 0}footer .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}footer a{color:#f1d9a5}footer p{margin:6px 0;color:#b8c5d0;font-size:14px}
+@media(max-width:900px){.navlinks{display:none}.menu{display:block}.navright .outline{display:none}.payment-layout{grid-template-columns:1fr}}
+@media(max-width:600px){header{height:72px}.logo img{width:160px}.navright .pill{padding:9px 11px;font-size:14px}main{padding:34px 0 48px}.panel{padding:19px}.summary-row{font-size:14px}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+<button class="menu" id="menuButton" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+<a class="logo" href="/" aria-label="XWELIO SERVICES"><img src="assets/logo-xwelio.svg" alt="XWELIO SERVICES"></a>
+<nav class="navlinks" id="navlinks"><a href="/#services">Services</a><a href="/#professionnels">Professionnels</a><a href="/#fonctionnement">Comment ça marche</a></nav>
+<div class="navright"><a class="pill outline" href="/connexion.html?espace=client">Mon compte</a><a class="pill" href="/espace-partenaire.html">Espace partenaire</a></div>
+</div></header>
+<main class="wrap">
+<div class="page-head"><div class="eyebrow">XWELIO SERVICES · RÈGLEMENT</div><h1>Paiement de votre prestation</h1><p>Retrouvez ici le règlement de votre prestation, après confirmation des disponibilités et du montant définitif par XWELIO.</p></div>
+<div class="payment-layout">
+<section class="panel">
+<div class="secure-head"><div class="secure-mark" aria-hidden="true">▣</div><div><h2>Espace de paiement sécurisé</h2><p>Votre règlement sera effectué sur cette page, sans quitter XWELIO SERVICES.</p></div></div>
+<div class="status-box" role="status"><strong>Paiement en attente de confirmation</strong><p>Aucun paiement ne sera déclenché tant que le professionnel, la disponibilité et le montant final ne seront pas confirmés. Le paiement en ligne sera activé dès que la transaction sécurisée aura été préparée.</p></div>
+<p class="hint">Les moyens de paiement proposés dépendront de la configuration du compte marchand FedaPay de XWELIO SERVICES.</p>
+<a class="back" href="recapitulatif.html">← Retour au récapitulatif</a>
+</section>
+<aside class="panel">
+<h2>Récapitulatif de la demande</h2>
+<div class="summary-list" id="paymentSummary"><p class="hint">Chargement de votre demande…</p></div>
+</aside>
+</div>
+</main>
+<footer><div class="wrap foot"><div><strong>XWELIO SERVICES</strong><p>Votre plateforme multiservices du quotidien au Bénin.</p></div><div><a href="/connexion.html?espace=client">Espace client</a><p><a href="/espace-partenaire.html">Espace partenaire</a></p><p><a href="mailto:xwelio.services@gmail.com">Nous contacter</a></p></div><div><p>Le paiement intervient uniquement après confirmation du tarif et des conditions de la prestation.</p></div></div></footer>
+<script>
+(()=>{const box=document.getElementById("paymentSummary");let d={};try{d=JSON.parse(sessionStorage.getItem("xwelioBookingDraft")||"{}")}catch(e){}if(!d.name){box.textContent="Aucune demande trouvée. Revenez au formulaire de réservation.";return;}const rows=[["Référence",d.reference],["Client",d.name],["Prestation",[d.service,d.serviceDetail].filter(Boolean).join(" · ")],["Professionnel / logement",d.assignedListing||d.assignedProvider],["Commune / quartier",[d.city,d.area||d.district].filter(Boolean).join(" · ")]];rows.forEach(([k,v])=>{if(!v)return;const row=document.createElement("div");row.className="summary-row";const label=document.createElement("span");label.textContent=k;const value=document.createElement("strong");value.textContent=v;row.append(label,value);box.append(row);});const proposed=Number(d.amount_xof);if(proposed>0){const row=document.createElement("div");row.className="summary-row";const label=document.createElement("span");label.textContent="Montant proposé (non validé)";const value=document.createElement("strong");value.textContent=new Intl.NumberFormat("fr-FR").format(proposed)+" FCFA";row.append(label,value);box.append(row);const note=document.createElement("p");note.className="hint";note.textContent="Ce montant est une proposition saisie lors de la demande, et non un montant à payer. Le tarif définitif sera confirmé avant tout règlement.";box.append(note);}})();
+const menu=document.getElementById("menuButton"),nav=document.getElementById("navlinks");menu?.addEventListener("click",()=>{const open=nav.style.display==="flex";nav.style.display=open?"none":"flex";nav.style.position=open?"":"absolute";nav.style.top=open?"":"72px";nav.style.left=open?"":"0";nav.style.right=open?"": "0";nav.style.padding=open?"":"18px";nav.style.background=open?"":"white";nav.style.flexDirection="column";nav.style.alignItems="flex-start";menu.setAttribute("aria-expanded",String(!open));});
+})();
+</script>
+</body>
+</html>
