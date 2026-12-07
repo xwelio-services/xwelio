@@ -36,8 +36,11 @@ async function loadProviders(){
   const list=Array.isArray(data.providers)?data.providers:[];
   provider.replaceChildren(new Option(cat==="Appartements meublés"?"Choisir un logement":"Choisir un professionnel",""));
   list.forEach(p=>{const name=p.business_name||p.title||p.full_name||"Fiche référencée";const extra=[p.district,p.city,p.specialty,p.price_amount?new Intl.NumberFormat("fr-FR").format(p.price_amount)+" "+(p.price_currency||"FCFA"):""].filter(Boolean).join(" · ");const o=new Option(name+(extra?" — "+extra:""),String(p.id));o.dataset.name=name;provider.add(o);});
-  const wanted=params.get("provider");if(wanted)provider.value=wanted;
-  hint.textContent=list.length?(list.length+" résultat(s) trouvé(s) pour "+(city.value||"toutes les communes")+"."):cat==="Appartements meublés"?"Aucun logement publié et disponible pour cette commune et ce type. Vous pouvez tout de même envoyer une demande à XWELIO.":"Aucun professionnel publié ou validé pour cette catégorie et cette commune. Vous pouvez tout de même envoyer une demande.";
+  const wanted=params.get("provider");
+  const wantedIsListed=Boolean(wanted && list.some(p=>String(p.id)===wanted));
+  if(wantedIsListed) provider.value=wanted;
+  else if(wanted){params.delete("provider");hint.textContent="La fiche sélectionnée n'est plus publiée. Elle a été retirée de la réservation ; vous pouvez tout de même envoyer votre demande à XWELIO.";}
+  if(!wanted || wantedIsListed) hint.textContent=list.length?(list.length+" résultat(s) trouvé(s) pour "+(city.value||"toutes les communes")+"."):cat==="Appartements meublés"?"Aucun logement publié et disponible pour cette commune et ce type. Vous pouvez tout de même envoyer une demande à XWELIO.":"Aucun professionnel publié ou validé pour cette catégorie et cette commune. Vous pouvez tout de même envoyer une demande.";
  }catch(e){if(token!==requestToken)return;provider.replaceChildren(new Option("Liste indisponible — demande possible",""));hint.textContent=e.name==="AbortError"?"La recherche prend trop de temps. Vérifiez votre connexion et réessayez.":"Impossible de charger les fiches. Votre demande peut tout de même être envoyée."; }
  finally{clearTimeout(timer);}
 }
