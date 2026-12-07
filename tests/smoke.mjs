@@ -22,3 +22,4 @@ assert(worker.includes("canonicalCategory(row.category)===wanted"),"Category mat
 assert(worker.includes("payment_access_token_hash"),"Payment access must use a request secret.");
 assert(worker.includes("customer_email_sent"),"Price confirmation must notify customer.");
 assert(read("paiement.html").includes("paymentAccessToken"),"Payment page must send the request token.");
+assert(!read("package-lock.json").includes(".replit.internal"),"Dependency lockfile must also install outside Replit.");
