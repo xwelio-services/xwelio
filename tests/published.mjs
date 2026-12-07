@@ -13,6 +13,12 @@ const htmlFiles=files.filter(f=>f.endsWith(".html"));
 const broken=[];
 for(const file of htmlFiles){
  const text=fs.readFileSync(path.join(root,file),"utf8");
+ const sharedHeaders=text.match(/<header\b[^>]*class=["'][^"']*\bsite-header\b[^"']*["']/gi)||[];
+ const sharedFooters=text.match(/<footer\b[^>]*class=["'][^"']*\bfooter\b[^"']*["']/gi)||[];
+ assert.equal(sharedHeaders.length,1,file+" must use the shared XWELIO header");
+ assert.equal(sharedFooters.length,1,file+" must use the shared XWELIO footer");
+ assert.match(text,/href=["']reservation\.html["']/i,file+" must link to the current request flow");
+ assert.doesNotMatch(text,/href=["']demande-service\.html["']/i,file+" must not link to the legacy-branded page");
  for(const match of text.matchAll(/(?:src|href)=["']([^"']+)["']/g)){
   const href=match[1].replaceAll("&amp;","&");
   if(/^(?:https?:|\/\/|tel:|mailto:|data:|javascript:|#)/.test(href)||href.includes("${"))continue;
@@ -59,11 +65,13 @@ await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.XWELIO_CHROMIUM_PATH?{executablePath:process.env.XWELIO_CHROMIUM_PATH}:{}),args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 const errors=[];
+let adminTestMailCalls=0;
 async function context(viewport){
  const ctx=await browser.newContext({viewport});ctx.setDefaultTimeout(20000);ctx.setDefaultNavigationTimeout(60000);
  await ctx.route("**/*",async route=>{
   const r=route.request(),url=new URL(r.url());
   if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
+    if(url.pathname==="/api/admin/test-email")adminTestMailCalls++;
    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
@@ -114,6 +122,13 @@ try{
  console.log("PASS published browser: scheduled client request, details, editing and cancellation");
  await ctx.close();
  const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
+  await phone.goto(base+"/index.html");
+  await phone.locator(".menu-toggle").click();
+  assert.equal(await phone.locator(".menu-toggle").getAttribute("aria-expanded"),"true");
+  await phone.locator('.main-nav a[href="reservation.html"]').click();
+  await phone.waitForURL("**/reservation.html");
+  assert.match(phone.url(),/\/reservation\.html$/);
+  console.log("PASS published browser: home menu opens the branded reservation flow");
  await phone.goto(base+"/reservation.html?service=nettoyage");
  await phone.waitForFunction(()=>document.querySelector("#serviceSelect")?.value==="Nettoyage");
  for(const [name,value] of Object.entries({name:"Invité Public",phone:"0197340000",email:"guest@example.invalid"}))await phone.locator(`#bookingForm [name="${name}"]`).fill(value);
@@ -145,10 +160,22 @@ try{
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
  await phone.goto(base+"/admin.html");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+  await phone.locator("#adminEmailTestTitle").waitFor();
+  assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
  assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);
  console.log("PASS published browser: admin approval creates an inactive partner and reports an unavailable activation email honestly");
+  await phone.goto(base+"/recherche.html?service=nettoyage&detail=nettoyage");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
+  assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
+  assert.match(await serviceCard.locator(".directory-photo-status").innerText(),/Photo réelle à fournir/);
+  assert.doesNotMatch(await serviceCard.innerText(),/0197340000/,"Provider cards must not expose phone numbers");
+  await phone.goto(base+"/recherche.html?service=hotels&detail=hotels");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  assert.equal((await phone.locator("#categoryProviderDirectory .directory-provider-card .directory-booking-button").first().innerText()).trim(),"Réserver");
+  console.log("PASS published browser: provider cards hide phone numbers, show honest photo status and use category-appropriate actions");
  for(const file of ["index.html","services.html","partenaires.html","recherche.html","devenir-partenaire.html","contact.html","demande-service.html","admin.html","espace-partenaire.html"]){
   await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
  }

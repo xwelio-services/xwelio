@@ -454,7 +454,8 @@ export default {
         if(city){directorySql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";directoryArgs.push(city,city);}
         if(detail){directorySql+=" AND lower(business_name || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";directoryArgs.push(detail);}
         const directoryResult=await env.DB.prepare(directorySql+" ORDER BY business_name LIMIT 1500").bind(...directoryArgs).all();
-        const providers=[...(accommodationResult.results||[]),...(directoryResult.results||[])];
+        const providers=[...(accommodationResult.results||[]),...(directoryResult.results||[])]
+          .map(({phone,whatsapp,email,contact_phone,...provider})=>provider);
         return json({providers,count:providers.length,category,city:city||null},200,origin);
       }
 
@@ -489,7 +490,7 @@ export default {
           if (!text.includes(detail) && !detail.split(" ").every(word => text.includes(word))) return false;
         }
         return true;
-      }).map(p => ({
+      }).map(({phone,whatsapp,email,...p}) => ({
         ...p,
         availability: p.record_type === "directory" ? (p.availability || "Disponibilité à confirmer") : (p.availability || "À confirmer"),
         profile_status: p.record_type === "directory" ? "Référencé — disponibilité à confirmer" : "Partenaire XWELIO vérifié"
@@ -500,7 +501,7 @@ export default {
     // Alias direct pour les pages logements.
     if (path === "/api/accommodations" && request.method === "GET") {
       const city=clean(url.searchParams.get("city"),100), district=clean(url.searchParams.get("district"),100);
-      let sql=`SELECT id,title,city,district,description,photo_url,price_amount,price_period,contact_phone,created_at
+      let sql=`SELECT id,title,city,district,description,photo_url,price_amount,price_period,created_at
         FROM accommodations WHERE is_published=1 AND is_available=1`;
       const args=[]; if(city){sql+=" AND lower(city)=lower(?)";args.push(city);} if(district){sql+=" AND lower(coalesce(district,'')) LIKE '%' || lower(?) || '%'";args.push(district);}
       const r=await env.DB.prepare(sql+" ORDER BY created_at DESC LIMIT 100").bind(...args).all();
@@ -679,13 +680,20 @@ export default {
 
     if (path === "/api/delivery/providers" && request.method === "GET") {
       const city=clean(url.searchParams.get("city"),100); if(!city)return json({error:"La commune est obligatoire"},400,origin);
-      const r=await env.DB.prepare(`SELECT id,full_name,business_name,phone,whatsapp,city,district,availability FROM providers
+      const r=await env.DB.prepare(`SELECT id,full_name,business_name,city,district,availability FROM providers
         WHERE status='approved' AND provider_type='courier' AND is_available_for_delivery=1 AND lower(city)=lower(?) LIMIT 50`).bind(city).all();
       return json({couriers:r.results||[]},200,origin);
     }
 
     if (path.startsWith("/api/admin/")) {
       if(!env.ADMIN_TOKEN || request.headers.get("Authorization")!==`Bearer ${env.ADMIN_TOKEN}`) return json({error:"Accès refusé"},401,origin);
+      if(path==="/api/admin/test-email" && request.method==="POST"){
+        const body=await readBody(request);
+        if(body?.confirm!==true)return json({error:"Confirmez explicitement l’envoi d’un e-mail de test."},400,origin);
+        const result=await sendMail(env,"[TEST] XWELIO — vérification de l’envoi",`<h2>Test d’envoi XWELIO SERVICES</h2><p>Ce message confirme que le Worker a transmis un e-mail de test au service d’envoi.</p><p>Aucune demande client ni donnée D1 n’a été créée ou modifiée.</p>`);
+        if(!result.sent)return json({error:"L’envoi du test a échoué. Vérifiez la configuration Resend du Worker."},502,origin);
+        return json({success:true,accepted:true,message:"Le service d’envoi a accepté le message. Vérifiez la boîte de réception et les courriers indésirables."},200,origin);
+      }
       const priceMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/confirm-price$/);
       if(priceMatch && request.method==="PATCH"){
         const b=await readBody(request), amount=Number(b?.amount_xof);

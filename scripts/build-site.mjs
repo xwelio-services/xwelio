@@ -8,12 +8,26 @@ import { fileURLToPath } from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const out=path.join(root,".wrangler/site");
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+const sharedHeader=`<header class="site-header">
+ <button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
+ <a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img src="assets/logo-xwelio-transparent.png" alt="Logo officiel XWELIO SERVICES"></a>
+ <nav aria-label="Navigation principale" class="main-nav" id="mainNav">
+  <a href="index.html">Accueil</a><a href="services.html">Services</a><a class="nav-cta" href="reservation.html">Faire une demande</a><a href="partenaires.html">Prestataires</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html?espace=client">Espace client</a>
+ </nav>
+</header>`;
+const sharedFooter=`<footer class="footer">
+ <a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img class="footer-logo-image" src="assets/logo-xwelio-transparent.png" alt="Logo officiel XWELIO SERVICES"></a>
+ <p class="footer-tagline">Votre plateforme multiservices du quotidien au Bénin.</p>
+ <a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a>
+ <div class="footer-bottom"><span>© 2026 XWELIO SERVICES · Bénin</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div>
+</footer>`;
 const copy=(source,target)=>fs.cpSync(path.join(root,source),path.join(out,target||source),{recursive:true});
 copy("assets");
 for(const file of fs.readdirSync(root).filter(f=>f.endsWith(".html")))copy(file);
 for(const file of ["styles.css","script.js","booking.js"])copy(file);
-// Keep the repository homepage's request form available rather than deleting it.
-copy("index.html","demande-service.html");
+// Preserve the old URL, but send it to the current XWELIO booking flow rather
+// than exposing a second, legacy-branded homepage.
+fs.writeFileSync(path.join(out,"demande-service.html"),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faire une demande — XWELIO SERVICES</title><link rel="stylesheet" href="styles.css"></head><body><main class="section"><p>Cette page a été regroupée avec le formulaire actuel de XWELIO.</p><a class="button button-orange" href="reservation.html">Continuer vers ma demande</a></main><script>location.replace("reservation.html"+location.search)</script></body></html>');
 for(const file of fs.readdirSync(path.join(root,"site-public")).filter(f=>f==="assets"||/\.(html|css|js)$/.test(f)))copy("site-public/"+file,file);
 // Private pages retain the corrected controls, price and commission management.
 for(const file of ["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"])copy(file);
@@ -29,13 +43,17 @@ for(const file of walk(out).filter(f=>/\.(html|js)$/.test(f))){
   if(file.endsWith(".html")){
     text=text.replaceAll('href="/#services"','href="services.html"')
       .replaceAll('href="/#professionnels"','href="partenaires.html"')
-      .replaceAll('href="/#fonctionnement"','href="demande-service.html#fonctionnement"');
+      .replaceAll('href="/#fonctionnement"','href="index.html#accueil"');
     // Decode only Cloudflare's public email obfuscation, never credentials.
     text=text.replace(/href="\/cdn-cgi\/l\/email-protection#([a-f0-9]+)"/gi,(_,h)=>'href="mailto:'+decodeEmail(h)+'"')
       .replace(/<span class="__cf_email__" data-cfemail="([a-f0-9]+)">[\s\S]*?<\/span>/gi,(_,h)=>decodeEmail(h))
       .replace(/<script[^>]*src="\/cdn-cgi\/scripts\/[^"]*email-decode[^"]*"[^>]*><\/script>/gi,"");
     text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script></head>');
-    if(path.basename(file)==="index.html")text=text.replace('</nav>','<a href="demande-service.html">Faire une demande</a></nav>');
+    const header=/<header\b[^>]*>[\s\S]*?<\/header>/i;
+    const footer=/<footer\b[^>]*>[\s\S]*?<\/footer>/i;
+    text=header.test(text)?text.replace(header,sharedHeader):text.replace(/<body\b[^>]*>/i,match=>match+sharedHeader);
+    text=footer.test(text)?text.replace(footer,sharedFooter):text.replace(/<\/body>/i,sharedFooter+"</body>");
+    text=text.replace(/<\/body>/i,'<script defer src="site-shell.js"></script>'+(path.basename(file)==="admin.html"?'<script defer src="admin-email-test.js"></script>':"")+"</body>");
   }
   fs.writeFileSync(file,text);
 }

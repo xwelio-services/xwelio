@@ -1,13 +1,4 @@
 const CONFIG={apiBase:"https://xwelio-api.xwelio-services.workers.dev"};
-const menuButton=document.querySelector(".menu-toggle");
-const nav=document.querySelector(".main-nav");
-if(menuButton&&nav){
- const closeMenu=()=>{nav.classList.remove("open");menuButton.setAttribute("aria-expanded","false");};
- menuButton.addEventListener("click",(event)=>{event.stopPropagation();const open=!nav.classList.contains("open");nav.classList.toggle("open",open);menuButton.setAttribute("aria-expanded",String(open));});
- nav.addEventListener("click",event=>{if(event.target.closest("a"))closeMenu();});
- document.addEventListener("click",event=>{if(!nav.contains(event.target)&&!menuButton.contains(event.target))closeMenu();});
- document.addEventListener("keydown",event=>{if(event.key==="Escape")closeMenu();});
-}
 const toast=(msg)=>{const el=document.getElementById("toast");if(el){el.textContent=msg;el.classList.add("show");}};
 const bookingForm=document.getElementById("bookingForm");
 function markRequiredFields(){
@@ -197,16 +188,20 @@ const renderProviderCard=(p)=>{
  const businessName=p.business_name||p.full_name||p.title||"Établissement";
  const photo=document.createElement("img");photo.className="directory-provider-photo";
  const photoUrl=p.photo_url||p.image_url||p.logo_url||"";
- const slug=({"Dépannage":"depannage","Nettoyage":"nettoyage","Livraison":"livraison","Courses":"courses","Petits travaux":"petits-travaux","Assistance technique":"assistance-technique","Transport":"transport","Loisirs & sorties":"loisirs","Appartements meublés":"appartements-meubles","Autres services":"autres-services"})[p.category]||"autres-services";
- photo.src=photoUrl||("assets/fallback-"+slug+".svg");photo.alt=photoUrl?"Établissement "+businessName:"Illustration de la catégorie "+(p.category||"");photo.loading="lazy";photo.decoding="async";
+ const category=String(p.category||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const slug=({"depannage":"depannage","nettoyage":"nettoyage","livraison":"livraison","courses":"courses","petits travaux":"petits-travaux","assistance technique":"assistance-technique","transport":"transport","loisirs & sorties":"loisirs","appartements meubles":"appartements-meubles","appartement meuble":"appartements-meubles","hotels":"hotels","hotel":"hotels","restaurants":"loisirs","restauration et sorties":"loisirs","beaute & bien etre":"beaute-bien-etre","autres services":"autres-services"})[category]||"autres-services";
+ photo.src=photoUrl||"assets/no-establishment-photo.svg";photo.alt=photoUrl?"Photo de "+businessName:"Photo réelle non fournie pour "+businessName;photo.loading="lazy";photo.decoding="async";
+ const photoStatus=document.createElement("p");photoStatus.className="directory-photo-status";photoStatus.textContent=photoUrl?"Photo publiée par la fiche":"Photo réelle à fournir";
+ photo.onerror=()=>{photo.onerror=null;photo.src="assets/no-establishment-photo.svg";photoStatus.textContent="Photo réelle indisponible — à vérifier";};
  const name=document.createElement("h3");name.textContent=businessName;
  const trade=document.createElement("p");trade.className="directory-trade";trade.textContent=[p.specialty,p.category].filter(Boolean).join(" · ");
+ const profileStatus=document.createElement("p");profileStatus.className="directory-status";profileStatus.textContent=p.profile_status||(p.record_type==="partner"?"Partenaire XWELIO vérifié":"Référence publique — inscription nationale et disponibilité à confirmer");
  const description=document.createElement("p");description.className="directory-description";description.textContent=p.description||[p.specialty,p.city].filter(Boolean).join(" — ");
  const address=document.createElement("p");address.className="directory-zone";const addressText=[p.address,p.business_address,p.district,p.city].filter(Boolean).join(", ");address.textContent=addressText;
  const reserve=document.createElement("a");reserve.className="button button-orange directory-booking-button";
  reserve.href="reservation.html?service="+encodeURIComponent(slug)+"&detail="+encodeURIComponent(p.specialty||p.category||"")+"&provider="+encodeURIComponent(p.id||p.provider_id||"")+"&providerName="+encodeURIComponent(businessName);
- reserve.textContent=(p.category==="Livraison"||p.category==="Courses")?"Commander":"Faire une demande";
- card.append(photo,name,trade,description);if(addressText)card.append(address);card.append(reserve);return card;
+ reserve.textContent=["hotels","hotel","appartements meubles","appartement meuble","restaurants","restauration et sorties","loisirs & sorties"].includes(category)?"Réserver":"Faire une demande";
+ card.append(photo,photoStatus,name,trade,profileStatus,description);if(addressText)card.append(address);card.append(reserve);return card;
 };
 const directory=document.getElementById("partnerDirectory");
 if(directory){

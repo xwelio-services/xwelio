@@ -3178,3 +3178,6 @@ html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-si
 
 /* V162 — catégorie uniquement, aucun filtre commune/quartier */
 .category-switcher{display:flex;justify-content:center;margin:18px auto 26px}.category-switcher label{display:block;width:min(100%,520px)}.category-switcher select{width:100%;min-height:48px;border:1px solid #d5dce3;border-radius:8px;background:#fff;padding:10px 14px;color:#17334d;font:inherit}
+.footer-tagline{margin:8px 0;color:#596a73;font-size:13px;line-height:1.5}
+.directory-photo-status,.directory-status{margin:4px 0;color:#596a73;font-size:12px;line-height:1.5}
+.directory-photo-status{font-weight:700}

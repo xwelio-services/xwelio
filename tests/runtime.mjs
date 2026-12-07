@@ -46,10 +46,12 @@ await test("client registration and login execute against migrated schema", asyn
 });
 await test("filtered directory uses category and coverage", async () => {
   sql.exec(`INSERT INTO directory_listings(id,business_name,category,city,coverage_areas,is_published) VALUES
-    ('directory-1','Test Nettoyage','Nettoyage','Porto-Novo','Cotonou, Abomey-Calavi',1),
-    ('directory-2','Restaurant avec bar','Restaurants','Cotonou',NULL,1);`);
+   ('directory-1','Test Nettoyage','Nettoyage','Porto-Novo','Cotonou, Abomey-Calavi',1),
+   ('directory-2','Restaurant avec bar','Restaurants','Cotonou',NULL,1);`);
   const r = await call("/api/providers?category=Nettoyage&city=Cotonou");
   assert.equal(r.status, 200, JSON.stringify(r.data)); assert.equal(r.data.providers.length, 1);
+   assert.equal(Object.hasOwn(r.data.providers[0],"phone"),false);
+   assert.equal(Object.hasOwn(r.data.providers[0],"whatsapp"),false);
   assert.equal((await call("/api/providers?category=Bars%20%26%20lounges")).data.providers.length, 0);
 });
 await test("authenticated booking belongs to the client", async () => {
@@ -94,6 +96,19 @@ globalThis.fetch=async (url,options={})=>{
   messages.push(JSON.parse(options.body));
   return Response.json({id:"email-test"});
 };
+await test("admin email test is authorized, explicit and does not write D1",async()=>{
+  const beforeMessages=messages.length;
+  const beforeChanges=sql.prepare("SELECT total_changes() AS n").get().n;
+  assert.equal((await call("/api/admin/test-email",{method:"POST",body:{confirm:true}})).status,401);
+  assert.equal((await call("/api/admin/test-email",{method:"POST",token:env.ADMIN_TOKEN,body:{confirm:false}})).status,400);
+  assert.equal(messages.length,beforeMessages);
+  const sent=await call("/api/admin/test-email",{method:"POST",token:env.ADMIN_TOKEN,body:{confirm:true}});
+  assert.equal(sent.status,200,JSON.stringify(sent.data));
+  assert.equal(sent.data.accepted,true);
+  assert.equal(messages.length,beforeMessages+1);
+  assert.equal(messages.at(-1).subject,"[TEST] XWELIO — vérification de l’envoi");
+  assert.equal(sql.prepare("SELECT total_changes() AS n").get().n,beforeChanges);
+});
 const objects=new Map();
 env.MEDIA_BUCKET={
   async put(key,stream){objects.set(key,await new Response(stream).arrayBuffer());},

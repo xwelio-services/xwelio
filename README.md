@@ -7,7 +7,8 @@ R2, FedaPay et Resend sont conservés.
 ## Sources et points d’entrée
 
 - `site-public/` : accueil et pages réellement publiés, styles, logos et images.
-- `index.html` : ancien accueil du dépôt, conservé au build dans `demande-service.html`.
+- `demande-service.html` : ancienne URL conservée comme redirection vers le formulaire
+  de réservation XWELIO partagé.
 - `reservation.html`, `recapitulatif.html`, `paiement.html` : réservation et paiement.
 - `connexion.html`, `espace-client.html` : comptes et historique client.
 - `candidature-partenaire.html`, `activation-partenaire.html`,
