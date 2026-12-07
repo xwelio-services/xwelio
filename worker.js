@@ -468,6 +468,54 @@ export default {
       return json({success:true,id:requestId,reference:ref,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
     }
 
+    if(path==="/api/payments/create" && request.method==="POST"){
+      if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
+      const b=await readBody(request),requestId=clean(b?.request_id,100);
+      if(!requestId) return json({error:"Référence de demande manquante."},400,origin);
+      const row=await env.DB.prepare("SELECT id,reference,customer_name,customer_email,phone,final_payment_amount_xof,payment_status,fedapay_transaction_id FROM service_requests WHERE id=?").bind(requestId).first();
+      if(!row) return json({error:"Demande introuvable."},404,origin);
+      if(row.payment_status==="paid") return json({error:"Cette demande est déjà réglée."},409,origin);
+      const amount=Number(row.final_payment_amount_xof);
+      if(!Number.isSafeInteger(amount)||amount<1) return json({error:"Le tarif définitif n'a pas encore été confirmé par XWELIO."},409,origin);
+      const headers={"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY,"Content-Type":"application/json"};
+      let transactionId=row.fedapay_transaction_id;
+      if(!transactionId){
+        const parts=String(row.customer_name||"Client").trim().split(/\s+/),firstname=parts.shift()||"Client",lastname=parts.join(" ")||"XWELIO";
+        let phone=String(row.phone||"").replace(/[^0-9+]/g,"");
+        if(phone.startsWith("01")) phone="+229"+phone.slice(2); else if(phone.startsWith("0")) phone="+229"+phone.slice(1); else if(!phone.startsWith("+")) phone="+229"+phone;
+        const payload={description:"XWELIO "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone,country:"bj"}}};
+        const created=await fetch("https://api.fedapay.com/v1/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
+        const createdData=await created.json().catch(()=>({}));
+        if(!created.ok){console.error("FedaPay create",created.status,createdData);return json({error:createdData?.message||"FedaPay n'a pas pu créer la transaction."},502,origin);}
+        const tx=createdData["v1/transaction"]||createdData.transaction||createdData;
+        transactionId=String(tx.id||"");
+        if(!transactionId)return json({error:"FedaPay n'a pas retourné d'identifiant de transaction."},502,origin);
+        await env.DB.prepare("UPDATE service_requests SET fedapay_transaction_id=?,payment_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(transactionId,requestId).run();
+      }
+      const tokenResponse=await fetch("https://api.fedapay.com/v1/transactions/"+encodeURIComponent(transactionId)+"/token",{method:"POST",headers});
+      const tokenData=await tokenResponse.json().catch(()=>({}));
+      if(!tokenResponse.ok){console.error("FedaPay token",tokenResponse.status,tokenData);return json({error:tokenData?.message||"Impossible de préparer le lien de paiement."},502,origin);}
+      const token=tokenData["v1/token"]||tokenData.token||tokenData;
+      const paymentUrl=token.url||token.payment_url;
+      if(!paymentUrl)return json({error:"FedaPay n'a pas retourné de lien de paiement."},502,origin);
+      return json({success:true,payment_url:paymentUrl,transaction_id:transactionId,amount_xof:amount},200,origin);
+    }
+    if(path==="/api/payments/status" && request.method==="GET"){
+      if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
+      const requestId=clean(url.searchParams.get("request_id"),100);
+      const row=await env.DB.prepare("SELECT id,fedapay_transaction_id,payment_status FROM service_requests WHERE id=?").bind(requestId).first();
+      if(!row) return json({error:"Demande introuvable."},404,origin);
+      if(row.payment_status==="paid") return json({success:true,payment_status:"paid"},200,origin);
+      if(!row.fedapay_transaction_id)return json({success:true,payment_status:row.payment_status||"unpaid"},200,origin);
+      const check=await fetch("https://api.fedapay.com/v1/transactions/"+encodeURIComponent(row.fedapay_transaction_id),{headers:{"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY}});
+      const data=await check.json().catch(()=>({}));
+      if(!check.ok){console.error("FedaPay status",check.status,data);return json({error:"Vérification du paiement impossible."},502,origin);}
+      const tx=data["v1/transaction"]||data.transaction||data,status=String(tx.status||"").toLowerCase();
+      if(status==="approved")await env.DB.prepare("UPDATE service_requests SET payment_status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
+      else if(["declined","canceled","refunded"].includes(status))await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,requestId).run();
+      return json({success:true,payment_status:status==="approved"?"paid":status||"pending"},200,origin);
+    }
+
     if (path === "/api/delivery/providers" && request.method === "GET") {
       const city=clean(url.searchParams.get("city"),100); if(!city)return json({error:"La commune est obligatoire"},400,origin);
       const r=await env.DB.prepare(`SELECT id,full_name,business_name,phone,whatsapp,city,district,availability FROM providers
@@ -477,6 +525,16 @@ export default {
 
     if (path.startsWith("/api/admin/")) {
       if(!env.ADMIN_TOKEN || request.headers.get("Authorization")!==`Bearer ${env.ADMIN_TOKEN}`) return json({error:"Accès refusé"},401,origin);
+      const priceMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/confirm-price$/);
+      if(priceMatch && request.method==="PATCH"){
+        const b=await readBody(request), amount=Number(b?.amount_xof);
+        if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000) return json({error:"Indiquez un tarif final valide en FCFA."},400,origin);
+        const row=await env.DB.prepare("SELECT id,payment_status FROM service_requests WHERE id=?").bind(priceMatch[1]).first();
+        if(!row) return json({error:"Demande introuvable."},404,origin);
+        if(row.payment_status==="paid") return json({error:"Cette demande est déjà réglée."},409,origin);
+        await env.DB.prepare("UPDATE service_requests SET final_payment_amount_xof=?,payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(amount,priceMatch[1]).run();
+        return json({success:true,payment_status:"ready",final_amount_xof:amount},200,origin);
+      }
       const assignMatch=path.startsWith("/api/admin/requests/") && path.endsWith("/assign") ? path.slice("/api/admin/requests/".length,-"/assign".length) : "";
       if(assignMatch && request.method==="POST"){
         const b=await readBody(request), providerId=clean(b?.provider_id,100);
