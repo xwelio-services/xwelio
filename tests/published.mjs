@@ -11,18 +11,25 @@ const root=path.resolve(".wrangler/site");
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 const htmlFiles=files.filter(f=>f.endsWith(".html"));
 const broken=[];
+const privatePages=new Set(["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"]);
+const originalPage=file=>{
+ const privatePath=path.resolve(file),publicPath=path.resolve("site-public",file);
+ if(privatePages.has(file)&&fs.existsSync(privatePath))return privatePath;
+ if(fs.existsSync(publicPath))return publicPath;
+ return fs.existsSync(privatePath)?privatePath:null;
+};
+const section=(html,tag)=>html.match(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`,"i"))?.[0]||"";
 for(const file of htmlFiles){
  const text=fs.readFileSync(path.join(root,file),"utf8");
- const sharedHeaders=text.match(/<header\b[^>]*class=["'][^"']*\bsite-header\b[^"']*["']/gi)||[];
- const sharedFooters=text.match(/<footer\b[^>]*class=["'][^"']*\bfooter\b[^"']*["']/gi)||[];
- assert.equal(sharedHeaders.length,1,file+" must use the shared XWELIO header");
- assert.equal(sharedFooters.length,1,file+" must use the shared XWELIO footer");
-  assert.match(text,/<link\b[^>]*href=["'][^"']*styles\.css(?:\?[^"']*)?["']/i,file+" must load the shared stylesheet");
- assert.match(text,/href=["']reservation\.html["']/i,file+" must link to the current request flow");
- assert.doesNotMatch(text,/href=["']demande-service\.html["']/i,file+" must not link to the legacy-branded page");
+  const sourcePath=originalPage(file);
+  if(sourcePath&&file!=="demande-service.html"){
+   const original=fs.readFileSync(sourcePath,"utf8");
+   for(const tag of ["header","footer"])assert.equal(section(text,tag),section(original,tag),file+" must preserve its original "+tag+" and logo");
+  }
  for(const match of text.matchAll(/(?:src|href)=["']([^"']+)["']/g)){
   const href=match[1].replaceAll("&amp;","&");
   if(/^(?:https?:|\/\/|tel:|mailto:|data:|javascript:|#)/.test(href)||href.includes("${"))continue;
+   if(href.startsWith("/cdn-cgi/"))continue;
   const target=new URL(href,"http://test/"+file).pathname;
   if(!fs.existsSync(path.join(root,target==="/"?"index.html":decodeURIComponent(target.slice(1)))))broken.push(file+": "+href);
  }
@@ -149,10 +156,11 @@ try{
   await phone.goto(base+"/index.html");
   await phone.locator(".menu-toggle").click();
   assert.equal(await phone.locator(".menu-toggle").getAttribute("aria-expanded"),"true");
-  await phone.locator('.main-nav a[href="reservation.html"]').click();
-  await phone.waitForURL("**/reservation.html");
-  assert.match(phone.url(),/\/reservation\.html$/);
-  console.log("PASS published browser: home menu opens the branded reservation flow");
+  await phone.locator('.main-nav a[href="partenaires.html"]').click();
+  await phone.waitForURL("**/partenaires.html");
+  await phone.goto(base+"/demande-service.html?service=nettoyage");
+  await phone.waitForURL("**/reservation.html?service=nettoyage");
+  console.log("PASS published browser: original menu remains intact and legacy request URL reaches the current booking flow");
  await phone.goto(base+"/reservation.html?service=nettoyage");
  await phone.waitForFunction(()=>document.querySelector("#serviceSelect")?.value==="Nettoyage");
  for(const [name,value] of Object.entries({name:"Invité Public",phone:"0197340000",email:"guest@example.invalid"}))await phone.locator(`#bookingForm [name="${name}"]`).fill(value);
@@ -165,12 +173,12 @@ try{
  await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
  const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before+1);
+ env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_ENV="sandbox";
  await confirmPrice(guest.id);await phone.reload();
  await phone.locator("#openPayment:not([hidden])").click();
  await phone.waitForURL("**/paiement.html?**");
  await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
-  env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_ENV="sandbox";
   const checkoutPopupPromise=phone.waitForEvent("popup");
   await phone.locator("#payButton").click();
   const checkoutPopup=await checkoutPopupPromise;
