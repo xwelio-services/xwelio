@@ -1,0 +1,157 @@
+import {chromium} from "playwright";
+import fs from "node:fs";
+import path from "node:path";
+import http from "node:http";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+import worker from "../worker.js";
+import {database} from "./database.mjs";
+
+const root=path.resolve(".wrangler/site");
+const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
+const htmlFiles=files.filter(f=>f.endsWith(".html"));
+const broken=[];
+for(const file of htmlFiles){
+ const text=fs.readFileSync(path.join(root,file),"utf8");
+ for(const match of text.matchAll(/(?:src|href)=["']([^"']+)["']/g)){
+  const href=match[1].replaceAll("&amp;","&");
+  if(/^(?:https?:|\/\/|tel:|mailto:|data:|javascript:|#)/.test(href)||href.includes("${"))continue;
+  const target=new URL(href,"http://test/"+file).pathname;
+  if(!fs.existsSync(path.join(root,target==="/"?"index.html":decodeURIComponent(target.slice(1)))))broken.push(file+": "+href);
+ }
+ for(const m of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+  if(/application\/ld\+json/.test(m[1])){JSON.parse(m[2]);continue;}
+  new vm.Script(m[2],{filename:file});
+ }
+}
+for(const file of files.filter(f=>f.endsWith(".js")))new vm.Script(fs.readFileSync(path.join(root,file),"utf8"),{filename:file});
+for(const file of files.filter(f=>/\.(?:js|html)$/.test(f))){
+ const text=fs.readFileSync(path.join(root,file),"utf8");
+ for(const m of text.matchAll(/["'`](\/?[a-zA-Z0-9_-]+\.html)(?:[?"'`])/g)){
+  if(!fs.existsSync(path.join(root,m[1].replace(/^\//,""))))broken.push(file+": "+m[1]);
+ }
+}
+assert.deepEqual(broken,[],"Published local navigation/assets must not disappear");
+assert.ok(!files.some(f=>/worker\.js|schema\.sql|\.dev\.vars|wrangler\.toml|deployed-schema/.test(f)),"Never publish backend/config/schema files");
+assert.equal(fs.readFileSync(path.join(root,"styles.css"),"utf8"),fs.readFileSync("site-public/styles.css","utf8"));
+assert.ok(fs.readFileSync(path.join(root,"index.html"),"utf8").includes("heritage-slideshow"),"Keep the actual published homepage");
+console.log(`PASS published site: ${htmlFiles.length} pages, local links/assets, scripts, original styles and public-only output`);
+if(process.argv.includes("--static-only"))process.exit(0);
+
+// The recorded schema contains CREATE TABLE metadata only. All rows below are
+// synthetic, in memory. Production API requests and third-party traffic are blocked.
+const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
+const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
+const media=new Map();
+env.MEDIA_BUCKET={
+ async put(key,value){media.set(key,value);},
+ async delete(key){media.delete(key);},
+ async get(key){return media.has(key)?{body:media.get(key)}:null;}
+};
+const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg"};
+const server=http.createServer((req,res)=>{
+ const pathname=decodeURIComponent(new URL(req.url,"http://test").pathname);
+ const file=path.resolve(root,"."+(pathname==="/" ? "/index.html" : pathname));
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+ res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});fs.createReadStream(file).pipe(res);
+});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const base="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.XWELIO_CHROMIUM_PATH?{executablePath:process.env.XWELIO_CHROMIUM_PATH}:{}),args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+const errors=[];
+async function context(viewport){
+ const ctx=await browser.newContext({viewport});ctx.setDefaultTimeout(20000);ctx.setDefaultNavigationTimeout(60000);
+ await ctx.route("**/*",async route=>{
+  const r=route.request(),url=new URL(r.url());
+  if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
+   const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
+   await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
+  }
+  if(url.origin!==base){await route.abort();return;}
+  await route.continue();
+ });
+ ctx.on("page",p=>p.on("pageerror",e=>errors.push(new URL(p.url()).pathname+": "+e.message)));
+ return ctx;
+}
+async function confirmPrice(id){
+ const r=await worker.fetch(new Request("https://test.invalid/api/admin/requests/"+id+"/confirm-price",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.ADMIN_TOKEN},body:JSON.stringify({amount_xof:18000})}),env);
+ assert.equal(r.status,200);
+}
+try{
+ const ctx=await context({width:1365,height:900}),page=await ctx.newPage();
+ await page.goto(base+"/connexion.html?espace=client&action=register");
+ const form=page.locator("#registerForm");
+ for(const [name,value] of Object.entries({full_name:"Client Public",email:"public@example.invalid",phone:"0197340000",password:"Public-browser-password-42",password_confirm:"Public-browser-password-42"}))await form.locator(`[name="${name}"]`).fill(value);
+ await form.locator('button[type="submit"]').click();
+ await page.locator("#customerDashboard:not([hidden])").waitFor();
+ await page.goto(base+"/connexion.html?espace=client#client/profile");
+ await page.locator("#profileAddress").fill("Adresse navigateur");
+ await page.locator("#profilePhone").fill("0197340000");
+ await page.locator('#customerProfileForm button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelector("#profileFormMessage")?.textContent.includes("mises à jour"));
+ assert.equal(sql.prepare("SELECT address FROM customer_accounts WHERE email='public@example.invalid'").get().address,"Adresse navigateur");
+ console.log("PASS published browser: existing account UI, registration, persistent login and profile editing");
+ await page.goto(base+"/nouvelle-demande.html");
+ await page.waitForFunction(()=>Boolean(document.querySelector("#clientNewRequestForm")?.dataset.name));
+ await page.locator("#clientRequestCategory").selectOption("Nettoyage");
+ await page.locator("#clientRequestSpecialty").selectOption({label:"Nettoyage à domicile"});
+ await page.locator("#clientRequestCity").fill("Cotonou");
+ await page.locator("#clientRequestDistrict").fill("Test");
+ await page.locator("#clientRequestDescription").fill("Demande publiée isolée.");
+ await page.locator("#clientRequestDate").fill("2030-01-10");
+ await page.locator("#clientRequestTime").selectOption("09:30");
+ await page.locator('#clientNewRequestForm button[type="submit"]').click();
+ await page.waitForURL("**/recapitulatif.html");
+ const request=sql.prepare("SELECT id,requested_date,requested_time FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
+ assert.equal(request.requested_date,"2030-01-10");assert.equal(request.requested_time,"09:30");
+ await page.goto(base+"/demande-client.html?id="+request.id);
+ await page.locator('#editRequestForm textarea[name="description"]').fill("Description corrigée.");
+ await Promise.all([page.waitForResponse(r=>r.url().endsWith("/update")&&r.status()===200),page.locator('#editRequestForm button[type="submit"]').click()]);
+ assert.equal(sql.prepare("SELECT description FROM service_requests WHERE id=?").get(request.id).description,"Description corrigée.");
+ await page.locator("#cancelRequest").click();await page.locator("#confirmCancelRequest").click();
+ await page.locator("#requestCancelledView:not([hidden])").waitFor();
+ assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(request.id).status,"cancelled");
+ console.log("PASS published browser: scheduled client request, details, editing and cancellation");
+ await ctx.close();
+ const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
+ await phone.goto(base+"/reservation.html?service=nettoyage");
+ await phone.waitForFunction(()=>document.querySelector("#serviceSelect")?.value==="Nettoyage");
+ for(const [name,value] of Object.entries({name:"Invité Public",phone:"0197340000",email:"guest@example.invalid"}))await phone.locator(`#bookingForm [name="${name}"]`).fill(value);
+ await phone.locator("#requestCity").fill("Cotonou");await phone.locator("#requestArea").fill("Test");
+ await phone.locator("#requestedDate").fill("2030-01-11");await phone.locator("#requestedTime").selectOption("10:00");
+ await phone.locator("#bookingDetails").fill("Réservation mobile isolée.");
+ const before=sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n;
+ await phone.locator('#bookingForm button[type="submit"]').click();await phone.waitForURL("**/recapitulatif.html");
+ assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before);
+ await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
+ const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
+ assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before+1);
+ await confirmPrice(guest.id);await phone.reload();
+ await phone.locator("#openPayment:not([hidden])").click();
+ await phone.waitForURL("**/paiement.html?**");
+ await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
+ assert.ok(!phone.url().includes("access_token"));
+ console.log("PASS published browser: mobile guest booking, confirmation before persistence and authorized final-price payment follow-up");
+ await phone.goto(base+"/devenir-partenaire.html");
+ const partnerForm=phone.locator("#partnerFormElement");
+ for(const [name,value] of Object.entries({business_name:"Entreprise Navigateur",full_name:"Partenaire Public",email:"partner-public@example.invalid",phone:"0197340000",business_address:"Adresse test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",ifu:"IFU-TEST"}))await partnerForm.locator(`[name="${name}"]`).fill(value);
+ await phone.locator("#partnerCategories").selectOption("Nettoyage");
+ for(const name of ["services_offered","operating_details","rates","description"])await partnerForm.locator(`[name="${name}"]`).fill("Présentation complète de test pour cette candidature isolée.");
+ await phone.locator("#partnerMedia").setInputFiles({name:"document-test.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 synthetic isolated test")});
+ await partnerForm.locator('button[type="submit"]').click();
+ await phone.waitForURL("**/candidature-confirmee.html?**");
+ assert.equal(sql.prepare("SELECT status FROM provider_applications WHERE email='partner-public@example.invalid'").get().status,"pending");
+ assert.equal(media.size,1);
+ console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
+ await phone.goto(base+"/admin.html");
+ await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+ await phone.locator("#applications .approve").first().click();
+ await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
+ assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);
+ console.log("PASS published browser: admin approval creates an inactive partner and reports an unavailable activation email honestly");
+ for(const file of ["index.html","services.html","partenaires.html","recherche.html","devenir-partenaire.html","contact.html","demande-service.html","admin.html","espace-partenaire.html"]){
+  await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
+ }
+ assert.deepEqual(errors,[]);await mobile.close();
+ console.log("PASS published browser: restored public/private pages start with zero uncaught JavaScript errors");
+}finally{if(errors.length)console.error("Browser page errors:",errors);await browser.close();await new Promise(r=>server.close(r));}

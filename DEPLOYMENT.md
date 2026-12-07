@@ -1,59 +1,139 @@
-# Déploiement XWELIO
+# Déploiement XWELIO sur l’infrastructure existante
 
-## 1. Cloudflare Pages
-- Projet : `xwelio-services`
-- Source : dépôt GitHub `xwelio-services/xwelio`
-- Branche : `main` (après fusion de la PR de correction)
-- Répertoire racine : `/`
-- Commande de build : aucune
-- Répertoire de sortie : `/`
+## Ressources à conserver
 
-Le site appelle l'API `https://xwelio-api.xwelio-services.workers.dev`.
+- Pages : `xwelio-services`, domaine `https://xwelio.bj`.
+- API : `xwelio-api`, `https://xwelio-api.xwelio-services.workers.dev`.
+- D1 : `xwelio-db`, binding `DB`, identifiant conservé dans `wrangler.toml`.
+- R2 : `xwelio-partner-files`, binding `MEDIA_BUCKET`.
+- Entrée Worker : `worker.js`. Aucun nouveau projet ni service de remplacement.
 
-## 2. Cloudflare Worker
-- Nom : `xwelio-api`
-- Fichier d'entrée : `worker.js`
-- Binding D1 : `DB` vers `xwelio-db`
-- Binding R2 : `MEDIA_BUCKET` vers `xwelio-partner-files`
+La dernière publication Pages observée est manuelle (`ad_hoc`) et ne fournit
+pas de hash Git. Ne pas supposer qu’une fusion GitHub publie automatiquement
+le site, ni qu’elle déploie le Worker.
 
-Ne pas remplacer l'identifiant D1 existant et ne pas créer une deuxième base.
+## Configuration
 
-Secrets / variables du Worker :
-- `ADMIN_TOKEN`
-- `FEDAPAY_PUBLIC_KEY`
-- `FEDAPAY_SECRET_KEY`
-- `RESEND_API_KEY`
-- `RESEND_FROM`
-- `NOTIFY_EMAIL` (facultatif)
+Secrets Worker :
+- `ADMIN_TOKEN` : administration.
+- `FEDAPAY_SECRET_KEY` : clé correspondant à l’environnement FedaPay choisi.
+- `RESEND_API_KEY` : notifications.
 
-Ne jamais mettre de secrets dans GitHub ni dans les fichiers du site.
+Variables Worker :
+- `FEDAPAY_ENV` : `sandbox` pour les essais, `live` pour le réel.
+  L’absence de variable conserve l’API réelle historique ; aucun basculement
+  automatique ni lecture du contenu de la clé n’est effectué.
+- `RESEND_FROM` : identité d’expédition autorisée par Resend. Indispensable
+  pour envoyer les confirmations et les activations.
+- `RESEND_REPLY_TO` : adresse de réponse de l’entreprise.
+  Le fichier Wrangler configure l’expéditeur testé et la réponse pour la
+  prochaine publication approuvée ; cela ne modifie pas le Worker déjà en ligne.
+- `NOTIFY_EMAIL` : facultatif ; destinataire administratif.
 
-## 3. Migration D1 obligatoire avant déploiement du nouveau Worker
+La clé publique FedaPay n’est pas nécessaire au parcours par redirection hébergée.
+Ne jamais mettre de clé dans le navigateur, le dépôt ou les fichiers publiés.
+Un secret défini sur Pages ne configure pas le Worker.
 
-La migration `migrations/0005_secure_payment_access.sql` ajoute le hash du jeton d'accès personnel aux demandes. Elle est nécessaire pour sécuriser les routes FedaPay.
+## Vérifier le schéma sans toucher aux données
 
-Depuis un terminal connecté à Cloudflare, exécuter une seule fois :
+Après `npm ci`, depuis une session Cloudflare autorisée :
 
-```bash
-npx wrangler d1 execute xwelio-db --remote --file=migrations/0005_secure_payment_access.sql
+```sh
+npm run db:check -- --remote
 ```
 
-Ne pas réexécuter cette migration si la colonne `payment_access_token_hash` existe déjà. En cas de doute, vérifier d'abord :
+Ce contrôle ne lit que les noms de tables et de colonnes. Il ne migre rien.
+Il compare D1 au schéma attendu par cette version.
+Il faut les droits de lecture D1 ; les droits Workers ou R2 ne suffisent pas.
 
-```bash
-npx wrangler d1 execute xwelio-db --remote --command="PRAGMA table_info(service_requests);"
+Pour une base **neuve locale uniquement**, appliquer `schema.sql`, puis tous
+les fichiers de `migrations/` dans l’ordre lexical.
+
+Pour la base existante :
+1. Vérifier et exporter/sauvegarder D1 avant toute migration.
+2. Relever les colonnes déjà présentes. Les migrations historiques ont pu être
+   exécutées manuellement sans journal Wrangler.
+3. Appliquer uniquement les colonnes/tables manquantes après revue du résultat.
+4. La nouvelle migration `0006_customer_accounts.sql` est additive et réexécutable :
+   elle crée, si nécessaire, les tables `customer_accounts` et `customer_sessions`,
+   sans supprimer ni déplacer `client_accounts` ou `client_sessions`.
+5. `0005_secure_payment_access.sql` n’est à appliquer que si
+   `service_requests.payment_access_token_hash` manque.
+6. Ne pas lancer aveuglément `wrangler d1 migrations apply` : les anciennes
+   migrations `ALTER TABLE` ne sont pas toutes réexécutables.
+7. `0007_published_customer_features.sql` reproduit les colonnes/table des
+   fonctions déjà affichées sur le site publié. Elles ont toutes été vérifiées
+   dans D1 le 7 décembre 2026 : **ne pas appliquer `0007` à cette base existante**.
+   Aucune migration n'est nécessaire sur le schéma réel observé.
+
+## Conserver le site public réellement publié
+
+La publication manuelle en ligne diffère de l'ancien accueil du dépôt.
+`site-public/` en conserve les pages publiques, le CSS, les logos et les images ;
+les interfaces privées corrigées et le paiement sont assemblés avec ces sources.
+
+```sh
+npm run build:site
+npm run test:production-schema
+npm run test:published
 ```
 
-`schema.sql` sert uniquement à initialiser une base neuve. Ne pas l'exécuter sur la base de production existante.
+Publier uniquement le contenu de **`.wrangler/site`** dans le projet Pages
+`xwelio-services`. Ne publier ni la racine du dépôt ni `site-public/` seul.
+Le build est local, reproductible et ne télécharge rien depuis la production.
+Il ne change pas la stack ni les ressources Cloudflare.
 
-## 4. Ordre de déploiement
-1. Fusionner la PR de correction après validation des tests.
-2. Appliquer la migration D1 ci-dessus.
-3. Déployer le Worker depuis la racine du dépôt : `npx wrangler deploy`.
-4. Laisser Cloudflare Pages publier la branche `main` après fusion.
-5. Vérifier l'API, les pages, l'espace client, les catégories, les demandes et le parcours de paiement.
+## Ordre de livraison contrôlé
 
-## 5. Paiement et notifications
-FedaPay est implémenté dans le Worker. Les routes de création et de vérification exigent un jeton personnel lié à la demande ou une session client propriétaire. Le client reçoit un lien personnel par e-mail lorsque son adresse est disponible. Le paiement reste bloqué jusqu'à la confirmation du tarif par l'administration.
+1. Valider la PR et les tests CI.
+2. Sauvegarder puis mettre D1 en conformité, avec approbation de production.
+3. Vérifier les bindings et variables du Worker sans afficher leurs secrets.
+4. `npm run build:worker` pour compiler sans déployer.
+5. Après accord explicite : `npm run deploy:worker`.
+6. Exécuter `npm run build:site`, puis publier `.wrangler/site` dans
+   **le projet Pages existant**. Si le dépôt Git est relié à Pages, n’utiliser
+   son automatisation qu’après avoir confirmé cette liaison.
+7. Vérifier le domaine réel, les sessions et les parcours sur cette version.
 
-Tester d'abord avec une demande et un paiement de faible montant en environnement de test FedaPay. Ne pas annoncer le paiement en production comme validé avant un paiement réel de bout en bout.
+Pour la publication approuvée depuis GitHub, le workflow manuel
+`.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige une case
+de confirmation non cochée par défaut. Il teste les parcours, contrôle D1 en
+lecture seule, publie le Worker, puis les pages Pages. Il n'exécute aucune
+migration. Ajoutez le secret du dépôt `CLOUDFLARE_API_TOKEN` avec les permissions
+Account → D1 Read, Workers Scripts Write et Pages Write, limitées au compte
+XWELIO. Ne partagez jamais le jeton dans le chat. Lancez ensuite Actions →
+Publish XWELIO to Cloudflare → Run workflow, branche `main`, et cochez
+explicitement la confirmation.
+
+Ne pas diffuser le frontend avant la migration et l’API correspondantes.
+Conserver la version Worker et le déploiement Pages précédents pour revenir
+au code antérieur si nécessaire ; ne pas supprimer les colonnes additives.
+
+## Validation externe encore indispensable
+
+- Envoyer une activation et une confirmation réelles, vers une adresse de test
+  autorisée, après configuration de `RESEND_FROM`.
+- Vérifier les opérations R2 sur des fichiers de test isolés, puis les supprimer.
+- Effectuer une transaction **sandbox** FedaPay : création, redirection, retour,
+  contrôle du montant/devise/identifiant et enregistrement du statut.
+- Les tests automatisés ne débitent rien. Un paiement réel exige un accord
+  distinct. Ne pas annoncer la production financière comme validée avant cela.
+
+Le test Resend de la conversation a été reçu en boîte de réception, mais le
+Worker doit encore être testé après publication approuvée. Voir
+[EMAIL_DELIVERABILITY.md](EMAIL_DELIVERABILITY.md) : l'application améliore ses
+messages, elle ne peut pas forcer le classement chez tous les destinataires.
+
+## Paiement interrompu ou incertain
+
+L’état `creating` protège contre les doubles créations concurrentes.
+Si l’appel FedaPay échoue après un résultat incertain (coupure réseau, erreur 5xx),
+la demande reste verrouillée : vérifier d’abord les transactions côté FedaPay.
+Ne pas réinitialiser ce statut à l’aveugle et ne pas créer un deuxième paiement.
+Une transaction `pending` peut reprendre son lien existant.
+Les cas refusés, annulés ou remboursés demandent une vérification administrative ;
+ne jamais modifier un tarif lié à une transaction déjà créée.
+
+Le rapprochement est déclenché par la page de paiement, via l’API serveur
+FedaPay. Il n’existe pas de webhook de règlement autonome dans cette version :
+un retour abandonné doit être rapproché en ouvrant le suivi de la demande.

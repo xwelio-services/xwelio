@@ -11,7 +11,7 @@ for(const route of ["/api/bookings","/api/providers"]) assert(client.includes(ro
 for(const route of ["/api/partners/apply","/api/partners/login","/api/partners/requests"]) assert(partner.includes(route)||application.includes(route),"Route partenaire absente : "+route);
 for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","/assign"]) assert(admin.includes(route),"Route admin absente : "+route);
 for(const route of ["/api/providers","/api/bookings","/api/admin/requests/"]) assert(worker.includes(route),"Le Worker ne gère pas "+route);
-assert(partnerRoutes.includes("/api/partners/requests/"),"Le Worker partenaire ne gère pas les demandes attribuées.");
+assert(worker.includes("/api/partners/requests/")&&partnerRoutes.includes('from "./worker.js"'),"Le Worker partenaire ne partage pas le gestionnaire courant.");
 assert(application.includes('name="rccm"')&&application.includes('name="files"'),"Le formulaire partenaire doit contenir RCCM et pièces jointes.");
 for(const table of ["providers","provider_applications","service_requests","accommodations","directory_listings"]) assert(schema.includes("CREATE TABLE IF NOT EXISTS "+table),"Table D1 manquante : "+table);
 for(const asset of ["assets/logo-xwelio.svg","assets/favicon.svg"]) assert(fs.existsSync(new URL("../"+asset,import.meta.url)),"Fichier manquant : "+asset);
@@ -22,3 +22,4 @@ assert(worker.includes("canonicalCategory(row.category)===wanted"),"Category mat
 assert(worker.includes("payment_access_token_hash"),"Payment access must use a request secret.");
 assert(worker.includes("customer_email_sent"),"Price confirmation must notify customer.");
 assert(read("paiement.html").includes("paymentAccessToken"),"Payment page must send the request token.");
+assert(!read("package-lock.json").includes(".replit.internal"),"Dependency lockfile must also install outside Replit.");

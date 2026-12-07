@@ -105,7 +105,7 @@ const categoryTerms={
 "Transport":["transport","chauffeur","taxi","demenagement"],"Appartements meublés":["appartement","logement","hebergement","meuble","studio"],
 "Loisirs & sorties":["loisir","restaurant","resto","brunch","bar","lounge","rooftop","maquis","nightclub","discotheque","evenement","spectacle","tourisme","activite"],
 "Beauté & bien-être":["beaute","esthetique","massage","coiffure","spa","bien etre"]};
-function matchCategory(p,c){if(!c)return true;const hay=norm([p.category,p.specialty,p.description,p.business_name].join(" "));return(categoryTerms[c]||[norm(c)]).some(t=>hay.includes(norm(t)));}
+function matchCategory(p,c){if(!c)return true;const category=norm(p.category).replace(/[^a-z0-9]+/g," ");return(categoryTerms[c]||[norm(c)]).some(t=>category.includes(norm(t)));}
 function categoryFor(p){return Object.keys(categoryTerms).find(k=>matchCategory(p,k))||p.category||"";}
 function requestFromProfile(p){$("reqService").value=categoryFor(p);$("reqCity").value=p.city||"";$("reqArea").value=p.district||"";$("reqDetails").value="Je souhaite être mis en relation avec : "+(p.business_name||p.full_name||"ce professionnel")+". ";buildDynamic();$("demande").scrollIntoView({behavior:"smooth"});}
 function showProfile(p){
@@ -141,7 +141,27 @@ const fieldDefs={
 "Beauté & bien-être":[["Prestation souhaitée","treatment","text"],["Date / créneau","slot","text"]]};
 function buildDynamic(){const box=$("dynamicFields"),service=$("reqService").value;box.replaceChildren();(fieldDefs[service]||[]).forEach(([label,name,type])=>{const wrap=document.createElement("div");wrap.className="field";const l=document.createElement("label");l.textContent=label;const input=type==="textarea"?document.createElement("textarea"):document.createElement(type==="select"?"select":"input");input.name="extra_"+name;input.id="extra_"+name;if(type!=="textarea"&&type!=="select")input.type=type;if(type==="select"){["À préciser","Faible","Moyenne","Urgente"].forEach((v,i)=>{const o=document.createElement("option");o.value=i?v:"";o.textContent=v;input.append(o);});}wrap.append(l,input);box.append(wrap);});}
 $("reqService").addEventListener("change",buildDynamic);
-$("requestForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;const btn=$("submitRequest");btn.disabled=true;btn.textContent="Envoi en cours…";$("requestStatus").textContent="Enregistrement sécurisé de votre demande…";$("requestStatus").className="status";const data=Object.fromEntries(new FormData(form));const extras=Object.entries(data).filter(([k,v])=>k.startsWith("extra_")&&v).map(([k,v])=>k.replace("extra_","")+": "+v);data.details=[data.details,...extras].filter(Boolean).join("\n");data.serviceDetail=data.service;try{const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.error||"La demande n’a pas pu être enregistrée.");$("summaryText").textContent="Référence : "+d.reference+" — Service : "+data.service+". Statut : "+(d.assignmentStatus==="assigned"?"professionnel sélectionné, confirmation nécessaire":"prise en charge à organiser");$("requestSummary").classList.add("show");$("requestStatus").textContent="Votre demande a bien été enregistrée."; $("requestStatus").className="status success";$("requestSummary").scrollIntoView({behavior:"smooth",block:"center"});form.reset();buildDynamic();}catch(err){$("requestStatus").textContent=err.message;$("requestStatus").className="status error";}finally{btn.disabled=false;btn.textContent="Envoyer ma demande";}});
+$("requestForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
+ const btn=$("submitRequest");btn.disabled=true;btn.textContent="Envoi en cours…";
+ $("requestStatus").textContent="Enregistrement sécurisé de votre demande…";$("requestStatus").className="status";
+ const data=Object.fromEntries(new FormData(form));
+ const extras=Object.entries(data).filter(([k,v])=>k.startsWith("extra_")&&v).map(([k,v])=>k.replace("extra_","")+": "+v);
+ data.details=[data.details,...extras].filter(Boolean).join("\n");data.serviceDetail=data.service;
+ try{
+  const token=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken");
+  const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(data)});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.error||"La demande n’a pas pu être enregistrée.");
+  sessionStorage.setItem("xwelioBookingDraft",JSON.stringify({...data,id:d.id,reference:d.reference,assignedProvider:d.assignedProvider,paymentAccessToken:d.payment_access_token}));
+  sessionStorage.setItem("xwelioPayment:"+d.id,d.payment_access_token);
+  $("summaryText").textContent="Référence : "+d.reference+" — Service : "+data.service+". Statut : "+(d.assignmentStatus==="assigned"?"professionnel sélectionné, confirmation nécessaire":"prise en charge à organiser");
+  let link=$("requestPaymentLink");if(!link){link=document.createElement("a");link.id="requestPaymentLink";link.className="pill";link.textContent="Suivre ma demande et son paiement";$("requestSummary").append(link);}
+  link.href="paiement.html?request_id="+encodeURIComponent(d.id);
+  $("requestSummary").classList.add("show");$("requestStatus").textContent="Votre demande a bien été enregistrée.";$("requestStatus").className="status success";
+  $("requestSummary").scrollIntoView({behavior:"smooth",block:"center"});form.reset();buildDynamic();
+ }catch(err){$("requestStatus").textContent=err.message;$("requestStatus").className="status error";}
+ finally{btn.disabled=false;btn.textContent="Envoyer ma demande";}
+});
 $("menuButton").addEventListener("click",()=>{const n=$("navlinks");const open=n.style.display==="flex";n.style.display=open?"none":"flex";n.style.position="absolute";n.style.top="72px";n.style.left="0";n.style.right="0";n.style.padding="18px";n.style.background="#fff";n.style.flexDirection="column";$("menuButton").setAttribute("aria-expanded",String(!open));});
 loadProviders();buildDynamic();
 </script>

@@ -1,0 +1,21 @@
+{
+  "name": "xwelio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node tests/smoke.mjs && node tests/runtime.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "test:published": "npm run build:site && node tests/published.mjs",
+    "test:production-schema": "XWELIO_SCHEMA_FILE=tests/fixtures/deployed-schema.json node tests/runtime.mjs",
+    "build:worker": "wrangler deploy --dry-run --outdir .wrangler/build",
+    "db:check": "node scripts/database-preflight.mjs",
+    "deploy:worker": "wrangler deploy"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "wrangler": "4.171.1"
+  }
+}
