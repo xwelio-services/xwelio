@@ -455,7 +455,7 @@ export default {
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
       const b=await readBody(request),requestId=clean(b?.request_id,100);
       if(!requestId) return json({error:"Référence de demande manquante."},400,origin);
-      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const authHash=authToken?await sha(authToken):"";
       const row=await env.DB.prepare("SELECT id,reference,customer_id,customer_email,customer_name,phone,final_payment_amount_xof,payment_status,fedapay_transaction_id,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
@@ -495,7 +495,7 @@ export default {
     if(path==="/api/payments/status" && request.method==="GET"){
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Configuration FedaPay secrète absente."},503,origin);
       const requestId=clean(url.searchParams.get("request_id"),100);
-      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+      const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const authHash=authToken?await sha(authToken):"";
       const row=await env.DB.prepare("SELECT id,customer_id,customer_email,fedapay_transaction_id,payment_status,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
