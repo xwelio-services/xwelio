@@ -25,16 +25,29 @@ for(const file of htmlFiles){
  }
 }
 for(const file of files.filter(f=>f.endsWith(".js")))new vm.Script(fs.readFileSync(path.join(root,file),"utf8"),{filename:file});
+for(const file of files.filter(f=>/\.(?:js|html)$/.test(f))){
+ const text=fs.readFileSync(path.join(root,file),"utf8");
+ for(const m of text.matchAll(/["'`](\/?[a-zA-Z0-9_-]+\.html)(?:[?"'`])/g)){
+  if(!fs.existsSync(path.join(root,m[1].replace(/^\//,""))))broken.push(file+": "+m[1]);
+ }
+}
 assert.deepEqual(broken,[],"Published local navigation/assets must not disappear");
 assert.ok(!files.some(f=>/worker\.js|schema\.sql|\.dev\.vars|wrangler\.toml|deployed-schema/.test(f)),"Never publish backend/config/schema files");
 assert.equal(fs.readFileSync(path.join(root,"styles.css"),"utf8"),fs.readFileSync("site-public/styles.css","utf8"));
 assert.ok(fs.readFileSync(path.join(root,"index.html"),"utf8").includes("heritage-slideshow"),"Keep the actual published homepage");
 console.log(`PASS published site: ${htmlFiles.length} pages, local links/assets, scripts, original styles and public-only output`);
+if(process.argv.includes("--static-only"))process.exit(0);
 
 // The recorded schema contains CREATE TABLE metadata only. All rows below are
 // synthetic, in memory. Production API requests and third-party traffic are blocked.
 const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
+const media=new Map();
+env.MEDIA_BUCKET={
+ async put(key,value){media.set(key,value);},
+ async delete(key){media.delete(key);},
+ async get(key){return media.has(key)?{body:media.get(key)}:null;}
+};
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg"};
 const server=http.createServer((req,res)=>{
  const pathname=decodeURIComponent(new URL(req.url,"http://test").pathname);
@@ -119,6 +132,23 @@ try{
  await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
  console.log("PASS published browser: mobile guest booking, confirmation before persistence and authorized final-price payment follow-up");
+ await phone.goto(base+"/devenir-partenaire.html");
+ const partnerForm=phone.locator("#partnerFormElement");
+ for(const [name,value] of Object.entries({business_name:"Entreprise Navigateur",full_name:"Partenaire Public",email:"partner-public@example.invalid",phone:"0197340000",business_address:"Adresse test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",ifu:"IFU-TEST"}))await partnerForm.locator(`[name="${name}"]`).fill(value);
+ await phone.locator("#partnerCategories").selectOption("Nettoyage");
+ for(const name of ["services_offered","operating_details","rates","description"])await partnerForm.locator(`[name="${name}"]`).fill("Présentation complète de test pour cette candidature isolée.");
+ await phone.locator("#partnerMedia").setInputFiles({name:"document-test.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 synthetic isolated test")});
+ await partnerForm.locator('button[type="submit"]').click();
+ await phone.waitForURL("**/candidature-confirmee.html?**");
+ assert.equal(sql.prepare("SELECT status FROM provider_applications WHERE email='partner-public@example.invalid'").get().status,"pending");
+ assert.equal(media.size,1);
+ console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
+ await phone.goto(base+"/admin.html");
+ await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+ await phone.locator("#applications .approve").first().click();
+ await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
+ assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);
+ console.log("PASS published browser: admin approval creates an inactive partner and reports an unavailable activation email honestly");
  for(const file of ["index.html","services.html","partenaires.html","recherche.html","devenir-partenaire.html","contact.html","demande-service.html","admin.html","espace-partenaire.html"]){
   await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
  }

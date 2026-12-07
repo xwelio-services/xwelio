@@ -37,5 +37,42 @@ document.addEventListener("click",async event=>{
 $("connect").onclick=async()=>{token=$("token").value.trim();if(!token){$("loginError").textContent="Saisissez le jeton administrateur.";return;}try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");}catch(e){token="";$("loginError").textContent=e.message;}};
 $("refresh").onclick=()=>load().catch(e=>msg(e.message,true));
 $("logout").onclick=()=>{token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");};
-document.addEventListener("click",async e=>{const row=e.target.closest("tr[data-id],tr[data-request-id]");if(!row)return;try{if(e.target.classList.contains("file")){const index=e.target.dataset.index;const response=await fetch(API+"/api/admin/applications/"+encodeURIComponent(row.dataset.id)+"/files/"+index,{headers:{Authorization:"Bearer "+token}});if(!response.ok)throw Error("Impossible d’ouvrir ce fichier.");const blob=await response.blob(),url=URL.createObjectURL(blob);window.open(url,"_blank","noopener");setTimeout(()=>URL.revokeObjectURL(url),60000);}else if(e.target.classList.contains("approve")||e.target.classList.contains("reject")){const action=e.target.classList.contains("approve")?"approve":"reject";let body={};if(action==="reject"){const reason=prompt("Motif du refus à communiquer au candidat :");if(!reason||!reason.trim())return;body={reason:reason.trim()};}await api("/api/admin/applications/"+encodeURIComponent(row.dataset.id)+"/"+action,{method:"POST",body:JSON.stringify(body)});msg(action==="approve"?"Partenaire approuvé. Un lien d’activation est envoyé par e-mail.":"Candidature refusée avec motif.");await load();}else if(e.target.classList.contains("courier")){const active=e.target.dataset.enabled!=="1";await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/delivery-availability",{method:"PATCH",body:JSON.stringify({is_available_for_delivery:active})});msg(active?"Disponibilité livraison activée.":"Disponibilité livraison désactivée.");await load();}else if(e.target.classList.contains("confirm-price")){const amount=Number(row.querySelector(".final-price")?.value);if(!Number.isSafeInteger(amount)||amount<1)throw Error("Saisissez un tarif définitif valide en FCFA.");await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/confirm-price",{method:"PATCH",body:JSON.stringify({amount_xof:amount})});msg("Tarif confirmé. Le client peut maintenant payer depuis sa page de paiement.");await load();}else if(e.target.classList.contains("assign")){const sel=row.querySelector(".assign-select");if(!sel?.value)throw Error("Choisissez un prestataire.");await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/assign",{method:"POST",body:JSON.stringify({provider_id:sel.value})});msg("Demande attribuée au prestataire.");await load();}else if(e.target.classList.contains("partner-status")){const suspended=e.target.dataset.status==="suspended";await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/"+(suspended?"reactivate":"suspend"),{method:"PATCH"});msg(suspended?"Accès partenaire réactivé.":"Accès partenaire suspendu.");await load();}}catch(err){msg(err.message,true);}});
+document.addEventListener("click",async e=>{
+ const row=e.target.closest("tr[data-id],tr[data-request-id]");if(!row)return;
+ try{
+  if(e.target.classList.contains("file")){
+   const index=e.target.dataset.index;
+   const response=await fetch(API+"/api/admin/applications/"+encodeURIComponent(row.dataset.id)+"/files/"+index,{headers:{Authorization:"Bearer "+token}});
+   if(!response.ok)throw Error("Impossible d’ouvrir ce fichier.");
+   const blob=await response.blob(),url=URL.createObjectURL(blob);
+   window.open(url,"_blank","noopener");setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }else if(e.target.classList.contains("approve")||e.target.classList.contains("reject")){
+   const action=e.target.classList.contains("approve")?"approve":"reject";let body={};
+   if(action==="reject"){const reason=prompt("Motif du refus à communiquer au candidat :");if(!reason||!reason.trim())return;body={reason:reason.trim()};}
+   const result=await api("/api/admin/applications/"+encodeURIComponent(row.dataset.id)+"/"+action,{method:"POST",body:JSON.stringify(body)});
+   await load();
+   if(action==="reject")msg("Candidature refusée avec motif.");
+   else if(result.activation_email_sent===false)msg("Partenaire approuvé, mais le lien d’activation n’a pas pu être envoyé. Configurez l’e-mail puis renvoyez le lien.",true);
+   else if(result.activation_email_sent===true)msg("Partenaire approuvé. Le service e-mail a accepté l’envoi du lien d’activation.");
+   else msg(result.message||"Partenaire approuvé.");
+  }else if(e.target.classList.contains("courier")){
+   const active=e.target.dataset.enabled!=="1";
+   await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/delivery-availability",{method:"PATCH",body:JSON.stringify({is_available_for_delivery:active})});
+   msg(active?"Disponibilité livraison activée.":"Disponibilité livraison désactivée.");await load();
+  }else if(e.target.classList.contains("confirm-price")){
+   const amount=Number(row.querySelector(".final-price")?.value);
+   if(!Number.isSafeInteger(amount)||amount<1)throw Error("Saisissez un tarif définitif valide en FCFA.");
+   await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/confirm-price",{method:"PATCH",body:JSON.stringify({amount_xof:amount})});
+   msg("Tarif confirmé. Le client peut maintenant payer depuis sa page de paiement.");await load();
+  }else if(e.target.classList.contains("assign")){
+   const sel=row.querySelector(".assign-select");if(!sel?.value)throw Error("Choisissez un prestataire.");
+   await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/assign",{method:"POST",body:JSON.stringify({provider_id:sel.value})});
+   msg("Demande attribuée au prestataire.");await load();
+  }else if(e.target.classList.contains("partner-status")){
+   const suspended=e.target.dataset.status==="suspended";
+   await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/"+(suspended?"reactivate":"suspend"),{method:"PATCH"});
+   msg(suspended?"Accès partenaire réactivé.":"Accès partenaire suspendu.");await load();
+  }
+ }catch(err){msg(err.message,true);}
+});
 </script></body></html>
