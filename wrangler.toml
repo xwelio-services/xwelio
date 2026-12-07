@@ -1,7 +1,6 @@
 name = "xwelio-api"
 main = "worker.js"
 compatibility_date = "2026-11-30"
-migrations_dir = "migrations"
 
 # Base D1 de production existante : conserver ses donnees.
 [[d1_databases]]
