@@ -57,7 +57,7 @@ async function context(viewport){
   if(url.origin!==base){await route.abort();return;}
   await route.continue();
  });
- ctx.on("page",p=>p.on("pageerror",e=>errors.push(e.message)));
+ ctx.on("page",p=>p.on("pageerror",e=>errors.push(new URL(p.url()).pathname+": "+e.message)));
  return ctx;
 }
 async function confirmPrice(id){

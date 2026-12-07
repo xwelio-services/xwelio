@@ -49,7 +49,7 @@ autonomes divergentes. Le bundle autonome se génère avec `npm run build:worker
 ## Vérifications
 
 - Smoke tests des fichiers et contrats.
-- 22 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
+- 23 tests d’exécution du Worker avec SQLite isolé, migrations réelles, R2 et
   prestataires externes simulés.
 - Parcours Chromium desktop et mobile : inscription, demande, historique,
   administration, tarif, activation et prestation partenaire, commission,

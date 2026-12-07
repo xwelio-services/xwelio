@@ -57,7 +57,13 @@ const selectedProviderName=bookingParams.get("providerName")||"";
 const selectedProviderDisplay=document.getElementById("selectedProviderDisplay");
 if(serviceField){
  const requestedService=serviceMap[bookingParams.get("service")]||bookingParams.get("serviceName")||"";
- if(requestedService){let option=[...serviceField.options].find(o=>o.value===requestedService||o.textContent===requestedService);if(!option){option=document.createElement("option");option.value=requestedService;option.textContent=requestedService;serviceField.append(option);}serviceField.value=option.value;}
+ if(requestedService){
+  if(serviceField.tagName==="SELECT"){
+   let option=[...serviceField.options].find(o=>o.value===requestedService||o.textContent===requestedService);
+   if(!option){option=document.createElement("option");option.value=requestedService;option.textContent=requestedService;serviceField.append(option);}
+   serviceField.value=option.value;
+  }else serviceField.value=requestedService;
+ }
 }
 const detailLabels={"plomberie": "Plomberie", "plombier": "Plomberie", "electricite": "Électricité", "electricien": "Électricité", "climatisation": "Climatisation", "nettoyage": "Nettoyage", "livraison": "Livraison", "courses": "Courses", "montage-meubles": "Montage de meubles", "peinture": "Peinture", "assistance-informatique": "Assistance informatique", "installation-wifi": "Installation Wi-Fi", "transport": "Transport", "restaurants": "Restaurants & brunchs", "bars-lounges": "Bars, lounges & rooftops", "nightclubs": "Night-clubs & discothèques", "activites": "Activités & expériences", "evenements": "Événements & spectacles", "sorties-famille": "Sorties en couple & en famille", "studio-meuble": "Studio meublé", "appartement-une-chambre-salon": "Appartement une chambre salon", "appartement-deux-chambres": "Appartement deux chambres", "residence-meublee": "Résidence meublée", "location-moyenne-duree": "Location moyenne durée"};
 const rawDetailParam=bookingParams.get("detail")||"";
