@@ -59,10 +59,12 @@ form.addEventListener("submit",async e=>{
  const chosen=provider.selectedOptions[0];payload.provider=provider.value||"";payload.providerName=chosen?.dataset.name||chosen?.textContent||"";
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
  try{
-  const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload),signal:controller.signal});
+  const clientToken=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken")||"";
+  const headers={"Content-Type":"application/json","Accept":"application/json"};if(clientToken)headers.Authorization="Bearer "+clientToken;
+  const r=await fetch(API+"/api/bookings",{method:"POST",headers,body:JSON.stringify(payload),signal:controller.signal});
   const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{};}catch(_){throw new Error("Réponse serveur illisible (HTTP "+r.status+").");}
   if(!r.ok||data.success===false)throw new Error(data.error||data.detail||data.message||"La demande n’a pas été enregistrée.");
-  const booking={...payload,reference:data.reference||("XW-"+Date.now()),id:data.id||"",assignedProvider:data.assignedProvider||"Attribution à confirmer",assignedListing:data.assignedListing||"",assignmentStatus:data.assignmentStatus||"pending"};
+  const booking={...payload,reference:data.reference||("XW-"+Date.now()),id:data.id||"",assignedProvider:data.assignedProvider||"Attribution à confirmer",assignedListing:data.assignedListing||"",assignmentStatus:data.assignmentStatus||"pending",paymentAccessToken:data.payment_access_token||""};
   sessionStorage.setItem("xwelioBookingDraft",JSON.stringify(booking));location.href="recapitulatif.html";
  }catch(err){message(err.name==="AbortError"?"Le serveur ne répond pas dans le délai prévu. Réessayez dans un instant.":err.message,true);submit.disabled=false;submit.textContent="Continuer vers le récapitulatif";}
  finally{clearTimeout(timer);}
