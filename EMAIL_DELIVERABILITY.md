@@ -38,6 +38,10 @@ assistance, demandes, notifications administratives et tarifs.
 existant. La connexion de cette conversation peut utiliser une autre clé :
 seul un essai autorisé du Worker déployé confirmera sa configuration.
 
+La publication Cloudflare peut être lancée manuellement depuis le workflow
+`Publish XWELIO to Cloudflare` après ajout du secret Cloudflare au dépôt et
+cochage de sa confirmation. Aucune clé Resend n'est ajoutée à GitHub.
+
 ## Ce qui ne peut pas être imposé
 
 Le classement dépend aussi du destinataire, de ses règles, de sa boîte pleine,

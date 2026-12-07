@@ -95,6 +95,16 @@ Il ne change pas la stack ni les ressources Cloudflare.
    son automatisation qu’après avoir confirmé cette liaison.
 7. Vérifier le domaine réel, les sessions et les parcours sur cette version.
 
+Pour la publication approuvée depuis GitHub, le workflow manuel
+`.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige une case
+de confirmation non cochée par défaut. Il teste les parcours, contrôle D1 en
+lecture seule, publie le Worker, puis les pages Pages. Il n'exécute aucune
+migration. Ajoutez le secret du dépôt `CLOUDFLARE_API_TOKEN` avec les permissions
+Account → D1 Read, Workers Scripts Write et Pages Write, limitées au compte
+XWELIO. Ne partagez jamais le jeton dans le chat. Lancez ensuite Actions →
+Publish XWELIO to Cloudflare → Run workflow, branche `main`, et cochez
+explicitement la confirmation.
+
 Ne pas diffuser le frontend avant la migration et l’API correspondantes.
 Conserver la version Worker et le déploiement Pages précédents pour revenir
 au code antérieur si nécessaire ; ne pas supprimer les colonnes additives.
