@@ -436,16 +436,16 @@ export default {
       }
       const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientTokenHash=clientToken?await sha(clientToken):null;
-      let clientSession=clientTokenHash?await env.DB.prepare("SELECT c.id FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(clientTokenHash).first():null;
-      if(!clientSession&&clientTokenHash)clientSession=await env.DB.prepare("SELECT c.id FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(clientTokenHash).first();
+      let clientSession=clientTokenHash?await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(clientTokenHash).first():null;
+      if(!clientSession&&clientTokenHash)clientSession=await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1").bind(clientTokenHash).first();
       const amountRaw=b.amount_xof ?? b.amount_fcfa ?? b.amount ?? b.budget_fcfa;
       const amountText=String(amountRaw ?? "").trim();
       const amountXof=amountText ? Number(amountText.replace(/[^0-9]/g,"")) : null;
       if(amountText && (!Number.isSafeInteger(amountXof)||amountXof<1||amountXof>1000000000)) return json({error:"Le montant proposé doit être un nombre valide en FCFA."},400,origin);
       const commissionXof=amountXof===null ? null : Math.round(amountXof*0.15);
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,clean(b.email,180)||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof,await sha(paymentAccessToken)).run();
+        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,payment_access_token_hash,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,(clientSession?.email||clean(b.email,180))||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof,await sha(paymentAccessToken)).run();
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>`);
       return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
