@@ -16,7 +16,7 @@
    }
    localStorage.setItem("xwelio_customer_profile",JSON.stringify({full_name:c.full_name||c.name,email:c.email,phone:c.phone,city:c.city||c.commune||c.address_city,area:c.area||c.neighborhood||c.district||c.quartier}));
    const emailLabel=form.querySelector('input[name="email"]')?.closest("label");if(emailLabel){const note=document.createElement("small");note.className="form-footnote";note.textContent="Coordonnées récupérées automatiquement depuis votre espace client.";emailLabel.append(note);}
-  }catch(e){console.warn("XWELIO session client:",e.message);}
+  }catch(e){console.warn("XWELIO SERVICES session client:",e.message);}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",hydrate,{once:true});else hydrate();
 })();

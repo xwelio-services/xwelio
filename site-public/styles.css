@@ -3182,3 +3182,22 @@ html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-si
 .directory-photo-status,.directory-status{margin:4px 0;color:#596a73;font-size:12px;line-height:1.5}
 .directory-photo-status{font-weight:700}
 .hidden{display:none!important}
+
+/* XWELIO SERVICES — diaporama d'accueil, règles finales (remplacent les précédentes).
+   La photo suivante apparaît en fondu au-dessus de la photo actuelle, qui reste
+   visible jusqu'à la fin du fondu : jamais de fond vide ni d'image intermédiaire. */
+body.home-page .heritage-slideshow{background:#102943!important;background-image:none!important}
+body.home-page .heritage-slideshow::before{display:none!important;content:none!important}
+body.home-page .heritage-slideshow .heritage-slide,
+body.home-page .heritage-slideshow.slideshow-loading .heritage-slide{position:absolute!important;inset:0!important;margin:0!important;opacity:0!important;visibility:hidden!important;z-index:1!important;transition:none!important;background:transparent!important}
+body.home-page .heritage-slideshow .heritage-slide.is-leaving{opacity:1!important;visibility:visible!important;z-index:2!important}
+body.home-page .heritage-slideshow .heritage-slide.is-active,
+body.home-page .heritage-slideshow.slideshow-loading .heritage-slide.is-active{opacity:1!important;visibility:visible!important;z-index:3!important;transition:opacity 1.2s ease!important}
+body.home-page .heritage-slideshow .heritage-slide img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;background:transparent!important}
+@media(prefers-reduced-motion:reduce){body.home-page .heritage-slideshow .heritage-slide.is-active{transition:none!important}}
+.home-services-entry .slides-credits-link{display:block;margin:10px auto 0;text-align:center;font-size:12px;color:#64748b;text-decoration:underline;width:max-content}
+.credits-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;list-style:none;padding:0;margin:24px 0}
+.credits-list li{background:#fff;border:1px solid #e3e8ee;border-radius:12px;overflow:hidden;font-size:13px;line-height:1.5;color:#475569}
+.credits-list img{display:block;width:100%;height:150px;object-fit:cover}
+.credits-list div{padding:12px 14px}.credits-list strong{display:block;color:#0b1d31;font-size:14px;margin-bottom:4px}
+.credits-list a{color:#0b1d31;text-decoration:underline}

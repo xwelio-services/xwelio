@@ -12,10 +12,10 @@ const copy=(source,target)=>fs.cpSync(path.join(root,source),path.join(out,targe
 copy("assets");
 for(const file of fs.readdirSync(root).filter(f=>f.endsWith(".html")))copy(file);
 for(const file of ["styles.css","script.js","booking.js"])copy(file);
-// Preserve the old URL, but send it to the current XWELIO booking flow rather
+// Preserve the old URL, but send it to the current XWELIO SERVICES booking flow rather
 // than exposing a second, legacy-branded homepage.
-fs.writeFileSync(path.join(out,"demande-service.html"),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faire une demande — XWELIO SERVICES</title><link rel="stylesheet" href="styles.css"></head><body><main class="section"><p>Cette page a été regroupée avec le formulaire actuel de XWELIO.</p><a class="button button-orange" href="reservation.html">Continuer vers ma demande</a></main><script>location.replace("reservation.html"+location.search)</script></body></html>');
-for(const file of fs.readdirSync(path.join(root,"site-public")).filter(f=>f==="assets"||/\.(html|css|js)$/.test(f)))copy("site-public/"+file,file);
+fs.writeFileSync(path.join(out,"demande-service.html"),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faire une demande — XWELIO SERVICES</title><link rel="stylesheet" href="styles.css"></head><body><main class="section"><p>Cette page a été regroupée avec le formulaire actuel de XWELIO SERVICES.</p><a class="button button-orange" href="reservation.html">Continuer vers ma demande</a></main><script>location.replace("reservation.html"+location.search)</script></body></html>');
+for(const file of fs.readdirSync(path.join(root,"site-public")).filter(f=>f==="assets"||/\.(html|css|js|webmanifest)$/.test(f)))copy("site-public/"+file,file);
 // Private pages retain the corrected controls, price and commission management.
 for(const file of ["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"])copy(file);
 copy("scripts/session-compat.js","session-compat.js");

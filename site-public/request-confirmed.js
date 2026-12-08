@@ -21,7 +21,7 @@
    }else if(d.payment_status==="paid"){
     if(payNotice)payNotice.textContent="Cette demande est déjà réglée.";
    }else if(payNotice){
-    payNotice.textContent="Le tarif final doit d’abord être confirmé par XWELIO. Aucun paiement ne sera demandé avant cette confirmation.";
+    payNotice.textContent="Le tarif final doit d’abord être confirmé par XWELIO SERVICES. Aucun paiement ne sera demandé avant cette confirmation.";
    }
   })
   .catch(()=>{if(payNotice)payNotice.textContent="Le paiement en ligne sera proposé dès que le tarif aura été confirmé et que le service de paiement sera disponible.";});

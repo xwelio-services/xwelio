@@ -109,9 +109,12 @@ function updateBookingCategory(){
  const city=document.getElementById("requestCity");
  const area=document.getElementById("requestArea");
  const locationFields=document.querySelector(".xwelio-request-location");
- if(locationFields)locationFields.hidden=false;
- if(city){city.disabled=false;city.required=true;}
- if(area){area.disabled=false;area.required=true;}
+ // Lorsque le client a déjà choisi un prestataire ou un établissement, la
+ // localisation est celle de cet établissement : aucune commune/quartier à saisir.
+ const chosenProvider=Boolean((document.getElementById("providerId")?.value||document.getElementById("providerName")?.value||"").trim());
+ if(locationFields)locationFields.hidden=chosenProvider;
+ if(city){city.disabled=chosenProvider;city.required=!chosenProvider;}
+ if(area){area.disabled=chosenProvider;area.required=!chosenProvider;}
  const providerWrap=document.getElementById("providerChoiceWrap");if(providerWrap)providerWrap.remove();
  if(providerSelect)providerSelect.required=false;
  const setRequired=(root,ids)=>{if(!root)return;root.querySelectorAll("input,select,textarea").forEach(el=>el.required=ids.includes(el.id));};
@@ -195,11 +198,11 @@ const renderProviderCard=(p)=>{
  photo.onerror=()=>{photo.onerror=null;photo.src="assets/no-establishment-photo.svg";photoStatus.textContent="Photo réelle indisponible — à vérifier";};
  const name=document.createElement("h3");name.textContent=businessName;
  const trade=document.createElement("p");trade.className="directory-trade";trade.textContent=[p.specialty,p.category].filter(Boolean).join(" · ");
- const profileStatus=document.createElement("p");profileStatus.className="directory-status";profileStatus.textContent=p.profile_status||(p.record_type==="partner"?"Partenaire XWELIO vérifié":"Référence publique — inscription nationale et disponibilité à confirmer");
+ const profileStatus=document.createElement("p");profileStatus.className="directory-status";profileStatus.textContent=p.profile_status||(p.record_type==="partner"?"Partenaire XWELIO SERVICES vérifié":"Référence publique — inscription nationale et disponibilité à confirmer");
  const description=document.createElement("p");description.className="directory-description";description.textContent=p.description||[p.specialty,p.city].filter(Boolean).join(" — ");
  const address=document.createElement("p");address.className="directory-zone";const addressText=[p.address,p.business_address,p.district,p.city].filter(Boolean).join(", ");address.textContent=addressText;
  const reserve=document.createElement("a");reserve.className="button button-orange directory-booking-button";
- reserve.href="reservation.html?service="+encodeURIComponent(slug)+"&detail="+encodeURIComponent(p.specialty||p.category||"")+"&provider="+encodeURIComponent(p.id||p.provider_id||"")+"&providerName="+encodeURIComponent(businessName);
+ reserve.href="reservation.html?service="+encodeURIComponent(slug)+"&detail="+encodeURIComponent(p.specialty||p.category||"")+"&provider="+encodeURIComponent(p.id||p.provider_id||"")+"&providerName="+encodeURIComponent(businessName)+"&providerAddress="+encodeURIComponent(addressText)+"&providerCity="+encodeURIComponent(p.city||"")+"&providerDistrict="+encodeURIComponent(p.district||"");
  reserve.textContent=["hotels","hotel","appartements meubles","appartement meuble","restaurants","restauration et sorties","loisirs & sorties"].includes(category)?"Réserver":"Faire une demande";
  card.append(photo,photoStatus,name,trade,profileStatus,description);if(addressText)card.append(address);card.append(reserve);return card;
 };
@@ -335,7 +338,7 @@ if(recap){let data={};try{data=JSON.parse(sessionStorage.getItem("xwelioBookingD
 const paymentSummary=document.getElementById("paymentSummary");
 if(paymentSummary){let data={};try{data=JSON.parse(sessionStorage.getItem("xwelioBookingDraft")||"{}");}catch(e){}
  if(!data.name||!data.reference){paymentSummary.textContent="Aucune réservation enregistrée. Veuillez d’abord compléter le formulaire de réservation.";const actions=document.getElementById("paymentActions");if(actions)actions.innerHTML='<a class="button button-orange" href="services.html">Choisir un service</a>';}
- else{const lines=[["Référence",data.reference],...(data.clientPriceXof?[["Tarif prestataire",new Intl.NumberFormat("fr-FR").format(data.publicPriceBaseXof)+" FCFA"],["Commission XWELIO (15 %)",new Intl.NumberFormat("fr-FR").format(data.xwelioCommissionXof)+" FCFA"],["Total à payer",new Intl.NumberFormat("fr-FR").format(data.clientPriceXof)+" FCFA"]]:[]),["Service",data.service],["Prestation",data.serviceDetail],["Client",data.name],["Adresse du lieu",data.providerAddress],["Prestataire / logement",data.assignedListing||data.assignedProvider||"À confirmer"]];lines.forEach(([label,value])=>{if(!value)return;const row=document.createElement("p");const strong=document.createElement("strong");strong.textContent=label+" : ";row.append(strong,document.createTextNode(value));paymentSummary.append(row);});}
+ else{const lines=[["Référence",data.reference],...(data.clientPriceXof?[["Tarif prestataire",new Intl.NumberFormat("fr-FR").format(data.publicPriceBaseXof)+" FCFA"],["Commission XWELIO SERVICES (15 %)",new Intl.NumberFormat("fr-FR").format(data.xwelioCommissionXof)+" FCFA"],["Total à payer",new Intl.NumberFormat("fr-FR").format(data.clientPriceXof)+" FCFA"]]:[]),["Service",data.service],["Prestation",data.serviceDetail],["Client",data.name],["Adresse du lieu",data.providerAddress],["Prestataire / logement",data.assignedListing||data.assignedProvider||"À confirmer"]];lines.forEach(([label,value])=>{if(!value)return;const row=document.createElement("p");const strong=document.createElement("strong");strong.textContent=label+" : ";row.append(strong,document.createTextNode(value));paymentSummary.append(row);});}
 }
 
 
@@ -349,69 +352,51 @@ document.querySelectorAll("img.local-first-image[data-photo]").forEach(img=>{
 });
 
 
-// XWELIO V127 — diaporama sans écran vide : l'image active reste visible
-// jusqu'au décodage complet de la suivante. Rotation toutes les 5 secondes.
+// XWELIO SERVICES — diaporama d'accueil.
+// Chaque photo reste affichée SLIDE_MS (5 minutes). La suivante est entièrement
+// téléchargée et décodée avant d'apparaître en fondu PAR-DESSUS l'actuelle :
+// aucun écran vide ni saut. Une photo qui ne charge pas est simplement ignorée.
 (()=>{
+ const SLIDE_MS=5*60*1000, FADE_MS=1200, KEY='xwelio_slide_state_v2';
  const box=document.querySelector('.heritage-slideshow');
  if(!box)return;
  const slides=[...box.querySelectorAll('.heritage-slide')];
- if(!slides.length)return;
- const key='xwelio_last_hero_image_v5';
- const oldKeys=['xwelio_last_hero_image_v4','xwelio_last_hero_image_v3','xwelio_last_hero_image_v2'];
- const srcOf=slide=>slide.querySelector('img')?.getAttribute('src')||'';
- const altOf=slide=>slide.querySelector('img')?.getAttribute('alt')||'';
- const classify=slide=>{
-  const t=(altOf(slide)+' '+srcOf(slide)).toLowerCase();
-  if(/fraise|strawber|fruit|ananas|banane|mangue|orange/.test(t))return 2;
-  if(/march[eé]|market|supermarch[eé]|commerce|boutique|dantokpa|ganvi[eé]/.test(t))return 1;
-  if(/b[aâ]timent|si[eè]ge|centre commercial|amazone|monument|port de|cargo|rue de cotonou|centre-ville|infrastructure|h[oô]tel|pharmacie|plage|fresque/.test(t))return 0;
-  return 3;
- };
- // Ordre de sélection : infrastructures, marchés/commerces, fruits, autres services.
- const ordered=[...slides].sort((a,b)=>classify(a)-classify(b));
- slides.forEach(slide=>{
-  slide.dataset.failed='0';
-  const img=slide.querySelector('img');
-  if(img){img.draggable=false;img.loading='eager';img.decoding='async';}
- });
- let previous='';
- try{previous=localStorage.getItem(key)||oldKeys.map(k=>localStorage.getItem(k)).find(Boolean)||'';}catch{}
- let current=ordered.findIndex(slide=>srcOf(slide)===previous);
- if(current<0)current=ordered.findIndex(slide=>slide.classList.contains('is-active'));
- if(current<0)current=0;
- const setActive=slide=>{
-  slides.forEach(item=>item.classList.toggle('is-active',item===slide));
-  current=ordered.indexOf(slide);
-  try{localStorage.setItem(key,srcOf(slide));localStorage.setItem('xwelio_last_hero_image_v4',srcOf(slide));localStorage.setItem('xwelio_last_hero_image_v3',srcOf(slide));}catch{}
- };
- // Toujours avoir une image affichée avant le démarrage du chargement réseau.
- const initial=ordered[current]||slides[0];
- setActive(initial);
+ if(slides.length<2)return;
+ const readState=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch{return null;}};
+ const saveState=st=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}};
+ const srcOf=img=>img.getAttribute('src')||img.dataset.src||'';
  const preload=src=>new Promise((resolve,reject)=>{
-  const image=new Image();image.decoding='async';
-  image.onload=async()=>{try{if(image.decode)await image.decode();}catch{}resolve(image);};
-  image.onerror=reject;image.src=src;
-  if(image.complete&&image.naturalWidth>0)resolve(image);
+  const im=new Image();im.decoding='async';
+  im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>resolve());};
+  im.onerror=reject;im.src=src;
  });
- let nextIndex=(current+1)%ordered.length,busy=false;
- const revealNext=async()=>{
-  if(busy||ordered.length<2)return;
-  busy=true;
-  for(let attempt=0;attempt<ordered.length;attempt++){
-   const candidate=ordered[nextIndex];nextIndex=(nextIndex+1)%ordered.length;
-   if(!candidate||candidate.dataset.failed==='1'||candidate===ordered[current])continue;
-   const src=srcOf(candidate);if(!src)continue;
-   try{await preload(src);setActive(candidate);busy=false;return;}
-   catch{candidate.dataset.failed='1';}
+ let busy=false;
+ const show=async()=>{
+  if(busy)return;busy=true;
+  const st=readState()||{order:slides.map((_,i)=>i),pos:0};
+  const current=slides.find(s=>s.classList.contains('is-active'));
+  for(let tries=0;tries<slides.length;tries++){
+   st.pos=(st.pos+1)%slides.length;
+   const next=slides[st.order[st.pos]];
+   if(!next||next===current||next.dataset.failed==='1')continue;
+   const img=next.querySelector('img');const src=srcOf(img);if(!src)continue;
+   try{
+    await preload(src);
+    if(!img.getAttribute('src')){img.src=src;img.removeAttribute('data-src');}
+    if(img.decode)await img.decode().catch(()=>{});
+    if(current){current.classList.add('is-leaving');current.classList.remove('is-active');}
+    next.classList.add('is-active');
+    setTimeout(()=>current&&current.classList.remove('is-leaving'),FADE_MS+100);
+    st.at=Date.now();saveState(st);busy=false;return;
+   }catch{next.dataset.failed='1';}
   }
-  // Aucun changement si toutes les autres photos échouent : l'image actuelle reste.
-  busy=false;
+  busy=false; // aucune autre photo disponible : l'image actuelle reste affichée
  };
- // Après une actualisation, la prochaine photo est chargée immédiatement,
- // mais l'image locale déjà visible reste en place pendant tout le préchargement.
- revealNext();
- const timer=window.setInterval(revealNext,5000);
- window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+ // Si la photo affichée n'arrive pas à charger, passer immédiatement à une autre.
+ const activeImg=slides.find(s=>s.classList.contains('is-active'))?.querySelector('img');
+ if(activeImg){activeImg.addEventListener('error',()=>{activeImg.closest('.heritage-slide').dataset.failed='1';show();},{once:true});if(activeImg.complete&&activeImg.naturalWidth===0&&activeImg.getAttribute('src'))show();}
+ let timer=setTimeout(function tick(){show().finally(()=>{timer=setTimeout(tick,SLIDE_MS);});},SLIDE_MS);
+ window.addEventListener('pagehide',()=>clearTimeout(timer),{once:true});
 })();
 
 // Fond patrimonial fixe : seul le diaporama principal de l’accueil défile.

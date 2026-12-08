@@ -19,6 +19,8 @@ await test("every HTML inline script parses", () => {
 const { sql, db } = database();
 if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0008_admin_email_login.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0009_directory_quotes_media.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0010_payment_link_token.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
@@ -109,21 +111,73 @@ await test("admin email test is authorized, explicit and does not write D1",asyn
   assert.equal(sent.status,200,JSON.stringify(sent.data));
   assert.equal(sent.data.accepted,true);
   assert.equal(messages.length,beforeMessages+1);
-  assert.equal(messages.at(-1).subject,"[TEST] XWELIO — vérification de l’envoi");
+  assert.equal(messages.at(-1).subject,"[TEST] XWELIO SERVICES — vérification de l’envoi");
   assert.equal(sql.prepare("SELECT total_changes() AS n").get().n,beforeChanges);
+});
+await test("official directory import, private provider quote, photo review and admin validation",async()=>{
+ const stored=new Map();
+ env.MEDIA_BUCKET={async put(k,v,o){stored.set(k,{body:v,type:o?.httpMetadata?.contentType});},async get(k){const o=stored.get(k);return o?{body:o.body}:null;},async delete(k){stored.delete(k);}};
+ const csv="nom;categorie;specialite;ville;quartier;email;telephone;registre;source\nHôtel Test Officiel;Nettoyage;Nettoyage de maison;Cotonou;Akpakpa;hotel-test@example.invalid;0190000000;Ministère du Tourisme;https://example.invalid/liste\nSans Ville;Nettoyage;;;;;;;";
+ assert.equal((await call("/api/admin/directory/import",{method:"POST",body:{csv}})).status,401);
+ const imp=await call("/api/admin/directory/import",{method:"POST",token:env.ADMIN_TOKEN,body:{csv}});
+ assert.equal(imp.status,200,JSON.stringify(imp.data));assert.equal(imp.data.added,1);assert.equal(imp.data.skipped,1);
+ assert.equal((await call("/api/admin/directory/import",{method:"POST",token:env.ADMIN_TOKEN,body:{csv}})).data.added,0,"Import is idempotent");
+ const listing=sql.prepare("SELECT * FROM directory_listings WHERE business_name='Hôtel Test Officiel'").get();
+ assert.match(listing.verification_status,/Ministère du Tourisme/);
+ const pub=await call("/api/providers?category=Nettoyage&city=Cotonou");
+ const card=pub.data.providers.find(p=>p.id===listing.id);
+ assert.ok(card,"Imported listing appears automatically in its category");
+ assert.ok(!("phone" in card)&&!("email" in card),"Phone and e-mail stay private");
+ const before=messages.length;
+ const order=await call("/api/bookings",{method:"POST",body:{...booking,provider:listing.id,email:"client-quote@example.invalid"}});
+ assert.equal(order.status,201,JSON.stringify(order.data));
+ const invite=messages.slice(before).find(m=>m.to[0]==="hotel-test@example.invalid");
+ assert.ok(invite,"The platform sends the request to the chosen establishment");
+ assert.doesNotMatch(invite.html,/0197340000|Client Test/,"Client identity is not given to the provider before payment");
+ const qt=invite.html.match(/proposition-tarif\.html#quote=([a-f0-9]{64})/)[1];
+
+ const opened=await worker.fetch(new Request("https://test.invalid/api/provider-quote?token="+qt,{headers:{Origin:"https://xwelio.bj"}}),env).then(r=>r.json());
+ assert.equal(opened.quote.category,"Nettoyage");assert.ok(!JSON.stringify(opened).includes("0197340000"));
+ const png=Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),Buffer.alloc(100)]);
+ const fd=new FormData();fd.set("token",qt);fd.set("photo",new File([png],"atelier.png",{type:"image/png"}));
+ const up=await worker.fetch(new Request("https://test.invalid/api/provider-quote/photo",{method:"POST",body:fd,headers:{Origin:"https://xwelio.bj"}}),env);
+ assert.equal(up.status,200);
+ assert.equal((await worker.fetch(new Request("https://test.invalid/api/media/directory/"+listing.id),env)).status,404,"Provider photos wait for admin review");
+ const fake=new FormData();fake.set("token",qt);fake.set("photo",new File([Buffer.from("<script>")],"x.png",{type:"image/png"}));
+ assert.equal((await worker.fetch(new Request("https://test.invalid/api/provider-quote/photo",{method:"POST",body:fake}),env)).status,400);
+ const dir=await call("/api/admin/directory",{token:env.ADMIN_TOKEN});
+ const pending=dir.data.listings.find(l=>l.id===listing.id).pending_photo_id;assert.ok(pending);
+ assert.equal((await call("/api/admin/directory/media/"+pending+"/approve",{method:"POST",token:env.ADMIN_TOKEN,body:{}})).status,200);
+ const img=await worker.fetch(new Request("https://test.invalid/api/media/directory/"+listing.id),env);
+ assert.equal(img.status,200);assert.equal(img.headers.get("Content-Type"),"image/png");
+ assert.match((await call("/api/providers?category=Nettoyage&city=Cotonou")).data.providers.find(p=>p.id===listing.id).photo_url,/\/api\/media\/directory\//);
+ assert.equal((await call("/api/provider-quote",{method:"POST",body:{token:qt,amount_xof:"abc"}})).status,400);
+ const quoted=await call("/api/provider-quote",{method:"POST",body:{token:qt,amount_xof:20000,message:"Disponible samedi"}});
+ assert.equal(quoted.status,200,JSON.stringify(quoted.data));
+ assert.equal((await call("/api/provider-quote",{method:"POST",body:{token:qt,amount_xof:1}})).status,409,"A provider answers once");
+ const list=await call("/api/admin/requests/"+order.data.id+"/quotes",{token:env.ADMIN_TOKEN});
+ const q=list.data.quotes[0];assert.equal(q.quoted_amount_xof,20000);assert.ok(list.data.candidates.some(c=>c.id===listing.id));
+ const extra=await call("/api/admin/requests/"+order.data.id+"/quotes",{method:"POST",token:env.ADMIN_TOKEN,body:{listing_id:listing.id}});
+ assert.equal(extra.status,201);assert.match(extra.data.link,/proposition-tarif\.html#quote=/);
+ const acc=await call("/api/admin/quotes/"+q.id+"/accept",{method:"POST",token:env.ADMIN_TOKEN,body:{final_amount_xof:23000}});
+ assert.equal(acc.status,200,JSON.stringify(acc.data));assert.equal(acc.data.customer_email_sent,true);assert.equal(acc.data.provider_email_sent,true);
+ const row=sql.prepare("SELECT final_payment_amount_xof,commission_xof,payment_status,description FROM service_requests WHERE id=?").get(order.data.id);
+ assert.equal(row.final_payment_amount_xof,23000);assert.equal(row.commission_xof,3450);assert.equal(row.payment_status,"ready");assert.match(row.description,/Hôtel Test Officiel/);
+ assert.equal(sql.prepare("SELECT status FROM provider_quote_requests WHERE id=?").get(extra.data.id).status,"closed");
+ delete env.MEDIA_BUCKET;
 });
 await test("order emails issue one-time admin login links and logout revokes the session",async()=>{
   const beforeMessages=messages.length;
   const order=await call("/api/bookings",{method:"POST",body:{...booking,email:"order-client@example.invalid"}});
   assert.equal(order.status,201,JSON.stringify(order.data));
   const adminMessage=messages.findLast(message=>message.subject===`Nouvelle demande client ${order.data.reference}`);
-  const customerMessage=messages.findLast(message=>message.subject===`Votre demande XWELIO ${order.data.reference}`);
+  const customerMessage=messages.findLast(message=>message.subject===`Votre demande XWELIO SERVICES ${order.data.reference}`);
   assert.ok(adminMessage,"The administrator receives the order notification");
   assert.ok(customerMessage,"The customer receives a separate confirmation");
   assert.doesNotMatch(customerMessage.html,/admin-login=/,"The admin access link must never be sent to the customer");
   const match=adminMessage.html.match(/admin\.html#admin-login=([a-f0-9]{64})/);
   assert.ok(match,"Only the admin order email contains the one-time link");
-  assert.equal(messages.length,beforeMessages+2);
+  assert.equal(messages.slice(beforeMessages).filter(m=>!m.subject.startsWith("Demande de tarif")).length,2);
   const login=await call("/api/admin/magic-login",{method:"POST",body:{token:match[1]}});
   assert.equal(login.status,200,JSON.stringify(login.data));
   assert.ok(login.data.expires_at);
@@ -163,7 +217,7 @@ await test("multipart partner application persists R2 metadata and private docum
 await test("approval, one-use activation, partner login and profile",async()=>{
   const approved=await call(`/api/admin/applications/${application}/approve`,{method:"POST",token:env.ADMIN_TOKEN,body:{}});
   assert.equal(approved.status,200,JSON.stringify(approved.data));providerId=approved.data.provider_id;
-  const message=messages.find(x=>x.subject==="Activez votre espace partenaire XWELIO");
+  const message=messages.find(x=>x.subject==="Activez votre espace partenaire XWELIO SERVICES");
   const activationToken=new URL(message.html.match(/href="([^"]*activation-partenaire[^"]*)"/)[1]).searchParams.get("token");
   const body={token:activationToken,password:"Partner-password-test-42"};
   assert.equal((await call("/api/partners/activate",{method:"POST",body})).status,200);
@@ -179,25 +233,34 @@ await test("every transactional email has readable text, working action links an
  assert.equal(requested.status,201);
  const price=await call("/api/admin/requests/"+requested.data.id+"/confirm-price",{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:14500}});
  assert.equal(price.status,200);assert.equal(price.data.customer_email_sent,true);
+ const priceMail=messages.findLast(m=>m.subject.startsWith("Votre tarif XWELIO SERVICES est confirmé"));
+ const linkToken=priceMail.html.match(/paiement\.html\?request_id=[^&"]+&amp;access_token=([a-f0-9]{64})|paiement\.html\?request_id=[^&"]+&access_token=([a-f0-9]{64})/);
+ assert.ok(linkToken,"The price email contains a personal payment link");
+ const viaLink=await call("/api/payments/status?request_id="+requested.data.id,{token:linkToken[1]||linkToken[2]});
+ assert.equal(viaLink.status,200,"The e-mailed payment link opens the payment page without login");
  assert.equal((await call("/api/clients/password-reset/request",{method:"POST",body:{email:"emailpayload@example.invalid"}})).status,200);
- for(const subject of ["Bienvenue chez XWELIO SERVICES","Votre demande XWELIO ","Votre tarif XWELIO est confirmé","Réinitialisez votre mot de passe XWELIO","Activez votre espace partenaire XWELIO","Nouvelle candidature partenaire"]){
+ for(const subject of ["Bienvenue chez XWELIO SERVICES","Votre demande XWELIO ","Votre tarif XWELIO SERVICES est confirmé","Réinitialisez votre mot de passe XWELIO SERVICES","Activez votre espace partenaire XWELIO SERVICES","Nouvelle candidature partenaire"]){
   assert.ok(messages.some(m=>m.subject.startsWith(subject)),"Missing message path: "+subject);
  }
  for(const mail of messages){
-  assert.equal(mail.from,env.RESEND_FROM);
+  assert.equal(mail.from,"XWELIO SERVICES <test@example.invalid>");
+  assert.match(mail.html,/<td align="center"[^>]*text-align:center[^>]*><img src="cid:xwelio-logo"[^>]*margin:0 auto/,"The logo is always centred in the header");
   assert.equal(mail.reply_to,"contact@xwelio.bj");
   assert.ok(mail.text?.trim().length>40);
   assert.ok(!/<(?:table|html|style)\b/i.test(mail.text));
   assert.match(mail.html,/XWELIO SERVICES/);
-  assert.ok(mail.attachments.some(a=>a.content_id==="xwelio-logo"));
+  const logo=mail.attachments.find(a=>a.content_id==="xwelio-logo");
+  assert.ok(logo&&!logo.path,"The exact logo is embedded in every email, never fetched at send time");
+  assert.equal(Buffer.from(logo.content,"base64").subarray(1,4).toString(),"PNG");
+  assert.match(mail.html,/<img src="cid:xwelio-logo"/);
   assert.ok(mail.tags.some(t=>t.name==="stream"&&t.value==="transactional"));
   assert.equal(mail.headers?.["X-Spam-Flag"],undefined,"Never pretend to override a mailbox's classification");
  }
  assert.ok(messages.some(m=>m.text.includes("Client & Courriel")));
- const reset=messages.find(m=>m.subject==="Réinitialisez votre mot de passe XWELIO");
+ const reset=messages.find(m=>m.subject==="Réinitialisez votre mot de passe XWELIO SERVICES");
  assert.match(reset.text,/https:\/\/xwelio\.bj\/connexion\.html\?espace=client&reset=[a-f0-9]+/);
  assert.ok(!reset.text.includes("&amp;"));
- const access=messages.find(m=>m.subject.startsWith("Votre demande XWELIO "));
+ const access=messages.find(m=>m.subject.startsWith("Votre demande XWELIO SERVICES "));
  assert.match(access.text,/https:\/\/xwelio\.bj\/paiement\.html\?request_id=[^&\s]+&access_token=[a-f0-9]+/);
 });
 await test("assignment, valid status transitions and 15% commission on confirmed tariff",async()=>{
@@ -254,6 +317,25 @@ await test("FedaPay sandbox checkout preserves Benin prefix and verifies real pr
   assert.equal(resumed.status,200);assert.equal(transactions,1);
   const status=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
   assert.equal(status.status,200);assert.equal(status.data.payment_status,"paid");
+});
+await test("Mobile Money payment is requested from the XWELIO SERVICES page without redirection",async()=>{
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  let pushed=null;
+  globalThis.fetch=async(url,options={})=>{
+    url=String(url);
+    if(url.endsWith("/token"))return Response.json({token:"push-token",url:"https://sandbox-checkout.fedapay.com/x"});
+    if(url.endsWith("/mtn_open")){pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
+    if(options.method==="POST")return Response.json({"v1/transaction":{id:777}});
+    return Response.json({"v1/transaction":{id:777,amount:12000,currency:{iso:"XOF"},status:"pending"}});
+  };
+  const bad=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"orange",phone:"0197340000"}});
+  assert.equal(bad.status,400);
+  const res=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"+2290197340001"}});
+  assert.equal(res.status,200,JSON.stringify(res.data));assert.equal(res.data.mode,"mobile_push");
+  assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"+2290197340001");
+  assert.ok(!res.data.payment_url,"No external page is needed for Mobile Money");
 });
 await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   const r=await call("/api/bookings",{method:"POST",body:booking});

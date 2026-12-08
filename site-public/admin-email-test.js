@@ -75,10 +75,11 @@
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   panel.append(title, description, button, status);
-  dashboard.insertBefore(panel, dashboard.firstChild);
+  const settings = document.getElementById("settingsPanel");
+  if (settings) settings.append(panel); else dashboard.insertBefore(panel, dashboard.firstChild);
 
   button.addEventListener("click", async () => {
-    if (!window.confirm("Envoyer maintenant un seul e-mail de test à la boîte de notification XWELIO ?")) return;
+    if (!window.confirm("Envoyer maintenant un seul e-mail de test à la boîte de notification XWELIO SERVICES ?")) return;
     button.disabled = true;
     status.textContent = "Envoi en cours…";
     try {

@@ -1,3 +1,5 @@
+import { EMAIL_LOGO_PNG_BASE64 } from "./email-logo.js";
+import { handleDirectoryQuotes, autoSendQuotes, listingImageUrl } from "./directory-quotes.js";
 function validSchedule(date,time){
  if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))return false;
  return !time||(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&Boolean(date));
@@ -26,11 +28,13 @@ async function sendTransactionalEmail(env,to,subject,html){
  if(!env.RESEND_API_KEY||!env.RESEND_FROM)return {sent:false,reason:"email_not_configured"};
  // Authentication and inbox placement are decided by Resend/mailbox providers,
  // not spoofable headers. Every existing email gets the same MIME/brand policy.
+ // Nom d’expéditeur toujours « XWELIO SERVICES », quelle que soit la configuration.
+ const senderAddress=String(env.RESEND_FROM).match(/<([^>]+)>/)?.[1]||String(env.RESEND_FROM).trim();
  const payload={
-  from:env.RESEND_FROM,to:[to],subject,html,text:emailPlainText(html),
+  from:"XWELIO SERVICES <"+senderAddress+">",to:[to],subject,html,text:emailPlainText(html),
   reply_to:env.RESEND_REPLY_TO||"contact@xwelio.bj",
   tags:[{name:"app",value:"xwelio"},{name:"stream",value:"transactional"}],
-  attachments:[{filename:"logo-xwelio-officiel.png",path:"https://xwelio.bj/assets/logo-xwelio-officiel.png",content_id:"xwelio-logo"}]
+  attachments:[{filename:"xwelio-logo.png",content:EMAIL_LOGO_PNG_BASE64,content_type:"image/png",content_id:"xwelio-logo"}]
  };
  try{
   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload)});
@@ -38,6 +42,11 @@ async function sendTransactionalEmail(env,to,subject,html){
   // Accepted by the sending service, not proof of inbox delivery.
   return {sent:true};
  }catch{console.error("Resend network failure");return {sent:false,reason:"email_network_error"};}
+}
+function emailShell(content){
+ // En-tête identique sur ordinateur, tablette et téléphone : logo toujours centré
+ // (align + text-align + margin auto, compatible Gmail, Outlook et Apple Mail).
+ return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f7"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px"><tr><td align="center" valign="middle" style="padding:26px 20px 22px;text-align:center;border-bottom:1px solid #e8edf1;background:#ffffff;border-radius:16px 16px 0 0"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="240" align="center" style="display:block;margin:0 auto;width:240px;max-width:80%;height:auto;border:0;outline:none;text-decoration:none;color:#102b46;font-size:22px;font-weight:bold"></td></tr><tr><td align="left" style="padding:30px 28px;line-height:1.65;font-size:15px">${content}</td></tr><tr><td align="center" style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8;border-radius:0 0 16px 16px"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></td></tr></table></body></html>`;
 }
 const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
@@ -82,8 +91,7 @@ async function promoteClient(c,DB){
  return modern||null;
 }
 function brandedEmail(content){
- const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
- return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong style="color:#102b46">XWELIO SERVICES</strong><br>Votre plateforme multiservices du quotidien au Bénin<br><a href="mailto:contact@xwelio.bj" style="color:#102b46">contact@xwelio.bj</a><br><a href="tel:+2290197340635" style="color:#102b46">+229 01 97 34 06 35</a><br><span style="font-size:11px;color:#8190a0">© 2026 XWELIO SERVICES · Bénin</span></td></tr></table></body></html>`;
+ return emailShell(content);
 }
 async function mailTo(env,to,subject,html){
  return (await sendTransactionalEmail(env,to,subject,brandedEmail(html))).sent;
@@ -127,7 +135,7 @@ async function handlePartnerRoute(request,env,url,origin){
   const b=await request.json().catch(()=>null),raw=clean(b?.token,200),password=String(b?.password||"");
   if(!raw||password.length<10)return json({error:"Lien invalide ou mot de passe trop court (10 caractères minimum)."},400,origin);
   const row=await DB.prepare(`SELECT t.id token_id,t.partner_id FROM partner_activation_tokens t JOIN partner_accounts a ON a.id=t.partner_id WHERE t.token_hash=? AND t.used_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND a.is_active=0 LIMIT 1`).bind(await sha(raw)).first();
-  if(!row)return json({error:"Ce lien d'activation est expiré ou déjà utilisé. Contactez XWELIO."},410,origin);
+  if(!row)return json({error:"Ce lien d'activation est expiré ou déjà utilisé. Contactez XWELIO SERVICES."},410,origin);
   const p=await passwordHash(password);
   const activated=await DB.batch([
    DB.prepare("UPDATE partner_accounts SET password_salt=?,password_hash=?,is_active=1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND is_active=0 AND EXISTS (SELECT 1 FROM partner_activation_tokens WHERE id=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP)").bind(p.salt,p.hash,row.partner_id,row.token_id),
@@ -199,7 +207,7 @@ async function handlePartnerRoute(request,env,url,origin){
   if(recent.n>=5||(recent.latest&&Date.now()-Date.parse(recent.latest.replace(" ","T")+"Z")<60000))return json(reply,200,origin);
   const raw=token(),id=uid(),link="https://xwelio.bj/connexion.html?espace=client&reset="+encodeURIComponent(raw);
   await DB.prepare("INSERT INTO customer_password_resets(id,customer_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+30 minutes'))").bind(id,c.id,await sha(raw)).run();
-  const sent=await mailTo(env,c.email,"Réinitialisez votre mot de passe XWELIO",`<p>Bonjour ${esc(c.full_name)},</p><p><a href="${esc(link)}">Choisir un nouveau mot de passe</a></p><p>Ce lien personnel expire dans 30 minutes et ne peut être utilisé qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p>`);
+  const sent=await mailTo(env,c.email,"Réinitialisez votre mot de passe XWELIO SERVICES",`<p>Bonjour ${esc(c.full_name)},</p><p><a href="${esc(link)}">Choisir un nouveau mot de passe</a></p><p>Ce lien personnel expire dans 30 minutes et ne peut être utilisé qu’une fois. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p>`);
   if(!sent)await DB.prepare("UPDATE customer_password_resets SET used_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
   return json(reply,200,origin);
  }
@@ -317,7 +325,7 @@ async function handlePartnerRoute(request,env,url,origin){
     if(app.status==="approved")return json({error:"Ce partenaire est déjà approuvé. Utilisez la suspension de son accès."},409,origin);
     const b=await request.json().catch(()=>({})),reason=clean(b?.reason,1000);if(!reason)return json({error:"Le motif du refus est obligatoire."},400,origin);
     await DB.prepare("UPDATE provider_applications SET status='rejected' WHERE id=?").bind(app.id).run();
-    await mailTo(env,app.email,"Décision concernant votre candidature XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature n'a pas été retenue pour le moment.</p><p>Motif : ${esc(reason)}</p>`);
+    await mailTo(env,app.email,"Décision concernant votre candidature XWELIO SERVICES",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature n'a pas été retenue pour le moment.</p><p>Motif : ${esc(reason)}</p>`);
     return json({success:true,status:"rejected",reason},200,origin);
    }
    if(app.status==="approved"){
@@ -328,7 +336,7 @@ async function handlePartnerRoute(request,env,url,origin){
      await DB.prepare("UPDATE partner_activation_tokens SET expires_at=datetime('now','-1 second') WHERE partner_id=? AND used_at IS NULL").bind(existing.id).run();
      await DB.prepare("INSERT INTO partner_activation_tokens (id,partner_id,token_hash,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))").bind(uid(),existing.id,await sha(raw)).run();
      const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
-     const sent=await mailTo(env,app.email,"Nouveau lien d'activation XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature est approuvée. Activez votre compte :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien expire dans 24 heures et ne peut être utilisé qu'une fois.</p>`);
+     const sent=await mailTo(env,app.email,"Nouveau lien d'activation XWELIO SERVICES",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature est approuvée. Activez votre compte :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien expire dans 24 heures et ne peut être utilisé qu'une fois.</p>`);
      return json({success:true,status:"approved",partner_id:existing.id,activation_email_sent:sent,message:sent?"Nouveau lien envoyé.":"L'envoi a échoué. Vérifiez la configuration e-mail puis réessayez."},200,origin);
     }
    }
@@ -342,7 +350,7 @@ async function handlePartnerRoute(request,env,url,origin){
     DB.prepare("UPDATE provider_applications SET status='approved' WHERE id=?").bind(app.id)
    ]);
    const link="https://xwelio.bj/activation-partenaire.html?token="+encodeURIComponent(raw);
-   const sent=await mailTo(env,app.email,"Activez votre espace partenaire XWELIO",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature a été approuvée. Activez votre compte en créant votre mot de passe :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien est valable 24 heures et ne peut être utilisé qu'une fois.</p>`);
+   const sent=await mailTo(env,app.email,"Activez votre espace partenaire XWELIO SERVICES",`<p>Bonjour ${esc(app.full_name)},</p><p>Votre candidature a été approuvée. Activez votre compte en créant votre mot de passe :</p><p><a href="${link}">Activer mon compte partenaire</a></p><p>Ce lien est valable 24 heures et ne peut être utilisé qu'une fois.</p>`);
    return json({success:true,status:"approved",provider_id:providerId,partner_id:partnerId,activation_email_sent:sent,message:sent?"Partenaire validé. Le lien d'activation a été envoyé.":"Partenaire validé, mais l'e-mail d'activation n'a pas pu être envoyé."},200,origin);
   }
   const statusMatch=path.match(/^\/api\/admin\/providers\/([^/]+)\/(suspend|reactivate)$/);
@@ -421,12 +429,23 @@ function directoryZoneMatch(row, requested) {
  return words.every(word=>zone.split(/\s+/).includes(word));
 }
 async function readBody(req) { try { return await req.json(); } catch { return null; } }
-function brandSystemEmail(content) {
-  const logo="https://xwelio.bj/assets/logo-xwelio-officiel.png";
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;margin:auto;background:#fff;border:1px solid #e2e8ee;border-radius:16px;overflow:hidden"><tr><td style="padding:24px;text-align:center;border-bottom:1px solid #e8edf1"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="250" style="display:block;width:250px;max-width:90%;height:auto;margin:auto"></td></tr><tr><td style="padding:30px 28px;line-height:1.65">${content}</td></tr><tr><td style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></body></html>`;
+function brandSystemEmail(content){
+ return emailShell(content);
 }
 async function sendMail(env, subject, html) {
   return sendTransactionalEmail(env,env.NOTIFY_EMAIL || "xwelio.services@gmail.com",subject,brandSystemEmail(html));
+}
+async function createPaymentLink(env,requestId){
+ // Lien personnel envoyé par e-mail : ouvre directement la page de paiement
+ // XWELIO SERVICES, sans connexion, pour cette seule demande.
+ const token=randomHex(32);
+ // Tolérant si la migration 0009 n'est pas encore appliquée : lien sans jeton (connexion requise).
+ try{await env.DB.prepare("UPDATE service_requests SET payment_link_token_hash=? WHERE id=?").bind(await sha(token),requestId).run();}
+ catch{return "https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId);}
+ return "https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+token;
+}
+function paymentReadyEmail(name,reference,amount,link){
+ return "<h2 style=\"margin:0 0 14px;color:#102b46;font-size:22px\">Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(name||"")+",</p><p>XWELIO SERVICES a confirmé la disponibilité et le tarif de votre prestation.</p><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0;border:1px solid #e8edf1;border-radius:12px\"><tr><td style=\"padding:14px 16px;color:#526276\">Référence</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46\">"+esc(reference)+"</td></tr><tr><td style=\"padding:14px 16px;color:#526276;border-top:1px solid #e8edf1\">Montant à régler</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46;font-size:18px;border-top:1px solid #e8edf1\">"+Number(amount).toLocaleString("fr-FR")+" FCFA</td></tr></table><p style=\"text-align:center;margin:26px 0\"><a href=\""+link+"\" style=\"display:inline-block;background:#102b46;color:#ffffff;text-decoration:none;font-weight:bold;padding:15px 30px;border-radius:10px\">Payer ma prestation</a></p><p style=\"font-size:13px;color:#526276\">Paiement par MTN MoMo, Moov Money ou carte bancaire, directement sur le site XWELIO SERVICES. Ce lien est personnel : ne le transférez pas.</p>";
 }
 async function createAdminMagicLink(env, requestId) {
   const token=randomHex(32),expiresAt=sqliteUtc(Date.now()+15*60*1000);
@@ -445,9 +464,12 @@ export default {
   try {
     const partnerResponse = await handlePartnerRoute(request, env, url, origin);
     if (partnerResponse) return partnerResponse;
+    const quoteHelpers={json,clean,uid,randomHex,sqliteUtc,sha,esc,norm,hasAdminAccess,readBody,brandSystemEmail,sendTransactionalEmail,sendMail,directoryCategoryMatch,directoryZoneMatch,createPaymentLink,paymentReadyEmail};
+    const directoryResponse = await handleDirectoryQuotes(request, env, url, origin, quoteHelpers);
+    if (directoryResponse) return directoryResponse;
 
     // Réseau public : professionnels validés + annuaire public référencé.
-    // Les fiches d'annuaire restent distinctes des partenaires XWELIO et ne sont
+    // Les fiches d'annuaire restent distinctes des partenaires XWELIO SERVICES et ne sont
     // jamais présentées comme disponibles sans confirmation.
     if (path === "/api/providers" && request.method === "GET") {
       const category = clean(url.searchParams.get("category"),100) || "";
@@ -471,6 +493,7 @@ export default {
         if(city){directorySql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";directoryArgs.push(city,city);}
         if(detail){directorySql+=" AND lower(business_name || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";directoryArgs.push(detail);}
         const directoryResult=await env.DB.prepare(directorySql+" ORDER BY business_name LIMIT 1500").bind(...directoryArgs).all();
+        try{const ids=new Set(((await env.DB.prepare("SELECT DISTINCT listing_id FROM directory_media WHERE status='approved'").all()).results||[]).map(r=>r.listing_id));for(const row of directoryResult.results||[]) if(ids.has(row.id)) row.photo_url=listingImageUrl(url.origin,row.id);}catch{}
         const providers=[...(accommodationResult.results||[]),...(directoryResult.results||[])]
           .map(({phone,whatsapp,email,contact_phone,...provider})=>provider);
         return json({providers,count:providers.length,category,city:city||null},200,origin);
@@ -489,6 +512,9 @@ export default {
           FROM directory_listings WHERE is_published=1 ORDER BY business_name LIMIT 1500`).all()
       ]);
 
+      let photoIds=new Set();
+      try{photoIds=new Set(((await env.DB.prepare("SELECT DISTINCT listing_id FROM directory_media WHERE status='approved'").all()).results||[]).map(r=>r.listing_id));}catch{}
+      for(const row of directoryResult.results||[]) if(photoIds.has(row.id)) row.photo_url=listingImageUrl(url.origin,row.id);
       const combined = [...(approvedResult.results||[]), ...(directoryResult.results||[])];
       const seen = new Set();
       const providers = combined.filter(p => {
@@ -510,7 +536,7 @@ export default {
       }).map(({phone,whatsapp,email,...p}) => ({
         ...p,
         availability: p.record_type === "directory" ? (p.availability || "Disponibilité à confirmer") : (p.availability || "À confirmer"),
-        profile_status: p.record_type === "directory" ? "Référencé — disponibilité à confirmer" : "Partenaire XWELIO vérifié"
+        profile_status: p.record_type === "directory" ? "Référencé — disponibilité à confirmer" : "Partenaire XWELIO SERVICES vérifié"
       }));
       return json({providers,count:providers.length,category:category||null,city:city||null},200,origin);
     }
@@ -544,12 +570,21 @@ export default {
     if ((path === "/api/bookings" || path === "/api/requests") && request.method === "POST") {
       const b=await readBody(request); if(!b) return json({error:"Données invalides"},400,origin);
       // Compatibilité avec les deux formats envoyés par les anciennes et nouvelles pages.
-      const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), city=clean(b.city,100), area=clean(b.area || b.district,200), details=clean(b.details || b.description,2500), when=clean(b.when,100);
+      const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), cityInput=clean(b.city,100), areaInput=clean(b.area || b.district,200), details=clean(b.details || b.description,2500), when=clean(b.when,100);
+      let city=cityInput, area=areaInput;
+      const chosenId=clean(b.provider,100);
+      if(chosenId&&(!city||!area)){
+        // Établissement déjà choisi : la commune/le quartier sont ceux de la fiche.
+        const place=await env.DB.prepare("SELECT city,district FROM providers WHERE id=? AND status='approved'").bind(chosenId).first()
+          || await env.DB.prepare("SELECT city,district FROM directory_listings WHERE id=? AND is_published=1").bind(chosenId).first()
+          || await env.DB.prepare("SELECT city,NULL AS district FROM accommodations WHERE id=? AND is_published=1").bind(chosenId).first().catch(()=>null);
+        if(place){city=city||clean(place.city,100);area=area||clean(place.district,200)||"Adresse de l’établissement choisi";}
+      }
       if(!customer||!phone||!category||!city||!area||!details) return json({error:"Veuillez remplir tous les champs obligatoires."},400,origin);
       const requestedDate=clean(b.requestedDate||b.requested_date||b.restaurantDate||b.eventDate||b.checkIn,40),requestedTime=clean(b.requestedTime||b.requested_time||b.restaurantTime||b.eventTime,20);
       if(!validSchedule(requestedDate,requestedTime))return json({error:"La date ou l’heure souhaitée est invalide."},400,origin);
       const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase(), paymentAccessToken=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
-      let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="";
+      let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="", requestedDirectoryId="";
       const extra=[when?`Moment souhaité : ${when}`:"",b.eventDate?`Date : ${clean(b.eventDate,40)}`:"",b.eventTime?`Heure : ${clean(b.eventTime,20)}`:"",b.guestCount?`Nombre de personnes : ${clean(b.guestCount,8)}`:"",b.bookingMode?`Mode : ${clean(b.bookingMode,40)}`:""].filter(Boolean).join("\n");
       let fullDescription=[details,extra].filter(Boolean).join("\n\n").slice(0,2500);
       if(providerId && norm(category)!==norm("Appartements meublés")){
@@ -564,6 +599,7 @@ export default {
           if(!directoryCategoryMatch(listing,category) || !directoryZoneMatch(listing,city)) return json({error:"Cette fiche ne correspond pas au service ou à la zone demandée."},409,origin);
           assignedName=listing.business_name;
           requestedDirectoryName=listing.business_name;
+          requestedDirectoryId=listing.id;
           providerId=null; // une fiche publique n'est pas un partenaire affecté
         }
       } else if(providerId && norm(category)===norm("Appartements meublés")) {
@@ -571,11 +607,12 @@ export default {
         if(accommodation){
           assignedListing=accommodation.title||"Logement sélectionné";
           providerId=null;
-          fullDescription=(fullDescription+"\n\nLogement demandé : "+assignedListing+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
+          fullDescription=(fullDescription+"\n\nLogement demandé : "+assignedListing+". Disponibilité à confirmer par XWELIO SERVICES.").slice(0,2500);
         } else {
           const directoryListing=await env.DB.prepare("SELECT id,business_name,city FROM directory_listings WHERE id=? AND is_published=1 AND lower(category)=lower('Appartements meublés')").bind(providerId).first();
           if(!directoryListing) return json({error:"Ce logement n'est plus référencé. Actualisez la liste."},409,origin);
           requestedDirectoryName=directoryListing.business_name;
+          requestedDirectoryId=directoryListing.id;
           providerId=null;
         }
       } else if(!providerId && norm(category)!==norm("Appartements meublés")){
@@ -588,7 +625,7 @@ export default {
         if(listing)assignedListing=listing.title||"Logement disponible";
       }
       if(requestedDirectoryName){
-        fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO.").slice(0,2500);
+        fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO SERVICES.").slice(0,2500);
       }
       const clientToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const clientTokenHash=clientToken?await sha(clientToken):null;
@@ -606,21 +643,23 @@ export default {
       if((clientSession?.email||clean(b.email,180)) && env.RESEND_API_KEY && env.RESEND_FROM){
         try{
           const secureLink="https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+encodeURIComponent(paymentAccessToken);
-          const customerHtml=brandSystemEmail("<h2>Votre demande XWELIO est enregistrée</h2><p>Bonjour "+esc(customer)+",</p><p>Votre demande <strong>"+esc(ref)+"</strong> a bien été enregistrée.</p><p>Vous pourrez consulter le statut et payer lorsque le tarif définitif sera confirmé par XWELIO.</p><p><a href=\""+secureLink+"\">Consulter ma demande et son paiement sécurisé</a></p><p>Conservez ce lien personnel et ne le partagez pas.</p>");
-          await sendTransactionalEmail(env,clientSession?.email||clean(b.email,180),"Votre demande XWELIO "+ref,customerHtml);
+          const customerHtml=brandSystemEmail("<h2>Votre demande XWELIO SERVICES est enregistrée</h2><p>Bonjour "+esc(customer)+",</p><p>Votre demande <strong>"+esc(ref)+"</strong> a bien été enregistrée.</p><p>Vous pourrez consulter le statut et payer lorsque le tarif définitif sera confirmé par XWELIO SERVICES.</p><p><a href=\""+secureLink+"\">Consulter ma demande et son paiement sécurisé</a></p><p>Conservez ce lien personnel et ne le partagez pas.</p>");
+          await sendTransactionalEmail(env,clientSession?.email||clean(b.email,180),"Votre demande XWELIO SERVICES "+ref,customerHtml);
         }catch(error){console.error("Booking access notification failed",error);}
       }
+      const quotesSent=providerId?0:await autoSendQuotes(env,quoteHelpers,requestId,requestedDirectoryId||null);
       let adminLoginLink="";
       if(env.ADMIN_TOKEN&&env.RESEND_API_KEY&&env.RESEND_FROM){
         try{adminLoginLink=await createAdminMagicLink(env,requestId);}
         catch{console.error("Admin email login link unavailable");}
       }
       const adminAccess=adminLoginLink
-        ? `<p><a href="${adminLoginLink}">Ouvrir l’espace administrateur XWELIO</a></p><p>Ce lien personnel ne fonctionne qu’une fois et expire dans 15 minutes. Une confirmation sera demandée après son ouverture.</p>`
-        : `<p><a href="https://xwelio.bj/admin.html">Ouvrir l’espace administrateur XWELIO</a> (connexion requise).</p>`;
+        ? `<p><a href="${adminLoginLink}">Ouvrir l’espace administrateur XWELIO SERVICES</a></p><p>Ce lien personnel ne fonctionne qu’une fois et expire dans 15 minutes. Une confirmation sera demandée après son ouverture.</p>`
+        : `<p><a href="https://xwelio.bj/admin.html">Ouvrir l’espace administrateur XWELIO SERVICES</a> (connexion requise).</p>`;
+      const quoteNote=quotesSent?`<p><b>Demande de tarif envoyée automatiquement à ${quotesSent} prestataire(s).</b> Les réponses apparaîtront dans l’espace administrateur.</p>`:`<p><b>Aucun prestataire avec courriel n’a été contacté automatiquement.</b> Envoyez la demande depuis l’espace administrateur.</p>`;
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
-        `<h2>Nouvelle demande XWELIO</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>${adminAccess}`);
-      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO confirmera la disponibilité du professionnel."},201,origin);
+        `<h2>Nouvelle demande XWELIO SERVICES</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO SERVICES (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>${quoteNote}${adminAccess}`);
+      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO SERVICES confirmera la disponibilité du professionnel."},201,origin);
     }
 
     if(path==="/api/payments/create" && request.method==="POST"){
@@ -628,9 +667,9 @@ export default {
       if(!requestId) return json({error:"Référence de demande manquante."},400,origin);
       const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const authHash=authToken?await sha(authToken):"";
-      const row=await env.DB.prepare("SELECT id,reference,customer_id,customer_email,customer_name,phone,final_payment_amount_xof,payment_status,fedapay_transaction_id,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
+      const row=await env.DB.prepare("SELECT * FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
-      let authorized=Boolean(authHash && row.payment_access_token_hash && authHash===row.payment_access_token_hash);
+      let authorized=Boolean(authHash && ((row.payment_access_token_hash && authHash===row.payment_access_token_hash)||(row.payment_link_token_hash && authHash===row.payment_link_token_hash)));
       if(!authorized && authHash){
         const client=await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(authHash).first()
           || await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND NOT EXISTS(SELECT 1 FROM customer_accounts m WHERE m.id=c.id AND m.is_active<>1) LIMIT 1").bind(authHash).first();
@@ -642,17 +681,17 @@ export default {
       if(env.FEDAPAY_ENV && !["sandbox","live"].includes(env.FEDAPAY_ENV))return json({error:"Environnement FedaPay invalide."},503,origin);
       const fedapayBase=env.FEDAPAY_ENV==="sandbox"?"https://sandbox-api.fedapay.com/v1":"https://api.fedapay.com/v1";
       const amount=Number(row.final_payment_amount_xof);
-      if(!Number.isSafeInteger(amount)||amount<1) return json({error:"Le tarif définitif n'a pas encore été confirmé par XWELIO."},409,origin);
+      if(!Number.isSafeInteger(amount)||amount<1) return json({error:"Le tarif définitif n'a pas encore été confirmé par XWELIO SERVICES."},409,origin);
       const headers={"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY,"Content-Type":"application/json"};
       let transactionId=row.fedapay_transaction_id;
       if(!transactionId){
-        const parts=String(row.customer_name||"Client").trim().split(/\s+/),firstname=parts.shift()||"Client",lastname=parts.join(" ")||"XWELIO";
+        const parts=String(row.customer_name||"Client").trim().split(/\s+/),firstname=parts.shift()||"Client",lastname=parts.join(" ")||"XWELIO SERVICES";
         let phone=String(row.phone||"").replace(/[^0-9+]/g,"");
         if(phone.startsWith("00229"))phone="+"+phone.slice(2);
         else if(phone.startsWith("229"))phone="+"+phone;
         else if(!phone.startsWith("+"))phone="+229"+phone;
         if(!/^\+22901\d{8}$/.test(phone))return json({error:"Le numéro de téléphone béninois doit comporter 01 suivi de 8 chiffres."},400,origin);
-        const payload={description:"XWELIO "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone,country:"bj"}}};
+        const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone,country:"bj"}}};
         const lock=await env.DB.prepare("UPDATE service_requests SET payment_status='creating',updated_at=CURRENT_TIMESTAMP WHERE id=? AND fedapay_transaction_id IS NULL AND payment_status='ready'").bind(requestId).run();
         if(!lock.meta?.changes)return json({error:"Une préparation de paiement est déjà en cours. Vérifiez le statut avant de réessayer."},409,origin);
         const created=await fetch(fedapayBase+"/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
@@ -671,6 +710,21 @@ export default {
       if(!tokenResponse.ok){console.error("FedaPay token",tokenResponse.status,tokenData);return json({error:tokenData?.message||"Impossible de préparer le lien de paiement."},502,origin);}
       const token=tokenData["v1/token"]||(typeof tokenData.token==="object"?tokenData.token:tokenData);
       const paymentUrl=token.url||token.payment_url;
+      const mobileMode=clean(b?.mode,20);
+      if(mobileMode){
+        // Paiement sans redirection : FedaPay envoie la demande de validation
+        // Mobile Money sur le téléphone du client, qui reste sur xwelio.bj.
+        if(!["mtn_open","moov"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
+        let payPhone=String(b?.phone||row.phone||"").replace(/[^0-9+]/g,"");
+        if(payPhone.startsWith("00229"))payPhone="+"+payPhone.slice(2);else if(payPhone.startsWith("229"))payPhone="+"+payPhone;else if(!payPhone.startsWith("+"))payPhone="+229"+payPhone;
+        if(!/^\+22901\d{8}$/.test(payPhone))return json({error:"Saisissez un numéro Mobile Money béninois : 01 suivi de 8 chiffres."},400,origin);
+        const tokenValue=token.token||tokenData.token;
+        if(!tokenValue)return json({error:"FedaPay n'a pas retourné de jeton de paiement."},502,origin);
+        const push=await fetch(fedapayBase+"/"+mobileMode,{method:"POST",headers,body:JSON.stringify({token:tokenValue,phone_number:{number:payPhone,country:"bj"}})});
+        const pushData=await push.json().catch(()=>({}));
+        if(!push.ok){console.error("FedaPay mobile push",push.status);return json({error:pushData?.message||"L’opérateur n’a pas pu envoyer la demande de paiement. Vérifiez le numéro et réessayez."},502,origin);}
+        return json({success:true,mode:"mobile_push",transaction_id:transactionId,amount_xof:amount,message:"Validez le paiement sur votre téléphone ("+payPhone.slice(0,7)+"••••"+payPhone.slice(-2)+")."},200,origin);
+      }
       if(!paymentUrl)return json({error:"FedaPay n'a pas retourné de lien de paiement."},502,origin);
       return json({success:true,payment_url:paymentUrl,transaction_id:transactionId,amount_xof:amount},200,origin);
     }
@@ -678,9 +732,9 @@ export default {
       const requestId=clean(url.searchParams.get("request_id"),100);
       const authToken=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
       const authHash=authToken?await sha(authToken):"";
-      const row=await env.DB.prepare("SELECT id,reference,customer_id,customer_email,final_payment_amount_xof,fedapay_transaction_id,payment_status,payment_access_token_hash FROM service_requests WHERE id=?").bind(requestId).first();
+      const row=await env.DB.prepare("SELECT * FROM service_requests WHERE id=?").bind(requestId).first();
       if(!row) return json({error:"Demande introuvable."},404,origin);
-      let authorized=Boolean(authHash && row.payment_access_token_hash && authHash===row.payment_access_token_hash);
+      let authorized=Boolean(authHash && ((row.payment_access_token_hash && authHash===row.payment_access_token_hash)||(row.payment_link_token_hash && authHash===row.payment_link_token_hash)));
       if(!authorized && authHash){
         const client=await env.DB.prepare("SELECT c.id,c.email FROM customer_sessions s JOIN customer_accounts c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND c.is_active=1 LIMIT 1").bind(authHash).first()
           || await env.DB.prepare("SELECT c.id,c.email FROM client_sessions s JOIN client_accounts c ON c.id=s.client_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP AND NOT EXISTS(SELECT 1 FROM customer_accounts m WHERE m.id=c.id AND m.is_active<>1) LIMIT 1").bind(authHash).first();
@@ -697,7 +751,7 @@ export default {
       const data=await check.json().catch(()=>({}));
       if(!check.ok){console.error("FedaPay status",check.status,data);return json({error:"Vérification du paiement impossible."},502,origin);}
       const tx=data["v1/transaction"]||data.transaction||data,status=String(tx.status||"").toLowerCase();
-      if(String(tx.id)!==String(row.fedapay_transaction_id)||Number(tx.amount)!==Number(row.final_payment_amount_xof)||tx.currency?.iso!=="XOF")return json({error:"Le paiement ne correspond pas au tarif confirmé. Contactez XWELIO."},409,origin);
+      if(String(tx.id)!==String(row.fedapay_transaction_id)||Number(tx.amount)!==Number(row.final_payment_amount_xof)||tx.currency?.iso!=="XOF")return json({error:"Le paiement ne correspond pas au tarif confirmé. Contactez XWELIO SERVICES."},409,origin);
       if(status==="approved")await env.DB.prepare("UPDATE service_requests SET payment_status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
       else if(["declined","canceled","refunded"].includes(status))await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,requestId).run();
       return json({success:true,...summary,payment_status:status==="approved"?"paid":status||"pending"},200,origin);
@@ -743,7 +797,7 @@ export default {
       if(path==="/api/admin/test-email" && request.method==="POST"){
         const body=await readBody(request);
         if(body?.confirm!==true)return json({error:"Confirmez explicitement l’envoi d’un e-mail de test."},400,origin);
-        const result=await sendMail(env,"[TEST] XWELIO — vérification de l’envoi",`<h2>Test d’envoi XWELIO SERVICES</h2><p>Ce message confirme que le Worker a transmis un e-mail de test au service d’envoi.</p><p>Aucune demande client ni donnée D1 n’a été créée ou modifiée.</p>`);
+        const result=await sendMail(env,"[TEST] XWELIO SERVICES — vérification de l’envoi",`<h2>Test d’envoi XWELIO SERVICES</h2><p>Ce message confirme que le Worker a transmis un e-mail de test au service d’envoi.</p><p>Aucune demande client ni donnée D1 n’a été créée ou modifiée.</p>`);
         if(!result.sent)return json({error:"L’envoi du test a échoué. Vérifiez la configuration Resend du Worker."},502,origin);
         return json({success:true,accepted:true,message:"Le service d’envoi a accepté le message. Vérifiez la boîte de réception et les courriers indésirables."},200,origin);
       }
@@ -759,8 +813,9 @@ export default {
         let customerEmailSent=false;
         if(row.customer_email && env.RESEND_API_KEY && env.RESEND_FROM){
           try{
-            const html=brandSystemEmail("<h2>Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(row.customer_name||"Client")+",</p><p>Le montant de votre prestation est de <strong>"+amount.toLocaleString("fr-FR")+" FCFA</strong>.</p><p>Référence : "+esc(row.reference||priceMatch[1])+"</p><p>Retrouvez votre demande sur <a href=\"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(priceMatch[1])+"\">la page de paiement XWELIO</a>. Utilisez le lien personnel reçu après votre demande.</p>");
-            const emailResult=await sendTransactionalEmail(env,row.customer_email,"Votre tarif XWELIO est confirmé — "+(row.reference||priceMatch[1]),html);
+            const payLink=await createPaymentLink(env,priceMatch[1]);
+            const html=brandSystemEmail(paymentReadyEmail(row.customer_name,row.reference||priceMatch[1],amount,payLink));
+            const emailResult=await sendTransactionalEmail(env,row.customer_email,"Votre tarif XWELIO SERVICES est confirmé — "+(row.reference||priceMatch[1]),html);
             customerEmailSent=emailResult.sent;
           }catch(error){console.error("Customer price notification failed",error);}
         }
@@ -834,8 +889,8 @@ export default {
     }
     return json({error:"Route introuvable",path,method:request.method},404,origin);
   } catch(e) {
-    console.error("XWELIO API",e);
-    return json({error:"Erreur interne du serveur. Contactez XWELIO si le problème persiste."},500,origin);
+    console.error("XWELIO SERVICES API",e);
+    return json({error:"Erreur interne du serveur. Contactez XWELIO SERVICES si le problème persiste."},500,origin);
   }
  }
 };

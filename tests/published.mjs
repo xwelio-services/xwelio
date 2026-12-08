@@ -56,6 +56,8 @@ if(process.argv.includes("--static-only"))process.exit(0);
 // synthetic, in memory. Production API requests and third-party traffic are blocked.
 const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
 sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let fedapayCreates=0;
@@ -180,6 +182,7 @@ try{
  await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
   const checkoutPopupPromise=phone.waitForEvent("popup");
+  await phone.locator('label[for="methodCard"]').click();
   await phone.locator("#payButton").click();
   const checkoutPopup=await checkoutPopupPromise;
   await checkoutPopup.waitForURL("https://sandbox-checkout.fedapay.com/test");
@@ -201,8 +204,9 @@ try{
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
  await phone.goto(base+"/admin.html");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
-  await phone.locator("#adminEmailTestTitle").waitFor();
+  await phone.locator('[data-tab="tabSettings"]').click();await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
+ await phone.locator('[data-tab="tabApplications"]').click();
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
  assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);
@@ -213,13 +217,13 @@ try{
   assert.equal(emailOrderResponse.status,201,JSON.stringify(emailOrder));
   const adminEmail=outboundEmails.findLast(message=>message.subject===`Nouvelle demande client ${emailOrder.reference}`);
   assert.ok(adminEmail,"The new-order email is sent to the administrator");
-  assert.doesNotMatch(outboundEmails.findLast(message=>message.subject===`Votre demande XWELIO ${emailOrder.reference}`).html,/admin-login=/,"The customer must not receive the administrator login link");
+  assert.doesNotMatch(outboundEmails.findLast(message=>message.subject===`Votre demande XWELIO SERVICES ${emailOrder.reference}`).html,/admin-login=/,"The customer must not receive the administrator login link");
   const magicToken=adminEmail.html.match(/admin\.html#admin-login=([a-f0-9]{64})/)?.[1];
   assert.ok(magicToken,"The administrator email contains a one-time access link");
   const magicPage=await mobile.newPage();
   await magicPage.goto(base+"/admin.html#admin-login="+magicToken);
   await magicPage.locator("#adminMagicConfirm").click();
-  await magicPage.locator("#adminEmailTestTitle").waitFor();
+  await magicPage.locator("#adminEmailTestTitle").waitFor({state:"attached"});await magicPage.locator("#dashboard").waitFor();
   assert.ok(!magicPage.url().includes("admin-login="),"The one-time token is removed from the visible URL");
   await magicPage.locator("#logout").click();
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});

@@ -72,12 +72,12 @@
   const name=document.createElement('h3');name.textContent=businessName;
   const trade=document.createElement('p');trade.className='directory-trade';trade.textContent=[p.specialty,p.category].filter(Boolean).join(' · ')||detail||category;
   const profileStatus=document.createElement('p');profileStatus.className='directory-status';
-  profileStatus.textContent=p.profile_status||(p.record_type==='partner'?'Partenaire XWELIO vérifié':'Référence publique — inscription nationale et disponibilité à confirmer');
+  profileStatus.textContent=p.profile_status||(p.record_type==='partner'?'Partenaire XWELIO SERVICES vérifié':'Référence publique — inscription nationale et disponibilité à confirmer');
   const description=document.createElement('p');description.className='directory-description';
   description.textContent=p.description||([p.specialty||detail||category,p.city].filter(Boolean).join(' — '));
   const addressValue=[p.address,p.business_address,p.district,p.city].filter(Boolean).join(', ');
   const address=document.createElement('p');address.className='directory-zone';
-  if(addressValue){const pin=document.createElement('span');pin.setAttribute('aria-hidden','true');pin.textContent='⌖ ';address.append(pin,document.createTextNode(addressValue));}
+  if(addressValue){const pin=document.createElement('span');pin.setAttribute('aria-hidden','true');pin.className='xw-icon';pin.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';address.append(pin,document.createTextNode(addressValue));}
   const link=document.createElement('a');link.className='button button-orange directory-booking-button';
   const leisureBookingCategories={
    'restaurants':'Restaurants','maquis':'Maquis','traiteur':'Traiteurs',
@@ -88,7 +88,7 @@
   const recordType=norm(p.record_type);
   const backendRecord=['partner','directory','accommodation'].includes(recordType);
   const backendProviderId=backendRecord?(p.id||''):'';
-  link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(backendProviderId)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue);
+  link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(backendProviderId)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue)+'&providerCity='+encodeURIComponent(p.city||'')+'&providerDistrict='+encodeURIComponent(p.district||'');
   link.textContent=(['hotels','appartements-meubles','loisirs'].includes(service))?'Réserver':'Faire une demande';
   el.append(photo,photoStatus,name,trade,profileStatus,description);
   if(addressValue)el.append(address);
@@ -168,7 +168,7 @@
 
  if(!service){root.innerHTML='';return;}
  // Établissements et activités publiquement recensés à Cotonou.
- // Ils sont affichés comme fiches informatives, jamais comme partenaires XWELIO confirmés.
+ // Ils sont affichés comme fiches informatives, jamais comme partenaires XWELIO SERVICES confirmés.
  const publicListings = [
   ['Maquis Le Yao','Restaurants et maquis','Restaurant / maquis','Akpakpa','Cotonou'],
   ['Maquis Tata Vivi','Restaurants et maquis','Maquis béninois','Scoa-Gbéto','Cotonou'],
@@ -221,7 +221,7 @@
   ['Super U — Centre commercial Erevan','Commerce et boutique','Supermarché / commerce','Centre commercial Erevan, Cotonou','Cotonou'],
  ].map((v,i)=>({id:'public-cotonou-'+(i+1),business_name:v[0],category:v[1],specialty:v[2],district:v[3],city:v[4],description:(v[2]+' à '+v[4]+(v[3]?' — '+v[3]:'')),record_type:'public_reference',is_xwelio_partner:0,verification_status:'Référencement public'}));
  // Hôtels identifiés sur les sites officiels des établissements.
- // Ils sont présentés comme établissements (pas comme partenaires XWELIO).
+ // Ils sont présentés comme établissements (pas comme partenaires XWELIO SERVICES).
  const officialHotelListings = [
   {id:'hotel-azalai-cotonou',business_name:'Azalaï Hôtel Cotonou',category:'Hôtels',specialty:'Hôtel — 120 chambres et suites',district:'Étoile Rouge',city:'Cotonou',description:'Hôtel proposant des chambres et suites à Cotonou.',website:'https://www.azalai.com/azalai-hotel-cotonou',photo_url:'https://image-tc.galaxy.tf/wijpeg-d77i1ufujd1d4tiod105of9di/front-5.jpg?width=960',record_type:'official_public_listing'},
   {id:'hotel-sofitel-cotonou',business_name:'Sofitel Cotonou Marina Hotel & Spa',category:'Hôtels',specialty:'Hôtel 5 étoiles — hébergement et spa',district:'Boulevard de la Marina',city:'Cotonou',description:'Hôtel avec hébergement et prestations de spa sur le boulevard de la Marina à Cotonou.',website:'https://all.accor.com/hotel/B845/index.fr.shtml',record_type:'official_public_listing'},

@@ -72,7 +72,7 @@ try{
   await page.locator("#dashboard:not(.hidden)").waitFor();
   await page.locator(".final-price").fill("15000");
   await page.locator(".confirm-price").click();
-  await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("ready"));
+  await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("Prêt au paiement"));
   await page.goto(base+"/paiement.html?request_id="+booking.id);
   await page.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("15"));
   assert.match(await page.locator("#confirmedAmount").innerText(),/15.000 FCFA/);
