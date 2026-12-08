@@ -26,7 +26,7 @@ for(const file of walk(out).filter(f=>/\.(html|js)$/.test(f))){
   if(file.endsWith(".html")){
     text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script></head>');
     const adminScripts=path.basename(file)==="admin.html"
-      ? '<script>window.xwelioAdminSetToken=async sessionToken=>{token=sessionToken;try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");return true}catch(error){token="";throw error}};window.xwelioAdminLogout=async()=>{const activeToken=token;try{if(activeToken)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+activeToken},body:"{}"})}catch{}token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden")};</script><script defer src="admin-email-test.js"></script>'
+      ? '<script defer src="admin-email-test.js"></script>'
       : "";
     text=text.replace(/<\/body>/i,'<script defer src="site-shell.js"></script>'+adminScripts+"</body>");
   }

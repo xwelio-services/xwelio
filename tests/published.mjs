@@ -58,13 +58,18 @@ const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
 sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
+let adminPushCalls=0;
 let fedapayCreates=0;
 globalThis.fetch=async(url,options={})=>{
  if(String(url)==="https://api.resend.com/emails"){
   outboundEmails.push(JSON.parse(options.body));
   return Response.json({id:"synthetic-email"});
+ }
+ if(String(url).startsWith("https://push.example.test/")){
+  adminPushCalls++;return new Response(null,{status:201});
  }
  if(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions")){
   if(String(url).endsWith("/token"))return Response.json({token:{url:"https://sandbox-checkout.fedapay.com/test"}});
@@ -102,6 +107,9 @@ async function context(viewport){
   const r=route.request(),url=new URL(r.url());
   if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
     if(url.pathname==="/api/admin/test-email")adminTestMailCalls++;
+   if(url.pathname==="/api/providers"&&url.searchParams.get("category")==="Livraison"){
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({providers:[{id:"delivery-test-1",business_name:"Coursier Test",category:"Livraison",specialty:"Livraison de colis",city:"Cotonou",record_type:"directory"}]})});return;
+   }
    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
@@ -197,13 +205,23 @@ try{
  await phone.locator("#partnerCategories").selectOption("Nettoyage");
  for(const name of ["services_offered","operating_details","rates","description"])await partnerForm.locator(`[name="${name}"]`).fill("Présentation complète de test pour cette candidature isolée.");
  await phone.locator("#partnerMedia").setInputFiles({name:"document-test.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 synthetic isolated test")});
+ const pushClient=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const pushPublic=Buffer.from(await crypto.subtle.exportKey("raw",pushClient.publicKey)).toString("base64url");
+ const pushAuth=Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+ sql.prepare("INSERT INTO admin_push_subscriptions(id,endpoint,p256dh,auth,device_label) VALUES(?,?,?,?,?)")
+  .run("synthetic-push","https://push.example.test/subscription",pushPublic,pushAuth,"test");
+ const pushCountBeforeApplication=adminPushCalls;
  await partnerForm.locator('button[type="submit"]').click();
  await phone.waitForURL("**/candidature-confirmee.html?**");
  assert.equal(sql.prepare("SELECT status FROM provider_applications WHERE email='partner-public@example.invalid'").get().status,"pending");
  assert.equal(media.size,1);
+ assert.ok(adminPushCalls>pushCountBeforeApplication,"A new multipart partner application triggers an admin push notification");
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
  await phone.goto(base+"/admin.html");
+  assert.equal(await phone.locator("header .main-nav").count(),0,"The admin has no public-site navigation");
+  assert.equal(await phone.locator("footer").count(),0,"The admin has no public-site footer");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+   await phone.locator("#installApp").waitFor({state:"hidden"});
   await phone.locator('[data-tab="tabSettings"]').click();await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
  await phone.locator('[data-tab="tabApplications"]').click();
@@ -220,11 +238,18 @@ try{
   assert.doesNotMatch(outboundEmails.findLast(message=>message.subject===`Votre demande XWELIO SERVICES ${emailOrder.reference}`).html,/admin-login=/,"The customer must not receive the administrator login link");
   const magicToken=adminEmail.html.match(/admin\.html#admin-login=([a-f0-9]{64})/)?.[1];
   assert.ok(magicToken,"The administrator email contains a one-time access link");
-  const magicPage=await mobile.newPage();
+  const magicPage=await mobile.newPage();magicPage.on("dialog",d=>d.dismiss());
   await magicPage.goto(base+"/admin.html#admin-login="+magicToken);
   await magicPage.locator("#adminMagicConfirm").click();
   await magicPage.locator("#adminEmailTestTitle").waitFor({state:"attached"});await magicPage.locator("#dashboard").waitFor();
   assert.ok(!magicPage.url().includes("admin-login="),"The one-time token is removed from the visible URL");
+  assert.ok(await magicPage.evaluate(()=>Boolean(localStorage.getItem("xwelio_admin_device"))),"The admin device is remembered after sign-in");
+  assert.equal(await magicPage.locator("header .main-nav").count(),0,"The admin only shows its logo in the header");
+  await magicPage.locator("#installApp").waitFor({state:"hidden"});
+  await magicPage.reload();
+  await magicPage.locator("#dashboard").waitFor();
+  assert.equal(await magicPage.locator("#tokenLogin").isVisible(),false,"The remembered admin session is restored without another sign-in");
+  await magicPage.locator("#lock").click();await magicPage.locator("#deviceConfirm").click();await magicPage.locator("#dashboard").waitFor();
   await magicPage.locator("#logout").click();
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});
   assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions WHERE revoked_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the email session in D1");
@@ -234,12 +259,20 @@ try{
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
   assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
-  assert.match(await serviceCard.locator(".directory-photo-status").innerText(),/Photo réelle à fournir/);
+  assert.doesNotMatch(await serviceCard.innerText(),/non partenaire|Référenc/i,"Directory cards stay plain, without reference labels");
   assert.doesNotMatch(await serviceCard.innerText(),/0197340000/,"Provider cards must not expose phone numbers");
   await phone.goto(base+"/recherche.html?service=hotels&detail=hotels");
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   assert.equal((await phone.locator("#categoryProviderDirectory .directory-provider-card .directory-booking-button").first().innerText()).trim(),"Réserver");
-  console.log("PASS published browser: provider cards hide phone numbers, show honest photo status and use category-appropriate actions");
+  await phone.goto(base+"/recherche.html?service=livraison&detail=livraison");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  const deliveryCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
+  assert.match(await deliveryCard.innerText(),/Coursier Test|INOVA EXPRESS/);
+  assert.doesNotMatch(await deliveryCard.innerText(),/non partenaire|Référenc/i,"Public cards stay plain without partner or source labels");
+  await phone.goto(base+"/recherche.html?service=courses&detail=courses");
+  await phone.locator("#categoryProviderDirectory .directory-empty-message a").waitFor();
+  assert.equal((await phone.locator("#categoryProviderDirectory .directory-empty-message a").innerText()).trim(),"Demander cette prestation");
+  console.log("PASS published browser: provider cards hide phone numbers, delivery listings stay plain, and empty services remain requestable");
   for(const file of htmlFiles){
   await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
  }

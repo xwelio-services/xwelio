@@ -1,75 +1,142 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1d31"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="XWELIO SERVICES"><meta name="apple-mobile-web-app-status-bar-style" content="default"><title>Administration — XWELIO SERVICES</title><link rel="manifest" href="admin.webmanifest"><link rel="icon" href="assets/favicon.svg"><link rel="apple-touch-icon" href="assets/apple-touch-icon-admin.png"><link rel="stylesheet" href="styles.css"><style>
-.adm{--navy:#0b1d31;--ink:#1c2e40;--muted:#64748b;--line:#e3e8ee;--gold:#c9a45c;--green:#1f7a4d;--red:#b42318;--paper:#f4f6f8;background:var(--paper)}
-.admin-wrap{max-width:1240px;margin:0 auto;padding:28px 18px 60px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
-.adm-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-.adm-top h1{margin:0;font-size:clamp(22px,3vw,30px);color:var(--navy)}
-.adm-top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+/* Thème administration — distinct du site public : console sombre, cartes nettes, navigation d'application */
+.adm{--navy:#0b1d31;--navy2:#12304d;--ink:#17283a;--muted:#5f6f82;--line:#e2e7ee;--gold:#c9a45c;--gold2:#a8863f;--green:#17784a;--red:#b42318;--paper:#eef1f5;background:var(--paper);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.adm .site-header{border-bottom:1px solid var(--line)}
+.admin-wrap{max-width:1240px;margin:0 auto;padding:0 18px 64px;color:var(--ink)}
+.adm-console{margin:0 -18px 22px;padding:22px 18px 26px;background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);color:#fff}
+.adm-console-inner{max-width:1240px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.adm-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.adm-eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.adm-console h1{margin:6px 0 2px;font-size:clamp(22px,3vw,28px);font-weight:750;color:#fff;letter-spacing:-.01em}
+#admTitle{color:#fff!important}
+.adm-console p{margin:0;color:#b9c6d4;font-size:13.5px}
 .adm-actions{display:flex;gap:8px;flex-wrap:wrap}
-.adm-btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 15px;border-radius:10px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none}
-.adm-btn.light{background:#fff;color:var(--navy);border-color:#cfd8e2}
-.adm-btn.gold{background:var(--gold);border-color:var(--gold);color:#0b1d31}
-.adm-btn svg{flex:none}
-.admin-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 18px;overflow:auto;box-shadow:0 10px 30px #0b1d310b}
-.admin-box h2{color:var(--navy);font-size:19px;margin:0 0 12px}
-.admin-box p{color:var(--muted)}
-.admin-input{width:100%;max-width:460px;padding:12px;border:1.5px solid #cfd8e2;border-radius:9px;font-size:15px}
-.admin-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
-.admin-table th,.admin-table td{padding:12px 10px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:top}
-.admin-table th{background:#f7f9fb;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0}
-.admin-table tr:hover td{background:#fbfcfd}
-.admin-action{border:0;border-radius:8px;padding:8px 11px;background:var(--navy);color:#fff;margin:3px 2px;font-weight:650;font-size:12.5px;cursor:pointer}
-.admin-action.reject{background:#8c2f2f}.admin-action.light{background:#eef2f6;color:var(--navy)}
-.admin-action:disabled{opacity:.5;cursor:not-allowed}
-.admin-msg{font-size:14px;margin:10px 0;min-height:1.2em;color:var(--green)}.admin-msg.error{color:var(--red)}
-.admin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-.admin-kpi{background:#fff;border:1px solid var(--line);padding:16px 18px;border-radius:12px;font-size:13px;color:var(--muted);font-weight:600}
-.admin-kpi strong{font-size:28px;display:block;color:var(--navy);margin-top:4px}
-.adm-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;scrollbar-width:none}
-.adm-tabs button{flex:none;display:flex;align-items:center;gap:7px;border:0;background:transparent;padding:10px 14px;border-radius:9px;font-weight:700;color:#475569;cursor:pointer;font-size:14px}
+.adm-btn,.adm .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:9px;border:1px solid var(--navy);background:var(--navy);color:#fff;font:600 14px/1.2 inherit;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s}
+.adm-btn:hover{background:var(--navy2)}
+.adm-btn.light{background:#fff;color:var(--navy);border-color:#cfd8e2}.adm-btn.light:hover{background:#f6f8fa}
+.adm-btn.ghost{background:transparent;color:#fff;border-color:#ffffff40}.adm-btn.ghost:hover{background:#ffffff14}
+.adm-btn.gold,.adm .btn-gold{background:var(--gold);border-color:var(--gold);color:var(--navy)}.adm-btn.gold:hover,.adm .btn-gold:hover{background:#d4b26c}
+.adm-btn.link{background:none;border:0;color:var(--muted);text-decoration:underline;min-height:0;padding:6px}
+.adm-btn svg,.adm-tabs svg,.kpi-icon svg{flex:none}
+.adm .btn:disabled,.adm-btn:disabled{opacity:.55;cursor:not-allowed}
+.admin-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 16px;overflow:auto}
+.admin-box h2{color:var(--navy);font-size:17px;font-weight:700;margin:0 0 6px}
+.admin-box>p,.admin-box p{color:var(--muted);font-size:14px;line-height:1.55}
+.admin-input{width:100%;max-width:460px;padding:11px 12px;border:1px solid #cfd8e2;border-radius:9px;font:15px inherit;background:#fff;color:var(--ink)}
+.admin-input:focus{outline:2px solid #c9a45c66;border-color:var(--gold)}
+/* Connexion */
+.adm-login{max-width:440px;margin:34px auto;text-align:center;padding:30px 26px}
+.adm-login .lock{width:56px;height:56px;border-radius:16px;background:var(--navy);color:var(--gold);display:grid;place-items:center;margin:0 auto 14px}
+.adm-login h2{font-size:20px}
+.adm-login .admin-input{max-width:none;margin-top:6px;text-align:center}
+.adm-login .adm-btn{width:100%;margin-top:12px;min-height:48px;font-size:15px}
+.adm-login .note{font-size:12.5px;color:var(--muted);margin-top:14px}
+/* Indicateurs */
+.admin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:-46px 0 16px;position:relative}
+.admin-kpi{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);padding:16px;border-radius:12px;font-size:12.5px;color:var(--muted);font-weight:600;cursor:pointer;text-align:left;box-shadow:0 6px 20px #0b1d3112}
+.admin-kpi:hover{border-color:#cdd6e0}
+.admin-kpi strong{font-size:26px;display:block;color:var(--navy);line-height:1.1;font-weight:750}
+.kpi-icon{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#f1f4f8;color:var(--navy);flex:none}
+.kpi-icon.gold{background:#f7efdd;color:var(--gold2)}.kpi-icon.green{background:#e4f3ea;color:var(--green)}
+/* Priorités */
+.todo{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.todo li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.todo li b{color:var(--navy)}.todo li span{color:var(--muted);font-size:12.5px;display:block}
+.todo-empty{color:var(--muted);font-size:14px}
+.notify-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff8ea;border:1px solid #ecd9ad;border-radius:12px;padding:14px 16px;margin:0 0 16px;font-size:14px;color:#5c4410}
+.notify-banner[hidden]{display:none}
+/* Onglets */
+.adm-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.adm-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;scrollbar-width:none}
+.adm-tabs button{flex:none;display:flex;align-items:center;gap:7px;border:0;background:transparent;padding:10px 14px;border-radius:9px;font:600 14px inherit;color:#4b5b6d;cursor:pointer}
 .adm-tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
 .adm-tabs .count{background:#e9eef3;color:var(--navy);border-radius:20px;padding:1px 8px;font-size:12px}
+.adm-tabs .count:empty,.adm-tabs .count[data-zero]{display:none}
 .adm-tabs button[aria-selected="true"] .count{background:#ffffff26;color:#fff}
 .tab-panel[hidden]{display:none}
-.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#eef2f6;color:#334155;white-space:nowrap}
-.badge.ok{background:#e6f4ec;color:#1f6b44}.badge.warn{background:#fff3dc;color:#8a5a00}.badge.err{background:#fde8e6;color:#9b2c22}.badge.info{background:#e8f0fb;color:#1d4f91}
+/* Tableaux */
+.admin-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px;margin-top:10px}
+.admin-table th,.admin-table td{padding:12px 10px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:top}
+.admin-table th{background:#f7f9fb;color:#5f6f82;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.admin-table tr:hover td{background:#fbfcfd}
+.admin-action{border:1px solid var(--navy);border-radius:8px;padding:7px 11px;background:var(--navy);color:#fff;margin:3px 2px;font:600 12.5px inherit;cursor:pointer}
+.admin-action.reject{background:#fff;color:var(--red);border-color:#e9b8b2}.admin-action.light{background:#fff;color:var(--navy);border-color:#cfd8e2}
+.admin-action:disabled{opacity:.5;cursor:not-allowed}
+.admin-msg{font-size:13.5px;margin:0;min-height:1.2em;color:var(--green);font-weight:600}.admin-msg.error{color:var(--red)}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;background:#eef2f6;color:#334155;white-space:nowrap}
+.badge.ok{background:#e4f3ea;color:#17643e}.badge.warn{background:#fdf1d8;color:#83570a}.badge.err{background:#fde8e6;color:#9b2c22}.badge.info{background:#e8f0fb;color:#1d4f91}
 .cell-sub{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .price-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .price-row .admin-input{max-width:130px;padding:8px}
-.quotes{margin-top:8px;font-size:12.5px}
-.quotes li{margin:4px 0}
+.quotes{margin-top:8px;font-size:12.5px}.quotes li{margin:4px 0}
 .dir-tools{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.dir-tools textarea{width:100%;min-height:120px;border:1.5px solid #cfd8e2;border-radius:9px;padding:10px;font:13px ui-monospace,monospace}
-.search{max-width:320px;margin-bottom:12px}
+.dir-tools textarea{width:100%;min-height:120px;border:1px solid #cfd8e2;border-radius:9px;padding:10px;font:13px ui-monospace,monospace}
+.search{max-width:320px;margin-bottom:6px}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #edf1f4}
+.set-row:first-of-type{border-top:0}
+.set-row b{display:block;color:var(--navy);font-size:14.5px}.set-row span{color:var(--muted);font-size:13px}
 .hidden{display:none!important}
+.adm main .hidden{display:none!important}
 #installApp[hidden]{display:none}
-@media(max-width:900px){.admin-grid{grid-template-columns:repeat(2,1fr)}.dir-tools{grid-template-columns:1fr}}
-@media(max-width:520px){.admin-wrap{padding:18px 12px 48px}.admin-kpi strong{font-size:22px}.admin-box{padding:16px}}
-@media(display-mode:standalone){.site-header .main-nav,.site-header .menu-toggle{display:none}.footer{display:none}}
+@media(max-width:900px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dir-tools{grid-template-columns:1fr}}
+/* Téléphone : tableaux en cartes, navigation en bas comme une application */
+@media(max-width:760px){
+ .admin-wrap{padding:0 12px 48px}.adm-console{margin:0 -12px 18px;padding:18px 14px 56px}
+ .adm-console .adm-actions{width:100%}.adm-console .adm-actions .adm-btn{flex:1}
+ .admin-box{padding:16px;border-radius:12px}
+ .admin-grid{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .admin-kpi{min-width:0;padding:12px;gap:8px}.admin-kpi>span:last-child{min-width:0;overflow-wrap:normal;word-break:normal}
+ .admin-kpi strong{font-size:22px}.kpi-icon{width:34px;height:34px}
+ .adm-tabs{position:sticky;top:0;z-index:50;margin:0 -12px 14px;border-radius:0;border-left:0;border-right:0;padding:6px 6px;padding-top:calc(6px + env(safe-area-inset-top)*0);box-shadow:0 6px 16px #0b1d310d}
+ .adm-tabs button{flex-direction:column;gap:3px;padding:7px 10px;font-size:11px;position:relative;min-width:64px}
+ .adm-tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
+ .adm-tabs .count{position:absolute;top:1px;right:6px;background:var(--red);color:#fff;font-size:10px;padding:0 5px}
+ .adm-tabs button[aria-selected="true"] .count{background:var(--red);color:#fff}
+ .admin-table{min-width:0}
+ .admin-table thead{display:none}
+ .admin-table,.admin-table tbody,.admin-table tr,.admin-table td{display:block;width:100%}
+ .admin-table tr{border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin:0 0 12px;background:#fff}
+ .admin-table td{border:0;padding:8px 0;max-width:none!important}
+ .admin-table td+td{border-top:1px solid #f0f3f6}
+ .admin-table td[data-label]::before{content:attr(data-label);display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a97a6;margin-bottom:3px}
+ .admin-table tr:hover td{background:none}
+ .price-row .admin-input,.assign-select,.quote-target{max-width:none!important;flex:1}
+}
+@media(display-mode:standalone){.site-header .main-nav,.site-header .menu-toggle{display:none}.footer{display:none}.adm .site-header{padding-top:env(safe-area-inset-top)}}
 </style></head><body class="adm">
 <header class="site-header">
-<button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" title="Ouvrir le menu" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
-<a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
-<nav aria-label="Navigation principale" class="main-nav" id="mainNav"><a href="partenaires.html">À découvrir</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html">Accès client</a></nav>
+<div aria-label="XWELIO SERVICES" class="brand-centered" role="img"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></div>
 </header>
 <main class="admin-wrap">
-<div class="adm-top"><div><h1>Administration XWELIO SERVICES</h1><p>Demandes, tarifs, prestataires et paiements</p></div><div class="adm-actions"><button class="adm-btn gold" id="installApp" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Installer l’application</button></div></div>
+<div class="adm-console"><div class="adm-console-inner"><div><span class="adm-eyebrow">Espace administrateur</span><h1 id="admTitle">Administration XWELIO SERVICES</h1><p id="admSubtitle">Demandes, tarifs, prestataires et paiements</p></div><div class="adm-actions"><button class="adm-btn gold" id="installApp" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Installer l’application</button><button class="adm-btn ghost hidden" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Actualiser</button><button class="adm-btn ghost hidden" id="lock" type="button" title="Verrouiller sans déconnecter cet appareil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Verrouiller</button></div></div></div>
 
-<section class="admin-box" id="login"><h2>Connexion administrateur</h2><p>Entrez le jeton administrateur, ou utilisez le lien de connexion reçu dans l’e-mail de nouvelle commande. Le jeton n’est pas enregistré sur cet appareil.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur"> <button class="adm-btn" id="connect" type="button" style="margin-top:10px">Se connecter</button><p class="admin-msg error" id="loginError" role="status"></p></section>
+<section id="login">
+<div class="admin-box adm-login hidden" id="deviceGate"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Confirmer la connexion</h2><p>Cet appareil est enregistré pour l’administration XWELIO SERVICES.</p><button class="adm-btn" id="deviceConfirm" type="button">Confirmer la connexion</button><button class="adm-btn link" id="deviceForget" type="button">Utiliser un autre accès</button><p class="admin-msg error" id="deviceError" role="status"></p></div>
+<div class="admin-box adm-login" id="tokenLogin"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Connexion administrateur</h2><p>Saisissez le jeton administrateur, ou ouvrez le lien de connexion reçu dans l’e-mail de nouvelle commande.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur"><button class="adm-btn" id="connect" type="button">Se connecter</button><p class="admin-msg error" id="loginError" role="status"></p><p class="note">Après la première connexion, cet appareil restaurera automatiquement votre session sécurisée.</p></div>
+</section>
 
 <section id="dashboard" class="hidden">
-<div class="admin-grid"><div class="admin-kpi">Demandes à traiter<strong id="requestCount">0</strong></div><div class="admin-kpi">Paiements reçus<strong id="paidCount">0</strong></div><div class="admin-kpi">Candidatures en attente<strong id="pendingCount">0</strong></div><div class="admin-kpi">Prestataires actifs<strong id="providerCount">0</strong></div></div>
-<div class="adm-top" style="margin-bottom:10px"><p class="admin-msg" id="message" role="status" aria-live="polite"></p><div class="adm-actions"><button class="adm-btn light" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Actualiser</button><button class="adm-btn light" id="logout" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button></div></div>
+<div class="admin-grid">
+<button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg></span><span>Demandes à traiter<strong id="requestCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Paiements reçus<strong id="paidCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabApplications"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><span>Candidatures en attente<strong id="pendingCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabProviders"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Prestataires actifs<strong id="providerCount">0</strong></span></button>
+</div>
+<div class="notify-banner" id="notifyBanner" hidden><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> <b>Recevez chaque nouvelle demande sur ce téléphone.</b></span><button class="adm-btn gold" id="enablePushBanner" type="button">Activer les notifications</button></div>
+<div class="adm-bar"><p class="admin-msg" id="message" role="status" aria-live="polite"></p><button class="adm-btn light" id="logout" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button></div>
 
 <nav class="adm-tabs" role="tablist" aria-label="Sections de l’administration">
-<button role="tab" aria-selected="true" data-tab="tabRequests">Demandes <span class="count" id="cRequests">0</span></button>
-<button role="tab" aria-selected="false" data-tab="tabApplications">Candidatures <span class="count" id="cApps">0</span></button>
-<button role="tab" aria-selected="false" data-tab="tabProviders">Prestataires</button>
-<button role="tab" aria-selected="false" data-tab="tabDirectory">Annuaire</button>
-<button role="tab" aria-selected="false" data-tab="tabCommissions">Commissions</button>
-<button role="tab" aria-selected="false" data-tab="tabSettings">Réglages</button>
+<button role="tab" aria-selected="true" data-tab="tabRequests"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg>Demandes <span class="count" id="cRequests">0</span></button>
+<button role="tab" aria-selected="false" data-tab="tabApplications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>Candidatures <span class="count" id="cApps">0</span></button>
+<button role="tab" aria-selected="false" data-tab="tabProviders"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Prestataires</button>
+<button role="tab" aria-selected="false" data-tab="tabDirectory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>Annuaire</button>
+<button role="tab" aria-selected="false" data-tab="tabCommissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>Commissions</button>
+<button role="tab" aria-selected="false" data-tab="tabSettings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Réglages</button>
 </nav>
 
-<section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><h2>Demandes clients</h2><p>Circuit : demander le tarif au prestataire → valider le tarif client → le client paie sur XWELIO SERVICES → attribuer.</p><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Prestataire &amp; tarifs</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
+<div class="admin-box" id="todoBox"><h2>À traiter maintenant</h2><ul class="todo" id="todo"></ul></div>
+
+<section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><h2>Demandes clients</h2><p>Demander le tarif au prestataire, valider le tarif client, le client paie sur XWELIO SERVICES, puis attribuer.</p><input class="admin-input search" id="reqSearch" type="search" placeholder="Rechercher un client, une référence, un service…"><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Prestataire &amp; tarifs</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
 
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
@@ -82,11 +149,19 @@
 
 <section class="tab-panel admin-box" id="tabCommissions" role="tabpanel" hidden><h2>Commissions partenaires · 15 %</h2><table class="admin-table"><thead><tr><th>Référence</th><th>Partenaire</th><th>Montant prestation</th><th>Commission</th><th>Net partenaire</th><th>Règlement</th></tr></thead><tbody id="commissions"></tbody></table></section>
 
-<section class="tab-panel" id="tabSettings" role="tabpanel" hidden><div id="settingsPanel"></div>
-<div class="admin-box" id="installHelp"><h2>Application sur téléphone et ordinateur</h2><p>Sur Android (Chrome) : touchez « Installer l’application » en haut, ou le menu ⋮ puis « Ajouter à l’écran d’accueil ». Sur iPhone (Safari) : touchez Partager puis « Sur l’écran d’accueil ». L’icône XWELIO SERVICES ouvre directement l’administration.</p></div></section>
+<section class="tab-panel" id="tabSettings" role="tabpanel" hidden>
+<div class="admin-box" id="pushPanel"><h2>Notifications sur ce téléphone</h2><p>Recevez immédiatement chaque nouvelle demande client, candidature partenaire, réponse de prestataire et paiement.</p>
+<div class="set-row"><div><b>État</b><span id="pushState">Vérification…</span></div><div class="adm-actions"><button class="adm-btn gold" id="enablePush" type="button">Activer</button><button class="adm-btn light" id="testPush" type="button" hidden>Envoyer un test</button></div></div>
+<p class="admin-msg" id="pushMsg" role="status" aria-live="polite"></p></div>
+<div class="admin-box"><h2>Cet appareil</h2>
+<div class="set-row"><div><b>Connexion mémorisée</b><span>Votre session est restaurée automatiquement sur cet appareil.</span></div><button class="adm-btn light" id="forgetDevice" type="button">Déconnecter cet appareil</button></div></div>
+<div id="settingsPanel"></div>
+<div class="admin-box" id="installHelp"><h2>Installer l’application</h2><p><b>iPhone (Safari)</b> : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite XWELIO SERVICES depuis l’icône pour recevoir les notifications.<br><b>Android (Chrome)</b> : touchez « Installer l’application » en haut, ou le menu ⋮ puis « Ajouter à l’écran d’accueil ».</p></div>
+</section>
 </section></main>
-<footer class="footer"><a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img alt="Logo officiel XWELIO SERVICES" class="footer-logo-image" decoding="async" loading="lazy" src="assets/logo-xwelio-transparent.png"/></a><a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a><div class="footer-bottom"><span>© 2026 XWELIO SERVICES</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div></footer><script>
+<script>
 const API="https://xwelio-api.xwelio-services.workers.dev";let token="";
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fcfa=n=>n?new Intl.NumberFormat("fr-FR").format(n)+" FCFA":"—";
@@ -119,16 +194,31 @@ async function load(){
   return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><span class="cell-sub">'+esc(x.phone)+'</span><span class="cell-sub">'+esc(x.reference||"")+'</span></td><td>'+esc(x.category)+'<span class="cell-sub">'+esc(x.specialty||"")+'</span></td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td style="max-width:260px;white-space:pre-line">'+esc(x.description||"")+'</td><td>'+badge(STATUS,x.status||"pending")+'<br>'+badge(PAY,x.payment_status||"unpaid")+'</td><td><button class="admin-action light show-quotes">Tarifs prestataires</button><div class="quotes" hidden></div><div class="price-row" style="margin-top:6px"><select class="assign-select admin-input" style="max-width:170px;padding:7px"><option value="">Attribuer à…</option>'+opts+'</select><button class="admin-action assign">Attribuer</button></div></td><td><div class="price-row"><input class="admin-input final-price" type="number" min="1" step="1" placeholder="FCFA" value="'+esc(x.final_payment_amount_xof||"")+'" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer</button></div><span class="cell-sub">Indicatif client : '+fcfa(x.amount_xof)+'</span></td><td>'+when(x.created_at)+'</td></tr>';
  }).join("")||'<tr><td colspan="8">Aucune demande.</td></tr>';
  $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+fcfa(x.amount_xof)+'</td><td>'+fcfa(x.commission_xof)+'</td><td>'+fcfa(x.provider_amount_xof)+'</td><td>'+(x.status==="due"?'<span class="badge warn">À régler</span> <button class="admin-action commission-paid">Enregistrer le règlement</button>':'<span class="badge ok">Réglée</span>')+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
- loadDirectory().catch(()=>{});
- msg("Données actualisées.");
+  loadDirectory().catch(()=>{});
+  renderTodo(requests,apps);labelTables();filterRequests();
+  document.querySelectorAll(".adm-tabs .count").forEach(c=>c.toggleAttribute("data-zero",c.textContent==="0"));
+  if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
+  $("admSubtitle").textContent="Mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 }
+function renderTodo(requests,apps){
+ const items=[];
+ requests.filter(x=>x.payment_status==="paid"&&!x.provider_id&&!["completed","cancelled","rejected"].includes(x.status)).forEach(x=>items.push(["tabRequests",x.reference,"Payée — à attribuer à un prestataire",x.customer_name+" · "+(x.category||""),x.id]));
+ requests.filter(x=>x.payment_status!=="paid"&&!x.final_payment_amount_xof&&!["completed","cancelled","rejected"].includes(x.status)).forEach(x=>items.push(["tabRequests",x.reference,"Tarif à confirmer",x.customer_name+" · "+(x.category||""),x.id]));
+ apps.filter(x=>["pending","under_review"].includes(x.status)).forEach(x=>items.push(["tabApplications",x.business_name||x.full_name,"Candidature à examiner",(x.category||"")+" · "+(x.city||""),x.id]));
+ $("todo").innerHTML=items.slice(0,6).map(i=>'<li><div><b>'+esc(i[1]||"")+'</b><span>'+esc(i[2])+' — '+esc(i[3])+'</span></div><button class="admin-action light" type="button" data-go="'+i[0]+'" data-focus="'+esc(i[4])+'">Ouvrir</button></li>').join("")||'<li class="todo-empty">Rien en attente. Tout est à jour.</li>';
+}
+function labelTables(){document.querySelectorAll(".admin-table").forEach(t=>{const h=[...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(h[i]&&!td.hasAttribute("colspan"))td.dataset.label=h[i];}));});}
+function filterRequests(){const t=($("reqSearch").value||"").toLowerCase();document.querySelectorAll("#requests tr[data-request-id]").forEach(tr=>tr.hidden=Boolean(t)&&!tr.textContent.toLowerCase().includes(t));}
+function showTab(id,focus){const b=document.querySelector('.adm-tabs [data-tab="'+id+'"]');if(b)b.click();if(focus){const row=document.querySelector('[data-request-id="'+CSS.escape(focus)+'"],tr[data-id="'+CSS.escape(focus)+'"]');if(row){row.scrollIntoView({behavior:"smooth",block:"center"});row.style.outline="2px solid #c9a45c";setTimeout(()=>row.style.outline="",2500);}}else window.scrollTo({top:0,behavior:"smooth"});}
 async function loadDirectory(){const d=await api("/api/admin/directory");directoryRows=d.listings||[];renderDirectory();}
-function renderDirectory(){
+function renderDirectory(){setTimeout(labelTables);
  const term=($("dirSearch").value||"").toLowerCase();
  const rows=directoryRows.filter(r=>!term||[r.business_name,r.category,r.city,r.district].join(" ").toLowerCase().includes(term)).slice(0,300);
  $("directory").innerHTML=rows.map(r=>'<tr data-listing-id="'+esc(r.id)+'"><td><b>'+esc(r.business_name)+'</b><span class="cell-sub">'+esc(r.verification_status||"")+'</span></td><td>'+esc(r.category)+'<span class="cell-sub">'+esc(r.specialty||"")+'</span></td><td>'+esc(r.city)+'<span class="cell-sub">'+esc(r.district||"")+'</span></td><td><div class="price-row"><input class="admin-input listing-email" type="email" value="'+esc(r.email||"")+'" placeholder="e-mail du prestataire" style="max-width:200px;padding:7px"><button class="admin-action light save-email">Enregistrer</button></div></td><td>'+(r.photos?'<span class="badge ok">'+r.photos+' photo(s)</span>':'<span class="badge warn">Aucune</span>')+(r.pending_photo_id?'<br><span class="badge info">Photo proposée</span> <button class="admin-action light view-photo" data-media="'+esc(r.pending_photo_id)+'">Voir</button><button class="admin-action approve-photo" data-media="'+esc(r.pending_photo_id)+'">Publier</button><button class="admin-action reject reject-photo" data-media="'+esc(r.pending_photo_id)+'">Refuser</button>':'')+'<br><label class="admin-action light" style="display:inline-block">Ajouter une photo<input class="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></td><td><button class="admin-action light toggle-publish" data-published="'+(r.is_published?1:0)+'">'+(r.is_published?"Masquer":"Publier")+'</button></td></tr>').join("")||'<tr><td colspan="6">Aucune fiche.</td></tr>';
 }
-document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".adm-tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!==b.dataset.tab);}));
+document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".adm-tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!==b.dataset.tab);$("todoBox").hidden=b.dataset.tab!=="tabRequests";if(b.dataset.tab==="tabSettings")refreshPushState();}));
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)showTab(g.dataset.go,g.dataset.focus);});
+$("reqSearch").addEventListener("input",filterRequests);
 $("dirSearch").addEventListener("input",renderDirectory);
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files[0];if(f)$("csvText").value=await f.text();});
 $("csvImport").addEventListener("click",async()=>{try{const r=await api("/api/admin/directory/import",{method:"POST",body:JSON.stringify({csv:$("csvText").value})});msg(r.added+" fiche(s) ajoutée(s), "+r.skipped+" ignorée(s)."+(r.errors?.length?" "+r.errors.join(" · "):""));$("csvText").value="";await loadDirectory();}catch(e){msg(e.message,true);}});
@@ -161,10 +251,62 @@ async function renderQuotes(row){
  const cands=(d.candidates||[]).map(c=>'<option value="'+esc(c.kind+":"+c.id)+'">'+esc(c.name)+' — '+esc(c.city||"")+(c.email?'':' (sans e-mail)')+'</option>').join("");
  box.innerHTML='<ul style="padding-left:16px;margin:6px 0">'+(list||'<li>Aucun tarif demandé.</li>')+'</ul><div class="price-row"><select class="quote-target admin-input" style="max-width:220px;padding:7px"><option value="">Demander un tarif à…</option>'+cands+'</select><button class="admin-action send-quote">Envoyer</button></div>';
 }
-$("connect").onclick=async()=>{token=$("token").value.trim();if(!token){$("loginError").textContent="Saisissez le jeton administrateur.";return;}try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");}catch(e){token="";$("loginError").textContent=e.message;}};
+// Connexion mémorisée : l'appareil reçoit une session longue révocable ; à l'ouverture, elle se restaure automatiquement.
+const DEVICE_KEY="xwelio_admin_device";
+const hasMagicLogin=()=>new URLSearchParams(location.hash.slice(1)).has("admin-login");
+const storedDevice=()=>{try{return localStorage.getItem(DEVICE_KEY)||""}catch{return""}};
+function showSignedIn(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on);["refresh","lock"].forEach(id=>$(id).classList.toggle("hidden",!on));$("installApp").classList.toggle("hidden",on||standalone||Boolean(storedDevice()));$("admTitle").textContent=on?"Tableau de bord":"Administration XWELIO SERVICES";if(!on)$("admSubtitle").textContent="Demandes, tarifs, prestataires et paiements";}
+function showGate(){const has=Boolean(storedDevice());$("deviceGate").classList.toggle("hidden",!has);$("tokenLogin").classList.toggle("hidden",has);$("installApp").classList.toggle("hidden",standalone||has);}
+async function rememberDevice(){const r=await api("/api/admin/device",{method:"POST",body:"{}"});if(!r.token)throw Error("Impossible de mémoriser cet appareil. Réessayez.");token=r.token;localStorage.setItem(DEVICE_KEY,r.token);}
+async function signIn(sessionToken,remember){token=sessionToken;await load();if(remember)await rememberDevice();showSignedIn(true);refreshPushState();return true;}
+async function restoreDevice(){const saved=storedDevice();if(!saved){showGate();return;}token=saved;try{await signIn(saved,false);$("deviceError").textContent="";}catch(e){token="";if(/401|accès refusé/i.test(e.message)){try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();$("loginError").textContent="La session a expiré. Reconnectez-vous une fois pour rétablir cet appareil.";}else{showGate();$("deviceError").textContent="Restauration temporairement indisponible. Réessayez sans vous reconnecter.";}}}
+window.xwelioAdminSetToken=async t=>{try{return await signIn(t,true)}catch(e){token="";throw e}};
+window.xwelioAdminLogout=async()=>{const active=token;try{if(active)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+active},body:"{}"})}catch{}try{localStorage.removeItem(DEVICE_KEY)}catch{}token="";$("token").value="";showSignedIn(false);showGate();};
+$("connect").onclick=async()=>{const t=$("token").value.trim();if(!t){$("loginError").textContent="Saisissez le jeton administrateur.";return;}$("connect").disabled=true;try{await signIn(t,true);$("token").value="";$("loginError").textContent="";}catch(e){token="";$("loginError").textContent=e.message;}finally{$("connect").disabled=false;}};
 $("token").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect").click();});
-$("refresh").onclick=()=>load().catch(e=>msg(e.message,true));
-$("logout").onclick=()=>{token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");};
+$("deviceConfirm").onclick=async()=>{$("deviceConfirm").disabled=true;$("deviceError").textContent="";try{await signIn(storedDevice(),false);}catch(e){token="";if(/refus|401/i.test(e.message)){try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();$("loginError").textContent="La connexion de cet appareil a expiré. Reconnectez-vous une fois.";}else $("deviceError").textContent=e.message;}finally{$("deviceConfirm").disabled=false;}};
+$("deviceForget").onclick=()=>{try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();};
+$("lock").onclick=()=>{token="";showSignedIn(false);showGate();};
+$("refresh").onclick=()=>load().then(()=>msg("Données actualisées.")).catch(e=>msg(e.message,true));
+$("logout").onclick=()=>window.xwelioAdminLogout();
+$("forgetDevice").onclick=()=>{if(confirm("Déconnecter cet appareil ? Il faudra vous reconnecter avec le jeton ou un lien d’e-mail."))window.xwelioAdminLogout();};
+showGate();if(storedDevice()&&!hasMagicLogin())restoreDevice();
+// Actualisation automatique quand l'application est ouverte.
+setInterval(()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});},60000);
+document.addEventListener("visibilitychange",()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});});
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.type==="xwelio-admin-push"&&token)load().catch(()=>{});});
+// Notifications push
+const pushSupported=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const keyBytes=k=>{const s=atob(k.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-k.length%4)%4));return Uint8Array.from(s,c=>c.charCodeAt(0));};
+async function currentSub(){if(!pushSupported())return null;const reg=await navigator.serviceWorker.getRegistration();return reg?reg.pushManager.getSubscription():null;}
+async function refreshPushState(){
+ let state="",active=false;
+ if(!pushSupported())state=isIOS&&!standalone?"Sur iPhone, installez d’abord l’application sur l’écran d’accueil (Partager → Sur l’écran d’accueil), puis ouvrez-la depuis l’icône.":"Ce navigateur ne prend pas en charge les notifications.";
+ else if(Notification.permission==="denied")state="Notifications bloquées. Autorisez-les dans les réglages du téléphone pour XWELIO SERVICES.";
+ else{const sub=await currentSub().catch(()=>null);active=Boolean(sub)&&Notification.permission==="granted";state=active?"Activées sur cet appareil.":"Désactivées sur cet appareil.";}
+ $("pushState").textContent=state;$("enablePush").hidden=active||!pushSupported()||Notification.permission==="denied";$("testPush").hidden=!active;
+ $("notifyBanner").hidden=active||!token||(!pushSupported()&&!(isIOS&&!standalone))||(pushSupported()&&Notification.permission==="denied");
+ if(isIOS&&!standalone&&!pushSupported())$("enablePushBanner").textContent="Comment faire";
+}
+async function enablePush(){
+ const out=$("pushMsg");out.classList.remove("error");
+ try{
+  if(!pushSupported()){showTab("tabSettings");$("installHelp").scrollIntoView({behavior:"smooth"});return;}
+  const perm=await Notification.requestPermission();
+  if(perm!=="granted")throw Error("Autorisation refusée. Vous pouvez l’accorder plus tard dans les réglages du téléphone.");
+  const reg=await navigator.serviceWorker.register("admin-sw.js",{scope:"/"});await navigator.serviceWorker.ready;
+  const {public_key}=await api("/api/admin/push/key");
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(public_key)});
+  await api("/api/admin/push/subscribe",{method:"POST",body:JSON.stringify({subscription:sub.toJSON(),label:(isIOS?"iPhone":/android/i.test(navigator.userAgent)?"Android":"Ordinateur")})});
+  out.textContent="Notifications activées sur cet appareil.";
+  await api("/api/admin/push/test",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});
+ }catch(e){out.textContent=e.message||"Activation impossible.";out.classList.add("error");}
+ refreshPushState();
+}
+$("enablePush").onclick=enablePush;$("enablePushBanner").onclick=enablePush;
+$("testPush").onclick=async()=>{const out=$("pushMsg");out.classList.remove("error");try{const sub=await currentSub();await api("/api/admin/push/test",{method:"POST",body:JSON.stringify({endpoint:sub&&sub.endpoint})});out.textContent="Notification de test envoyée.";}catch(e){out.textContent=e.message;out.classList.add("error");}};
 document.addEventListener("click",async e=>{
  const row=e.target.closest("tr[data-id],tr[data-request-id]");if(!row)return;
  try{
@@ -216,7 +358,6 @@ document.addEventListener("click",async e=>{
 });
 // Application installable (PWA)
 let installEvent=null;
-const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 if(standalone)$("installApp").style.display="none";
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;});
 window.addEventListener("appinstalled",()=>{$("installApp").style.display="none";});

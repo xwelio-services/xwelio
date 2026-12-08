@@ -5,7 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22.13" },
   "scripts": {
-    "test": "node tests/smoke.mjs && node tests/runtime.mjs",
+    "test": "node tests/smoke.mjs && node tests/runtime.mjs && node tests/push.mjs",
     "test:browser": "node tests/browser.mjs",
     "build:site": "node scripts/build-site.mjs",
     "test:published": "npm run build:site && node tests/published.mjs",
