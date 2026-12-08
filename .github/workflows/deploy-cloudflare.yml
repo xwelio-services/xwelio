@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       confirm_admin_migration:
-        description: "Confirm the additive D1 migrations (0008 admin login, 0009 directory and quotes, 0010 payment link)"
+        description: "Confirm D1 migrations for admin login, directory, payment links and push notifications"
         type: boolean
         required: true
         default: false
@@ -68,6 +68,7 @@ jobs:
           else
             npx wrangler d1 execute xwelio-db --remote --file migrations/0010_payment_link_token.sql --yes
           fi
+          npx wrangler d1 execute xwelio-db --remote --file migrations/0011_admin_devices_push.sql --yes
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch

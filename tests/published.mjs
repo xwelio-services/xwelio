@@ -58,6 +58,7 @@ const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
 sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let fedapayCreates=0;
@@ -102,6 +103,9 @@ async function context(viewport){
   const r=route.request(),url=new URL(r.url());
   if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
     if(url.pathname==="/api/admin/test-email")adminTestMailCalls++;
+   if(url.pathname==="/api/providers"&&url.searchParams.get("category")==="Livraison"){
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({providers:[{id:"delivery-test-1",business_name:"Coursier Test",category:"Livraison",specialty:"Livraison de colis",city:"Cotonou",record_type:"directory"}]})});return;
+   }
    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
@@ -220,11 +224,13 @@ try{
   assert.doesNotMatch(outboundEmails.findLast(message=>message.subject===`Votre demande XWELIO SERVICES ${emailOrder.reference}`).html,/admin-login=/,"The customer must not receive the administrator login link");
   const magicToken=adminEmail.html.match(/admin\.html#admin-login=([a-f0-9]{64})/)?.[1];
   assert.ok(magicToken,"The administrator email contains a one-time access link");
-  const magicPage=await mobile.newPage();
+  const magicPage=await mobile.newPage();magicPage.on("dialog",d=>d.dismiss());
   await magicPage.goto(base+"/admin.html#admin-login="+magicToken);
   await magicPage.locator("#adminMagicConfirm").click();
   await magicPage.locator("#adminEmailTestTitle").waitFor({state:"attached"});await magicPage.locator("#dashboard").waitFor();
   assert.ok(!magicPage.url().includes("admin-login="),"The one-time token is removed from the visible URL");
+  assert.ok(await magicPage.evaluate(()=>Boolean(localStorage.getItem("xwelio_admin_device"))),"The admin device is remembered after sign-in");
+  await magicPage.locator("#lock").click();await magicPage.locator("#deviceConfirm").click();await magicPage.locator("#dashboard").waitFor();
   await magicPage.locator("#logout").click();
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});
   assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions WHERE revoked_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the email session in D1");
@@ -234,12 +240,20 @@ try{
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
   assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
-  assert.match(await serviceCard.locator(".directory-photo-status").innerText(),/Photo réelle à fournir/);
+  assert.doesNotMatch(await serviceCard.innerText(),/non partenaire|Référenc/i,"Directory cards stay plain, without reference labels");
   assert.doesNotMatch(await serviceCard.innerText(),/0197340000/,"Provider cards must not expose phone numbers");
   await phone.goto(base+"/recherche.html?service=hotels&detail=hotels");
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   assert.equal((await phone.locator("#categoryProviderDirectory .directory-provider-card .directory-booking-button").first().innerText()).trim(),"Réserver");
-  console.log("PASS published browser: provider cards hide phone numbers, show honest photo status and use category-appropriate actions");
+  await phone.goto(base+"/recherche.html?service=livraison&detail=livraison");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  const deliveryCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
+  assert.match(await deliveryCard.innerText(),/Coursier Test|INOVA EXPRESS/);
+  assert.doesNotMatch(await deliveryCard.innerText(),/non partenaire|Référenc/i,"Public cards stay plain without partner or source labels");
+  await phone.goto(base+"/recherche.html?service=courses&detail=courses");
+  await phone.locator("#categoryProviderDirectory .directory-empty-message a").waitFor();
+  assert.equal((await phone.locator("#categoryProviderDirectory .directory-empty-message a").innerText()).trim(),"Demander cette prestation");
+  console.log("PASS published browser: provider cards hide phone numbers, delivery listings stay plain, and empty services remain requestable");
   for(const file of htmlFiles){
   await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
  }

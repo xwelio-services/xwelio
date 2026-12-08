@@ -34,7 +34,9 @@
  'Commerce':['commerce','boutique','magasin','vente','vendeur','vendeuse','detail','supermarche'],
  'Autres services':['jardinage','entretien exterieur','aide ponctuelle','autres services'], 'Hôtels':['hotel','hôtel','resort','auberge']};
  const leisure={
- 'nightclubs':['nightclub','night club','discotheque','boite de nuit','club','makoomba','3.14'],
+ 'nightclubs':['nightclub','night club','discotheque','boite de nuit','makoomba','3.14'],
+ 'maquis':['maquis'],
+ 'traiteur':['traiteur','catering'],
  'bars-lounges':['bar','lounge','rooftop','terrasse'],
  'restaurants':['restaurant','resto','brasserie','brunch','cafe','hotel restaurant'], 'hotels':['hotel','hébergement','hebergement','resort','auberge'],
  'activites':['loisir','activite','plage','parc','cinema','tourisme','nautique'],
@@ -67,7 +69,7 @@
   photo.src=officialPhoto||'assets/no-establishment-photo.svg';
   photo.alt=officialPhoto?('Photo publiée pour '+businessName):('Photo réelle non fournie pour '+businessName);
   const photoStatus=document.createElement('p');photoStatus.className='directory-photo-status';
-  photoStatus.textContent=officialPhoto?'Photo publiée par la fiche':'Photo réelle à fournir';
+  photoStatus.textContent=officialPhoto?'Photo publiée par la fiche':'Photo non fournie par l’établissement';
   photo.loading='lazy';photo.decoding='async';photo.onerror=()=>{photo.onerror=null;photo.src='assets/no-establishment-photo.svg';photoStatus.textContent='Photo réelle indisponible — à vérifier';};
   const name=document.createElement('h3');name.textContent=businessName;
   const trade=document.createElement('p');trade.className='directory-trade';trade.textContent=[p.specialty,p.category].filter(Boolean).join(' · ')||detail||category;
@@ -90,7 +92,12 @@
   const backendProviderId=backendRecord?(p.id||''):'';
   link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(backendProviderId)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue)+'&providerCity='+encodeURIComponent(p.city||'')+'&providerDistrict='+encodeURIComponent(p.district||'');
   link.textContent=(['hotels','appartements-meubles','loisirs'].includes(service))?'Réserver':'Faire une demande';
-  el.append(photo,photoStatus,name,trade,profileStatus,description);
+  const isPartner=p.record_type==='partner'||Number(p.is_xwelio_partner)===1;
+  let visual=photo;
+  if(!officialPhoto){el.classList.add('directory-card-compact');visual=document.createElement('span');visual.className='directory-monogram';visual.setAttribute('aria-hidden','true');visual.textContent=businessName.replace(/^(hôtel|hotel|restaurant|maquis|bar|pension|auberge|motel|salon|boutique|ets\.?|établissements?)\s+/i,'').replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'XS';}
+  el.append(visual,name,trade);
+  if(isPartner)el.append(profileStatus);
+  el.append(description);
   if(addressValue)el.append(address);
   el.append(link);
   return el;
@@ -117,6 +124,7 @@
   'commerce':/commerce|boutique|magasin|vente|supermarche|retail/,
   'autres-services':/jardinage|photographie|photographe|video|evenementiel|autres services/
  };
+ const PAGE=36;let shown=PAGE,currentCity='Cotonou',currentQuery='';
  const render=()=>{
   const sourceText=p=>norm([p.category,p.specialty,p.description,p.business_name,p.title,p.full_name].filter(Boolean).join(' '));
   const categoryOf=p=>norm(p.category||'').replace(/\s+/g,' ').trim();
@@ -159,11 +167,38 @@
   // Deduplicate by normalized business name + city while preserving the richest record.
   const unique=new Map();
   filtered.forEach(p=>{const k=norm(p.business_name||p.title||p.full_name)+'|'+norm(p.city);if(!unique.has(k))unique.set(k,p);else{const old=unique.get(k);unique.set(k,{...p,...old,...Object.fromEntries(['photo_url','image_url','logo_url','website','address','description','specialty','district'].filter(f=>!old[f]&&p[f]).map(f=>[f,p[f]]))});}});
-  const rows=[...unique.values()];
+  const allRows=[...unique.values()];
+  // Filtre par ville et affichage progressif : l'annuaire compte plusieurs milliers de fiches.
+  const cityCounts=new Map();allRows.forEach(p=>{const c=(p.city||'').trim();if(c)cityCounts.set(c,(cityCounts.get(c)||0)+1);});
+  const priority=['Cotonou','Abomey-Calavi','Porto-Novo','Sèmè-Kpodji','Ouidah','Parakou'];
+  const cities=[...cityCounts.keys()].sort((a,b)=>{const ia=priority.indexOf(a),ib=priority.indexOf(b);if(ia!==-1||ib!==-1)return (ia===-1?99:ia)-(ib===-1?99:ib);return a.localeCompare(b,'fr');});
+  if(currentCity!=='all'&&!cityCounts.has(currentCity))currentCity='all';
+  const nameQuery=norm(currentQuery);
+  const rows=allRows.filter(p=>(currentCity==='all'||(p.city||'').trim()===currentCity)&&(!nameQuery||norm([p.business_name,p.title,p.full_name,p.district,p.specialty].filter(Boolean).join(' ')).includes(nameQuery)));
   root.innerHTML='';
-  if(rows.length)rows.forEach(p=>root.append(card(p)));
-  else root.innerHTML='<p class="directory-empty-message">Aucun établissement n’est actuellement disponible dans cette catégorie.</p>';
-  const count=document.createElement('p');count.className='directory-results-count';count.textContent=rows.length+' établissement(s) disponible(s)';root.prepend(count);
+  const tools=document.createElement('div');tools.className='directory-tools';
+  const cityLabel=document.createElement('label');cityLabel.className='directory-tool';cityLabel.textContent='Ville';
+  const citySelect=document.createElement('select');citySelect.setAttribute('aria-label','Filtrer par ville');
+  citySelect.append(new Option('Toutes les villes ('+allRows.length+')','all'));
+  cities.forEach(c=>citySelect.append(new Option(c+' ('+cityCounts.get(c)+')',c)));
+  citySelect.value=currentCity;citySelect.addEventListener('change',()=>{currentCity=citySelect.value;shown=PAGE;render();});
+  cityLabel.append(citySelect);
+  const searchLabel=document.createElement('label');searchLabel.className='directory-tool';searchLabel.textContent='Nom ou quartier';
+  const searchInput=document.createElement('input');searchInput.type='search';searchInput.placeholder='Ex. Haie Vive, Fidjrossè…';searchInput.value=currentQuery;
+  let typing;searchInput.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{currentQuery=searchInput.value;shown=PAGE;render();const again=root.querySelector('.directory-tools input');if(again){again.focus();again.setSelectionRange(again.value.length,again.value.length);}},250);});
+  searchLabel.append(searchInput);
+  if(allRows.length>12)tools.append(cityLabel,searchLabel);
+  const count=document.createElement('p');count.className='directory-results-count';count.textContent=rows.length+' établissement'+(rows.length>1?'s':'')+(currentCity!=='all'?' à '+currentCity:'');
+  root.append(tools,count);
+  if(rows.length)rows.slice(0,shown).forEach(p=>root.append(card(p)));
+  else {
+   const empty=document.createElement('div');empty.className='directory-empty-message';
+   const text=document.createElement('p');text.textContent=currentQuery?'Aucun établissement ne correspond à cette recherche.':'Aucun établissement affiché pour cette prestation pour le moment.';
+   const request=document.createElement('a');request.className='button button-orange';request.href='reservation.html?service='+encodeURIComponent(category||categoryMap[serviceKey]||serviceKey)+'&detail='+encodeURIComponent(detail||'');
+   request.textContent='Demander cette prestation';
+   empty.append(text,request);root.append(empty);
+  }
+  if(rows.length>shown){const more=document.createElement('button');more.type='button';more.className='button directory-more';more.textContent='Afficher plus ('+(rows.length-shown)+' restants)';more.addEventListener('click',()=>{shown+=PAGE;render();});root.append(more);}
  };
 
  if(!service){root.innerHTML='';return;}
@@ -240,7 +275,8 @@
   if(!isLeisure)return true;
   const t=norm([p.category,p.specialty,p.description,p.business_name].join(' '));
   const groups={
-   'nightclubs':['nightclub','night club','discotheque','boite de nuit','club','discobar'],
+   'nightclubs':['nightclub','night club','discotheque','boite de nuit','discobar'],
+   'traiteur':['traiteur','catering'],
    'bars-lounges':['bar','lounge','rooftop','buvette','terrasse','cocktail','pub'],
    'restaurants':['restaurant','resto','restauration','brasserie','brunch','cafe','cuisine'],
    'maquis':['maquis'],
@@ -260,12 +296,12 @@
    catch(e){console.warn('Logements publiés indisponibles',e);}
   }
   const local=[...recensement,...accommodations].filter(p=>norm(p.record_status)==='official_verified' || (p.record_type==='partner' && norm(p.status)==='approved'));
-  const publicRecensement=recensement.filter(p=>norm(p.record_type)==='public_reference');
+  const publicRecensement=recensement.filter(p=>norm(p.record_type)==='public reference');
   const curatedPublic=[...publicRecensement,...publicListings,...officialHotelListings].map(p=>({...p,record_type:p.record_type||'public_reference'}));
   const verifiedHotels=local.filter(p=>service==='hotels' && (norm(p.category).includes('hotel') || norm(p.specialty).includes('hotel') || norm(p.business_name).includes('hotel')));
   const categoryLocal=service==='hotels'?verifiedHotels:local;
   // N'afficher comme officiellement inscrit que les profils vérifiés. Les fiches en attente et les simples références publiques restent exclues.
-  all=service==='hotels'?[...verifiedHotels,...officialHotelListings]:[...categoryLocal,...curatedPublic];
+  all=service==='hotels'?[...verifiedHotels,...officialHotelListings,...publicRecensement]:[...categoryLocal,...curatedPublic];
   render();
   try{
    const apiCategory=service==='appartements-meubles'?'Appartements meublés':service==='hotels'?'Hôtels':category;
@@ -273,7 +309,7 @@
    if(r.ok){const d=await r.json();remote=Array.isArray(d.providers)?d.providers:[];}
   }catch(e){console.warn('Annuaire distant indisponible — affichage du recensement local conservé',e);}
   const merged=new Map();
-  [...(service==='hotels'?remote.filter(p=>norm(p.category).includes('hotel')||norm(p.specialty).includes('hotel')||norm(p.business_name).includes('hotel')):remote),...categoryLocal,...(service==='hotels'?officialHotelListings:curatedPublic)].forEach(p=>{
+  [...(service==='hotels'?remote.filter(p=>norm(p.category).includes('hotel')||norm(p.specialty).includes('hotel')||norm(p.business_name).includes('hotel')):remote),...categoryLocal,...(service==='hotels'?[...officialHotelListings,...publicRecensement]:curatedPublic)].forEach(p=>{
    const rawName=p.business_name||p.full_name||p.title||'';
    const key=norm(rawName).replace(/\s+/g,' ').trim()+'|'+norm(p.city||'');
    if(!rawName)return;
@@ -293,7 +329,7 @@
    const verification=norm(p.verification_status);
    const recordStatus=norm(p.record_status);
    const partner=(recordType==='partner' && (status==='approved'||verification==='verified')) || (p.is_xwelio_partner===1 && status==='approved');
-   const verifiedDirectory=(recordType==='directory'||recordType==='national directory') && recordStatus==='official verified';
+   const verifiedDirectory=recordType==='directory'||recordType==='national directory';
    const publishedAccommodation=recordType==='accommodation' && (p.is_published===1||norm(p.publication_status)==='published');
    const publicReference=recordType==='public reference'||recordType==='official public listing';
    return partner||verifiedDirectory||publishedAccommodation||publicReference;

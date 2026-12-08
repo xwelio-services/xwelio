@@ -1,3 +1,4 @@
+import { notifyAdmins, pushPublicKey, saveSubscription, sendPushToSubscription } from "./admin-push.js";
 import { EMAIL_LOGO_PNG_BASE64 } from "./email-logo.js";
 import { handleDirectoryQuotes, autoSendQuotes, listingImageUrl } from "./directory-quotes.js";
 function validSchedule(date,time){
@@ -433,7 +434,12 @@ function brandSystemEmail(content){
  return emailShell(content);
 }
 async function sendMail(env, subject, html) {
-  return sendTransactionalEmail(env,env.NOTIFY_EMAIL || "xwelio.services@gmail.com",subject,brandSystemEmail(html));
+  // Chaque notification administrateur part aussi en notification push sur les appareils abonnés.
+  const [mail]=await Promise.all([
+    sendTransactionalEmail(env,env.NOTIFY_EMAIL || "xwelio.services@gmail.com",subject,brandSystemEmail(html)),
+    notifyAdmins(env,subject,"Touchez pour ouvrir l’administration XWELIO SERVICES.")
+  ]);
+  return mail;
 }
 async function createPaymentLink(env,requestId){
  // Lien personnel envoyé par e-mail : ouvre directement la page de paiement
@@ -752,7 +758,10 @@ export default {
       if(!check.ok){console.error("FedaPay status",check.status,data);return json({error:"Vérification du paiement impossible."},502,origin);}
       const tx=data["v1/transaction"]||data.transaction||data,status=String(tx.status||"").toLowerCase();
       if(String(tx.id)!==String(row.fedapay_transaction_id)||Number(tx.amount)!==Number(row.final_payment_amount_xof)||tx.currency?.iso!=="XOF")return json({error:"Le paiement ne correspond pas au tarif confirmé. Contactez XWELIO SERVICES."},409,origin);
-      if(status==="approved")await env.DB.prepare("UPDATE service_requests SET payment_status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
+      if(status==="approved"){
+        await env.DB.prepare("UPDATE service_requests SET payment_status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
+        await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),Number(row.final_payment_amount_xof||0).toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+      }
       else if(["declined","canceled","refunded"].includes(status))await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,requestId).run();
       return json({success:true,...summary,payment_status:status==="approved"?"paid":status||"pending"},200,origin);
     }
@@ -792,6 +801,33 @@ export default {
       if(path==="/api/admin/session/logout" && request.method==="POST"){
         const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
         if(token&&token!==env.ADMIN_TOKEN)await env.DB.prepare("UPDATE admin_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL").bind(await sha(token)).run();
+        return json({success:true},200,origin);
+      }
+      if(path==="/api/admin/device" && request.method==="POST"){
+        // Mémorise cet appareil : session longue (1 an), révocable à tout moment.
+        // Le jeton administrateur principal n'est jamais enregistré sur l'appareil.
+        const sessionToken=randomHex(32),days=365;
+        await env.DB.prepare("INSERT INTO admin_sessions(id,token_hash,expires_at) VALUES(?,?,?)").bind(uid(),await sha(sessionToken),sqliteUtc(Date.now()+days*864e5)).run();
+        const current=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
+        if(current&&current!==env.ADMIN_TOKEN)await env.DB.prepare("UPDATE admin_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=? AND revoked_at IS NULL").bind(await sha(current)).run();
+        return json({success:true,token:sessionToken,expires_at:new Date(Date.now()+days*864e5).toISOString()},200,origin);
+      }
+      if(path==="/api/admin/push/key" && request.method==="GET"){
+        try{return json({public_key:await pushPublicKey(env)},200,origin);}
+        catch{return json({error:"Les notifications ne sont pas encore activées sur le serveur."},503,origin);}
+      }
+      if(path==="/api/admin/push/subscribe" && request.method==="POST"){
+        const body=await readBody(request);
+        try{await saveSubscription(env,body?.subscription,clean(body?.label,80));}
+        catch(error){return json({error:error.message||"Abonnement impossible."},400,origin);}
+        return json({success:true},200,origin);
+      }
+      if(path==="/api/admin/push/test" && request.method==="POST"){
+        const body=await readBody(request),endpoint=clean(body?.endpoint,1000);
+        const sub=endpoint&&await env.DB.prepare("SELECT endpoint,p256dh,auth FROM admin_push_subscriptions WHERE endpoint=?").bind(endpoint).first();
+        if(!sub)return json({error:"Cet appareil n’est pas abonné aux notifications."},404,origin);
+        const status=await sendPushToSubscription(env,sub,{title:"Notifications activées",body:"Vous recevrez ici chaque nouvelle demande, candidature et paiement.",url:"/admin.html"});
+        if(status<200||status>=300)return json({error:"Le service de notification a refusé l’envoi (HTTP "+status+")."},502,origin);
         return json({success:true},200,origin);
       }
       if(path==="/api/admin/test-email" && request.method==="POST"){

@@ -3201,3 +3201,19 @@ body.home-page .heritage-slideshow .heritage-slide img{display:block!important;w
 .credits-list img{display:block;width:100%;height:150px;object-fit:cover}
 .credits-list div{padding:12px 14px}.credits-list strong{display:block;color:#0b1d31;font-size:14px;margin-bottom:4px}
 .credits-list a{color:#0b1d31;text-decoration:underline}
+/* Annuaire : filtres ville / nom et affichage progressif */
+.directory-tools{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:12px;margin:4px 0 2px}
+.directory-tool{display:grid;gap:6px;font-size:12px;font-weight:700;color:#344a57}
+.directory-tool select,.directory-tool input{height:44px;border:1px solid #d5dcd9;border-radius:8px;padding:0 12px;background:#fff;font-size:14px;color:#0b1d31}
+.directory-more{grid-column:1/-1;justify-self:center;margin:12px 0 4px;background:#fff;color:#0b1d31;border:1px solid #0b1d31;border-radius:8px;padding:13px 26px;font-size:13px}
+.directory-source{margin:6px 0 0;font-size:11px;color:#7a8794}
+@media(max-width:640px){.directory-tools{grid-template-columns:1fr}}
+/* Fiches sans photo : carte compacte avec monogramme, sans grand cadre vide */
+.directory-provider-card.directory-card-compact{display:grid!important;grid-template-columns:52px minmax(0,1fr);column-gap:14px;align-items:start;padding:18px!important}
+.directory-card-compact>*:not(.directory-monogram){grid-column:2;margin-left:0!important;margin-right:0!important;text-align:left!important}
+.directory-card-compact h3{margin:2px 0 4px!important;font-size:16px!important}
+.directory-card-compact .directory-trade,.directory-card-compact .directory-description,.directory-card-compact .directory-zone{margin:2px 0!important;font-size:13px!important}
+.directory-card-compact .directory-booking-button{justify-self:start;margin-top:10px!important;width:auto!important;padding:11px 18px!important}
+.directory-monogram{grid-row:1/span 6;width:52px;height:52px;border-radius:12px;background:#0b1d31;color:#fff;display:grid;place-items:center;font:800 17px Manrope,"DM Sans",sans-serif;letter-spacing:.5px}
+.directory-card-compact>*:not(.directory-monogram){padding-left:0!important;padding-right:0!important}
+.directory-card-compact .directory-booking-button{justify-self:start!important;margin-left:0!important;align-self:start}
