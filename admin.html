@@ -174,9 +174,9 @@
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
 <section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden>
-<h2>Tous les prestataires</h2><p>Partenaires, candidatures, fiches d’annuaire et logements apparaissent ici avec leur statut et leurs actions adaptées.</p>
+<h2>Tous les prestataires</h2><p>Partenaires, candidatures, logements et fiches référencées en ligne apparaissent ici, y compris les prestataires sans compte XWELIO.</p>
 <div class="provider-toolbar"><input class="admin-input" id="providerSearch" type="search" aria-label="Rechercher un prestataire" placeholder="Rechercher un nom, service, téléphone ou ville…">
-<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO</option><option value="application">Candidatures</option><option value="directory">Fiches d’annuaire</option><option value="accommodation">Logements</option></select>
+<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO</option><option value="application">Candidatures</option><option value="directory">Prestataires référencés en ligne</option><option value="accommodation">Logements</option></select>
 <select class="admin-input" id="providerStatusFilter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="approved">Approuvés</option><option value="suspended">Suspendus</option><option value="pending">En attente</option><option value="under_review">En examen</option><option value="rejected">Refusés</option><option value="published">Publiés</option><option value="unpublished">Masqués</option><option value="available">Disponibles</option><option value="unavailable">Indisponibles</option></select></div>
 <p class="provider-results" id="providerResults" aria-live="polite"></p>
 <table class="admin-table"><thead><tr><th>Profil et contact</th><th>Activité et zone</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="providers"></tbody></table></section>
@@ -274,7 +274,7 @@ async function load(){
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
    $("admSubtitle").textContent="Dernière actualisation à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 }
-const PROVIDER_SOURCE_LABEL={partner:"Partenaire XWELIO",application:"Candidature",directory:"Fiche d’annuaire",accommodation:"Logement"};
+const PROVIDER_SOURCE_LABEL={partner:"Partenaire XWELIO",application:"Candidature",directory:"Prestataire référencé en ligne",accommodation:"Logement"};
 function providerStatusKey(x){
  if(x.record_type==="directory")return Number(x.is_published)?"published":"unpublished";
  if(x.record_type==="accommodation")return !Number(x.is_published)?"unpublished":Number(x.is_available)?"available":"unavailable";
@@ -313,7 +313,7 @@ function renderProviders(){
   const contact=[x.phone,x.email].filter(Boolean).map(esc).join(" · ")||"Contact non renseigné";
   const zone=[x.district,x.city].filter(Boolean).map(esc).join(" · ")||"Zone non renseignée";
   const status=providerStatusKey(x);
-  const extra=x.record_type==="directory"?'<span class="cell-sub">'+esc(x.verification_status||"Vérification à confirmer")+'</span>':x.record_type==="partner"&&x.application_id?'<span class="cell-sub">'+(Number(x.account_active)===1?"Accès partenaire actif":"Activation du compte à effectuer")+'</span>':x.record_type==="accommodation"?'<span class="cell-sub">'+(Number(x.is_available)?"Disponible":"Indisponible")+(Number(x.is_published)?" · publié":" · masqué")+'</span>':"";
+   const extra=x.record_type==="directory"?'<span class="cell-sub">'+(Number(x.is_xwelio_partner)===1?"Fiche marquée partenaire XWELIO":"Fiche en ligne · sans compte partenaire")+'</span><span class="cell-sub">'+esc(x.verification_status||"Vérification à confirmer")+'</span>':x.record_type==="partner"&&x.application_id?'<span class="cell-sub">'+(Number(x.account_active)===1?"Accès partenaire actif":"Activation du compte à effectuer")+'</span>':x.record_type==="accommodation"?'<span class="cell-sub">'+(Number(x.is_available)?"Disponible":"Indisponible")+(Number(x.is_published)?" · publié":" · masqué")+'</span>':"";
   const details='<details class="provider-more"><summary>Voir les détails</summary>'+(x.description?'<p>'+esc(x.description)+'</p>':"")+(x.business_address?'<p>Adresse : '+esc(x.business_address)+'</p>':"")+(x.rccm?'<p>RCCM : '+esc(x.rccm)+'</p>':"")+(x.ifu?'<p>IFU : '+esc(x.ifu)+'</p>':"")+(x.coverage_areas?'<p>Zones : '+esc(x.coverage_areas)+'</p>':"")+(x.price_info?'<p>Tarif : '+esc(x.price_info)+'</p>':"")+'</details>';
   const extraRow=x.record_type==="directory"?' data-listing-id="'+esc(x.id)+'"':x.record_type==="accommodation"?' data-accommodation-id="'+esc(x.id)+'"':"";
   return '<tr data-id="'+esc(x.id)+'" data-record-type="'+esc(x.record_type)+'"'+extraRow+'><td><b>'+esc(name)+'</b><span class="cell-sub">'+esc(kind)+'</span><span class="cell-sub">'+contact+'</span>'+details+'</td><td><b>'+esc(x.category||"—")+'</b><span class="cell-sub">'+esc(x.specialty||"")+'</span><span class="cell-sub">'+zone+'</span></td><td>'+badge(STATUS,status)+extra+'</td><td>'+providerActionHtml(x)+'</td></tr>';

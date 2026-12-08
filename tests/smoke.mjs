@@ -10,7 +10,7 @@ for(const id of ["requestForm","name","phone","service","city","area","details"]
 for(const route of ["/api/bookings","/api/providers"]) assert(client.includes(route),"L’espace client n’appelle pas "+route);
 for(const route of ["/api/partners/apply","/api/partners/login","/api/partners/requests"]) assert(partner.includes(route)||application.includes(route),"Route partenaire absente : "+route);
 for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","/assign","providerSearch","provider-edit","exportProviders","disablePush"]) assert(admin.includes(route),"Outil admin absent : "+route);
-assert(admin.includes("Tous les prestataires")&&admin.includes("Outils de gestion"),"L’annuaire complet et les réglages opérationnels doivent être visibles.");
+assert(admin.includes("Tous les prestataires")&&admin.includes("Prestataires référencés en ligne")&&admin.includes("sans compte XWELIO")&&admin.includes("Outils de gestion"),"L’annuaire complet, les prestataires en ligne non inscrits et les réglages opérationnels doivent être visibles.");
 for(const route of ["/api/providers","/api/bookings","/api/admin/requests/","accommodationMatch","/api/admin/push/unsubscribe"]) assert(worker.includes(route),"Le Worker ne gère pas "+route);
 assert(worker.includes("/api/partners/requests/")&&partnerRoutes.includes('from "./worker.js"'),"Le Worker partenaire ne partage pas le gestionnaire courant.");
 assert(application.includes('name="rccm"')&&application.includes('name="files"'),"Le formulaire partenaire doit contenir RCCM et pièces jointes.");

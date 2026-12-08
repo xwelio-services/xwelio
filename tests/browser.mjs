@@ -112,6 +112,7 @@ try{
   await page.locator("#dashboard:not(.hidden)").waitFor();
   for(const id of ["browser-provider","browser-pending-app","browser-directory","browser-accommodation"])
     await page.locator(`#providers tr[data-id="${id}"]`).waitFor();
+  await page.locator("#providers tr[data-id='browser-directory']").getByText("Fiche en ligne · sans compte partenaire").waitFor();
   await page.locator("#providerSourceFilter").selectOption("directory");
   assert.equal(await page.locator("#providers tr[data-record-type='directory']").count(),1);
   await page.locator("#providerSourceFilter").selectOption("");
