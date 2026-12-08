@@ -28,7 +28,9 @@
    providerLabel.textContent='';
    const strong=document.createElement('b');strong.textContent=providerName||'Établissement sélectionné';
    providerLabel.append('Établissement choisi : ',strong);
-   if(providerAddress){const addr=document.createElement('span');addr.className='prefilled-provider-address';addr.textContent=providerAddress;providerLabel.append(addr);}
+    const providerZone=[providerDistrict,providerCity].filter(Boolean).join(', ');
+    const details=[providerAddress,providerZone].filter((value,index,list)=>value&&list.indexOf(value)===index).join(' · ');
+    if(details){const addr=document.createElement('span');addr.className='prefilled-provider-address';addr.textContent=details;providerLabel.append(addr);}
   }
  }
  // Client non connecté : reprendre ses coordonnées de la dernière demande (modifiables).

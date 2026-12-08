@@ -94,6 +94,7 @@
       payload.bookingId='';
       payload.reference='';
       payload.confirmed=false;
+      sessionStorage.setItem('xwelioBookingReturnTo',location.href);
       sessionStorage.setItem('xwelioBookingDraft',JSON.stringify(payload));
       location.assign('recapitulatif.html');
     }catch(error){

@@ -322,15 +322,47 @@ if(categoryProviderDirectory && !document.getElementById("detailTitle")){
  }).catch(error=>showMessage("Le réseau est momentanément indisponible. Veuillez réessayer."));
 }
 
-// Interface conservée en français uniquement.
-// Récapitulatif de demande — informations centrées, sans libellés répétitifs.
+// Récapitulatif professionnel : détails regroupés et libellés explicites.
 const recap=document.getElementById("bookingSummary");
 if(recap){let data={};try{data=JSON.parse(sessionStorage.getItem("xwelioBookingDraft")||"{}");}catch(e){}
- if(!data.name){recap.innerHTML="<p>Aucune demande à récapituler. <a href='services.html'>Revenir aux catégories</a>.</p>";}
+ if(!data.name){recap.classList.add("recap-empty");recap.innerHTML="<strong>Aucune demande à récapituler</strong><p>Choisissez un service et complétez le formulaire avant de continuer.</p><a href='services.html'>Revenir aux services</a>";}
  else{
-  const dateValue=data.requestedDate||data.restaurantDate||data.eventDate||data.checkIn||"";const timeValue=data.requestedTime||data.restaurantTime||data.eventTime||"";const values=[data.reference,data.name,data.service,data.serviceDetail,data.city,data.area,data.details,dateValue,timeValue,data.restaurantGuests,data.guestCount,data.checkOut,data.apartmentGuests,data.restaurantDescription,data.leisureDescription,data.apartmentDescription].filter(v=>v!==undefined&&v!==null&&String(v).trim()!=="");
-  if(data.clientPriceXof){values.push("Montant à payer : "+new Intl.NumberFormat("fr-FR").format(data.clientPriceXof)+" FCFA");}
-  values.forEach(value=>{const row=document.createElement("div");row.className="summary-value-row";row.textContent=String(value);recap.append(row);});
+  const dateValue=data.requestedDate||data.restaurantDate||data.eventDate||data.checkIn||"";
+  const timeValue=data.requestedTime||data.restaurantTime||data.eventTime||"";
+  const serviceTitle=[data.service,data.serviceDetail].filter(Boolean).join(" · ");
+  const chosenName=data.providerName||"";
+  const assignedName=data.assignedListing||data.assignedProvider||"";
+  const providerLabel=chosenName?"Prestataire choisi":(assignedName?"Professionnel proposé":"Attribution");
+  const providerValue=chosenName||assignedName||"XWELIO SERVICES recherchera un professionnel adapté";
+  const location=[data.area,data.city].filter(Boolean).join(", ");
+  const details=[data.details,data.restaurantDescription,data.leisureDescription,data.apartmentDescription].filter(v=>v&&String(v).trim()).join("\n");
+  const facts=[
+   ["Référence",data.reference||"Attribuée après validation"],
+   ["Service",serviceTitle||"À confirmer"],
+   [providerLabel,providerValue],
+   ["Lieu",location||data.providerAddress||"À préciser"],
+   ["Date souhaitée",dateValue],
+   ["Heure souhaitée",timeValue],
+   ["Nombre de personnes",data.restaurantGuests||data.guestCount||data.apartmentGuests||""],
+   ["Montant proposé",data.amount_xof?new Intl.NumberFormat("fr-FR").format(data.amount_xof)+" FCFA":""],
+   ["Mode de réservation",data.bookingMode==="direct"?"Réservation directe":data.bookingMode==="xwelio"?"Avec XWELIO SERVICES":""],
+   ["Arrivée / départ",[data.checkIn,data.checkOut].filter(Boolean).join(" → ")],
+   ["Précisions",details]
+  ];
+  const contact=[["Nom complet",data.name],["Téléphone",data.phone],["E-mail",data.email]];
+  const section=(title,items)=>{
+   const wrap=document.createElement("section");wrap.className="recap-summary-section";
+   const heading=document.createElement("h2");heading.textContent=title;wrap.append(heading);
+   const grid=document.createElement("div");grid.className="recap-summary-grid";
+   items.filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=="").forEach(([label,value])=>{
+    const item=document.createElement("div");item.className="recap-summary-item";
+    const caption=document.createElement("small");caption.textContent=label;
+    const text=document.createElement("strong");text.textContent=String(value);
+    item.append(caption,text);grid.append(item);
+   });
+   wrap.append(grid);return wrap;
+  };
+  recap.replaceChildren(section("Votre demande",facts),section("Vos coordonnées",contact));
  }
 }
 

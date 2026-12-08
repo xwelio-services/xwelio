@@ -69,6 +69,11 @@ jobs:
             npx wrangler d1 execute xwelio-db --remote --file migrations/0010_payment_link_token.sql --yes
           fi
           npx wrangler d1 execute xwelio-db --remote --file migrations/0011_admin_devices_push.sql --yes
+          if npx wrangler d1 execute xwelio-db --remote --json --command "SELECT name FROM pragma_table_info('service_requests') WHERE name='requested_provider_id'" | grep -q requested_provider_id; then
+            echo "requested provider columns already present"
+          else
+            npx wrangler d1 execute xwelio-db --remote --file migrations/0012_requested_providers.sql --yes
+          fi
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch

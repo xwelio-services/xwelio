@@ -20,6 +20,7 @@ body.new-request-page{background:#f7f8f7;min-height:100vh}
 #clientNewRequestPanel .client-new-request-heading{display:none}
 .client-new-request-form{display:grid;gap:18px;max-width:780px;margin:auto}
 .client-request-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.client-request-location[hidden]{display:none!important}
 .client-new-request-form label{display:grid;gap:7px;color:#334b60;font-size:13px;font-weight:750;min-width:0}
 .client-new-request-form input,.client-new-request-form select,.client-new-request-form textarea{width:100%;min-width:0;box-sizing:border-box;min-height:47px;padding:11px 12px;border:1px solid #d5e1e6;border-radius:9px;background:#fbfcfd;color:#17334d;font:inherit;font-size:15px}
 .client-new-request-form textarea{min-height:110px;resize:vertical}
@@ -33,6 +34,15 @@ body.new-request-page{background:#f7f8f7;min-height:100vh}
 .client-request-provider input{width:18px;min-width:18px;height:18px;min-height:18px;margin:2px 0 0;accent-color:#078b83}
 .client-request-provider strong{display:block;color:#173b56;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .client-request-provider small{display:block;margin-top:4px;color:#647687;font-size:11px;line-height:1.45}
+.client-selected-provider{padding:18px;border:1px solid #b8ddd6;border-left:4px solid #078b83;border-radius:12px;background:#fff}
+.client-selected-provider[hidden]{display:none}
+.client-selected-provider-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.client-selected-provider-kicker{display:block;color:#078b83;font-size:11px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.client-selected-provider strong{display:block;margin-top:5px;color:#173b56;font-size:18px;line-height:1.35}
+.client-selected-provider-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.client-selected-provider-details span{display:block;padding:10px 12px;border-radius:9px;background:#f5f8f9;color:#536779;font-size:12px;line-height:1.5}
+.client-selected-provider-details b{display:block;margin-bottom:2px;color:#173b56;font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+.client-provider-change{flex:none;border:1px solid #d5e1e6;border-radius:8px;background:#fff;color:#173b56;padding:8px 10px;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
 .client-request-empty{grid-column:1/-1;margin:0;padding:14px;border-radius:9px;background:#fff;color:#647687;font-size:13px;line-height:1.55}
 .client-request-note{margin:11px 0 0;color:#748391;font-size:11px;line-height:1.5}
 .client-new-request-message{margin:0;text-align:center;font-size:13px;color:#087f83}
@@ -59,10 +69,12 @@ body.new-request-page{background:#f7f8f7;min-height:100vh}
             <div class="client-request-grid">
               <label>Catégorie de service *<select id="clientRequestCategory" name="category" required><option value="">Sélectionner une catégorie</option><option>Appartements meublés</option><option>Assistance technique</option><option>Beauté &amp; bien-être</option><option>Commerce</option><option>Courses</option><option>Dépannage</option><option>Hôtels</option><option>Livraison</option><option>Loisirs &amp; sorties</option><option>Nettoyage</option><option>Petits travaux</option><option>Transport</option><option>Autres activités immobilières</option><option>Autres services</option></select></label>
               <label>Prestation recherchée *<select id="clientRequestSpecialty" name="specialty" required disabled><option value="">Choisissez d’abord une catégorie</option></select></label>
-              <label>Commune *<input id="clientRequestCity" name="city" required autocomplete="address-level2" placeholder="Ex. : Cotonou"></label>
-              <label>Quartier / zone *<input id="clientRequestDistrict" name="district" required autocomplete="address-level3" placeholder="Ex. : Fidjrossè, Akpakpa, Godomey"></label>
+              <div class="client-request-grid client-request-location" id="clientRequestLocation">
+                <label>Commune *<input id="clientRequestCity" name="city" required autocomplete="address-level2" placeholder="Ex. : Cotonou"></label>
+                <label>Quartier / zone *<input id="clientRequestDistrict" name="district" required autocomplete="address-level3" placeholder="Ex. : Fidjrossè, Akpakpa, Godomey"></label>
+              </div>
             </div>
-            <div class="client-request-providers-wrap"><div class="client-request-providers-title"><h4>Prestataires correspondant à votre besoin</h4><span id="clientRequestProviderCount">Choisissez une catégorie pour commencer</span></div><div id="clientRequestProviders" class="client-request-providers" aria-live="polite"><p class="client-request-empty">La liste apparaîtra après le choix de votre catégorie et de votre commune.</p></div><p class="client-request-note">Les coordonnées privées des professionnels ne sont jamais affichées. Certaines fiches publiques nécessitent une confirmation de disponibilité.</p></div>
+            <div class="client-request-providers-wrap" id="clientRequestProviderArea"><div id="clientProviderChoices"><div class="client-request-providers-title"><h4>Prestataires correspondant à votre besoin</h4><span id="clientRequestProviderCount">Choisissez une catégorie pour commencer</span></div><div id="clientRequestProviders" class="client-request-providers" aria-live="polite"><p class="client-request-empty">La liste apparaîtra après le choix de votre catégorie et de votre commune.</p></div><p class="client-request-note">Les coordonnées privées des professionnels ne sont jamais affichées.</p></div><article id="clientSelectedProvider" class="client-selected-provider" aria-live="polite" hidden></article></div>
             <label class="client-request-description">Décrivez votre besoin *<textarea id="clientRequestDescription" name="description" rows="4" maxlength="2500" required placeholder="Expliquez précisément ce que vous recherchez…"></textarea></label>
             <div class="client-request-grid"><label>Date souhaitée *<input id="clientRequestDate" name="requestedDate" type="date" required></label><label>Heure souhaitée *<select id="clientRequestTime" name="requestedTime" required><option value="">Choisir une heure</option></select></label></div>
             <input type="hidden" id="clientRequestProviderId" name="provider" value=""><input type="hidden" id="clientRequestProviderName" name="providerName" value="">
