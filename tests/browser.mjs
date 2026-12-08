@@ -102,6 +102,34 @@ try{
   await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("completed"));
   assert.equal(sql.prepare("SELECT commission_amount_fcfa FROM provider_commissions WHERE service_request_id=?").get(booking.id).commission_amount_fcfa,2250);
   console.log("PASS browser: partner activation, login, accept/start/complete and commission");
+  sql.exec(`INSERT INTO provider_applications(id,full_name,business_name,phone,email,category,specialty,city,status)
+    VALUES('browser-pending-app','Contact Candidat','Candidat Démo','0197340021','candidate@example.invalid','Livraison','Livraison de colis','Cotonou','pending');
+    INSERT INTO directory_listings(id,business_name,category,specialty,city,is_published)
+    VALUES('browser-directory','Fiche Annuaire Démo','Livraison','Course','Cotonou',0);
+    INSERT INTO accommodations(id,title,city,is_available,is_published)
+    VALUES('browser-accommodation','Logement Démo','Cotonou',1,0);`);
+  await page.goto(base+"/admin.html?view=providers",{waitUntil:"domcontentloaded"});
+  await page.locator("#dashboard:not(.hidden)").waitFor();
+  for(const id of ["browser-provider","browser-pending-app","browser-directory","browser-accommodation"])
+    await page.locator(`#providers tr[data-id="${id}"]`).waitFor();
+  await page.locator("#providerSourceFilter").selectOption("directory");
+  assert.equal(await page.locator("#providers tr[data-record-type='directory']").count(),1);
+  await page.locator("#providerSourceFilter").selectOption("");
+  await page.locator("#providers tr[data-id='browser-provider'] .edit-provider").click();
+  await page.waitForURL("**/admin.html?view=provider-edit*");
+  await page.locator("#tabProviderEditor:not([hidden])").waitFor();
+  await page.locator("#providerEditorFields input[name='business_name']").fill("Partenaire Modifié");
+  await page.locator("#providerEditForm button[type='submit']").click();
+  await page.waitForURL("**/admin.html?view=providers");
+  await page.locator("#providers tr[data-id='browser-provider']").getByText("Partenaire Modifié").waitFor();
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,"Provider directory fits the iPhone viewport");
+  await page.goto(base+"/admin.html?view=settings",{waitUntil:"domcontentloaded"});
+  await page.locator("#dashboard:not(.hidden)").waitFor();
+  await page.locator("#exportProviders").waitFor();
+  const [providerExport]=await Promise.all([page.waitForEvent("download"),page.locator("#exportProviders").click()]);
+  assert.equal(providerExport.suggestedFilename(),"xwelio-annuaire-prestataires.csv");
+  console.log("PASS browser: full provider directory, dedicated edit page, mobile layout and settings export");
   await ctx.close();
   const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
   await phone.goto(base+"/reservation.html?service=beaute-bien-etre");

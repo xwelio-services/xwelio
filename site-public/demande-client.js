@@ -9,16 +9,45 @@
  async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,...opts.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Une erreur est survenue.");return d;}
  function say(t,err=false){const el=$("requestDetailMessage");el.textContent=t;el.style.color=err?"#a32626":"#087f83";}
  function summary(){return `<strong>${esc(item.reference||item.id)}</strong><div style="margin-top:7px">${esc(item.category||"Demande de service")}${item.specialty?" — "+esc(item.specialty):""}</div><div style="margin-top:5px;color:#647789;font-size:13px">${esc(item.city||"")}${item.district?" — "+esc(item.district):""}</div>`;}
- function render(){
-  const status=String(item.status||"pending").toLowerCase(), editable=status==="pending", cancelled=status==="cancelled";
-  const statusClass=cancelled?"cancelled":"";
-  $("requestDetailContent").innerHTML=`<div class="request-ref">${esc(item.reference||item.id)}</div><span class="request-status ${statusClass}">${esc(labels[status]||item.status||"En attente")}</span><h2>${esc(item.category||"Demande de service")}${item.specialty?" — "+esc(item.specialty):""}</h2><div class="request-data"><div class="request-row"><span>Localisation</span><strong>${esc([item.district,item.city].filter(Boolean).join(", ")||"Non renseignée")}</strong></div><div class="request-row"><span>Date souhaitée</span><strong>${localDate(item.requested_date)}</strong></div><div class="request-row"><span>Heure souhaitée</span><strong>${localTime(item.requested_time)}</strong></div><div class="request-row"><span>Description</span><strong>${esc(item.description||"Non renseignée")}</strong></div><div class="request-row"><span>Envoyée le</span><strong>${beninDateTime(item.created_at)}</strong></div>${item.provider_name?`<div class="request-row"><span>Prestataire</span><strong>${esc(item.provider_name)}</strong></div>`:""}</div>${editable?`<form id="editRequestForm"><label>Description<textarea name="description" rows="4" required>${esc(item.description||"")}</textarea></label><label>Date souhaitée<input type="date" name="requested_date" value="${esc(item.requested_date||"")}" required></label><label>Heure souhaitée<select name="requested_time" required><option value="">Choisir une heure</option>${Array.from({length:36},(_,i)=>{const m=360+i*30,h=String(Math.floor(m/60)).padStart(2,"0"),mm=String(m%60).padStart(2,"0"),v=h+":"+mm;return `<option value="${v}" ${String(item.requested_time||"").slice(0,5)===v?"selected":""}>${v}</option>`}).join("")}</select></label><div class="request-detail-actions"><button class="request-primary" type="submit">Enregistrer les modifications</button><button class="request-danger" type="button" id="cancelRequest">Annuler ma demande</button></div></form>`:cancelled?`<p class="request-intro">Cette demande est annulée.</p>`:`<p class="request-intro">Cette demande n’est plus modifiable directement. Pour toute assistance, contactez notre support.</p>`}`;
-  const actions=$("requestDetailActions"); actions.innerHTML="";
-  if(cancelled){actions.innerHTML='<button class="request-primary" id="contactSupportDetail" type="button">Contacter le support</button>';}else if(!editable){actions.innerHTML='<button class="request-primary" id="contactSupportDetail" type="button">Contacter le support</button>';}
-  if($("cancelRequest"))$("cancelRequest").addEventListener("click",()=>showView("cancel"));
-  if($("contactSupportDetail"))$("contactSupportDetail").addEventListener("click",openSupport);
-  if($("editRequestForm"))$("editRequestForm").addEventListener("submit",async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;try{const d=await api(`/api/clients/requests/${encodeURIComponent(item.id)}/update`,{method:"POST",body:JSON.stringify(b)});item={...item,...b};say(d.message||"Votre demande a été mise à jour.");render();}catch(err){say(err.message,true);}finally{btn.disabled=false;}});
- }
+  function render(){
+   const status=String(item.status||"pending").toLowerCase();
+   const paymentStatus=String(item.payment_status||"unpaid").toLowerCase();
+   const amount=Number(item.final_payment_amount_xof);
+   const hasAmount=Number.isSafeInteger(amount)&&amount>0;
+   const paymentStarted=Number(item.payment_started)===1||["creating","pending","paid","declined","canceled","refunded"].includes(paymentStatus);
+   const editable=status==="pending"&&!paymentStarted;
+   const canCancel=editable;
+   const cancelled=status==="cancelled";
+   const paymentLabels={ready:"Tarif confirmé",pending:"Validation du paiement en cours",paid:"Paiement reçu",declined:"Paiement refusé",canceled:"Paiement annulé",refunded:"Paiement remboursé",creating:"Préparation du paiement",unpaid:"Tarif à confirmer"};
+   const statusClass=cancelled?"cancelled":"";
+   const requestRows=[
+    ["Localisation",[item.district,item.city].filter(Boolean).join(", ")||"Non renseignée"],
+    ["Date souhaitée",localDate(item.requested_date)],
+    ["Heure souhaitée",localTime(item.requested_time)],
+    ["Description",item.description||"Non renseignée"],
+    ["Envoyée le",beninDateTime(item.created_at)],
+    ...(item.provider_name?[["Prestataire",item.provider_name]]:[]),
+    ...(hasAmount?[["Tarif confirmé",new Intl.NumberFormat("fr-FR").format(amount)+" FCFA"]]:[]),
+    ["Paiement",paymentLabels[paymentStatus]||"À confirmer"]
+   ];
+   $("requestDetailContent").innerHTML=`<div class="request-ref">${esc(item.reference||item.id)}</div><span class="request-status ${statusClass}">${esc(labels[status]||item.status||"En attente")}</span><h2>${esc(item.category||"Demande de service")}${item.specialty?" — "+esc(item.specialty):""}</h2><div class="request-data">${requestRows.map(([label,value])=>`<div class="request-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div>${editable?`<form id="editRequestForm"><label>Description<textarea name="description" rows="4" required>${esc(item.description||"")}</textarea></label><label>Date souhaitée<input type="date" name="requested_date" value="${esc(item.requested_date||"")}" required></label><label>Heure souhaitée<select name="requested_time" required><option value="">Choisir une heure</option>${Array.from({length:36},(_,i)=>{const m=360+i*30,h=String(Math.floor(m/60)).padStart(2,"0"),mm=String(m%60).padStart(2,"0"),v=h+":"+mm;return `<option value="${v}" ${String(item.requested_time||"").slice(0,5)===v?"selected":""}>${v}</option>`}).join("")}</select></label><div class="request-detail-actions"><button class="request-primary" type="submit">Enregistrer les modifications</button></div></form>`:cancelled?`<p class="request-intro">Cette demande est annulée.</p>`:`<p class="request-intro">Pour toute question sur cette demande, contactez notre support.</p>`}`;
+   const actions=[];
+   const paymentUrl=`paiement.html?request_id=${encodeURIComponent(item.id)}`;
+   if(hasAmount&&paymentStatus==="ready"&&!cancelled&&status!=="rejected"&&status!=="completed")actions.push(`<a class="request-primary" id="requestPay" href="${paymentUrl}">Payer en toute sécurité</a>`);
+   else if(hasAmount&&paymentStatus==="pending")actions.push(`<a class="request-primary" id="requestPay" href="${paymentUrl}">Suivre le paiement</a>`);
+   else if(paymentStatus==="paid")actions.push(`<a class="request-primary" id="requestPay" href="${paymentUrl}">Consulter mon reçu</a>`);
+   if(canCancel)actions.push('<button class="request-danger" type="button" id="cancelRequest">Annuler ma demande</button>');
+   actions.push('<button class="request-secondary" type="button" id="contactSupportDetail">Contacter le support</button>');
+   $("requestDetailActions").innerHTML=actions.join("");
+   $("cancelRequest")?.addEventListener("click",()=>showView("cancel"));
+   $("contactSupportDetail")?.addEventListener("click",openSupport);
+   $("editRequestForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget)),btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Enregistrement…";
+    try{const d=await api(`/api/clients/requests/${encodeURIComponent(item.id)}/update`,{method:"POST",body:JSON.stringify(b)});item={...item,...b};say(d.message||"Votre demande a été mise à jour.");render();}
+    catch(err){say(err.message,true);}
+    finally{btn.disabled=false;btn.textContent="Enregistrer les modifications";}
+   });
+  }
  function showView(view,push=true){currentView=view;const views={detail:"requestDetailView",cancel:"requestCancelView",cancelled:"requestCancelledView",support:"requestSupportView",sent:"requestSupportSentView"};Object.entries(views).forEach(([key,elementId])=>{$(elementId).hidden=key!==view;});
   $("requestBack").hidden=false;
   if(view==="detail")$("requestBack").textContent="← Retour à mes demandes";

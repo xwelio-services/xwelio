@@ -131,6 +131,7 @@
 </div>
 
 <button class="pay-btn ghost" id="checkButton" type="button">Actualiser le statut</button>
+<a class="pay-btn ghost" id="paymentSupportLink" href="mailto:contact@xwelio.bj" hidden>Contacter le support</a>
 <ul class="pay-trust">
 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Connexion chiffrée</li>
 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Statut vérifié auprès de FedaPay</li>
@@ -154,7 +155,7 @@
 (()=>{
  const API="https://xwelio-api.xwelio-services.workers.dev";
  const $=id=>document.getElementById(id);
- const box=$("paymentSummary"),statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone");
+  const box=$("paymentSummary"),statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone"),support=$("paymentSupportLink");
  const icons={info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',err:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',wait:'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'};
  const show=(title,message,tone="info")=>{statusBox.className="status-box "+tone;statusBox.querySelector("svg").innerHTML=icons[tone]||icons.info;statusBox.querySelector("strong").textContent=title;statusBox.querySelector("p").textContent=message;};
  const steps=state=>{const order=["price","pay","done"],idx=order.indexOf(state);document.querySelectorAll("#paySteps li[data-step]").forEach(li=>{const i=order.indexOf(li.dataset.step);li.classList.toggle("done",i<idx||(state==="done"&&i<=idx));li.classList.toggle("current",i===idx&&state!=="done");});};
@@ -180,31 +181,47 @@
  const syncMethod=()=>{const card=method()==="card";$("phoneField").hidden=card;$("cardNote").hidden=!card;};
  form.addEventListener("change",syncMethod);syncMethod();
  let pollTimer=null,pollUntil=0,checkoutWindow=null,amountXof=0,lastStatus="";
- const startPolling=(ms=180000)=>{pollUntil=Date.now()+ms;if(!pollTimer)pollTimer=setInterval(()=>{if(Date.now()>pollUntil){stopPolling();if(lastStatus!=="paid")show("Paiement non confirmé pour l’instant","Si vous avez validé sur votre téléphone, actualisez le statut dans quelques instants. Sinon, relancez le paiement.","warn");setFormVisible(true);return;}refresh(true);},4000);};
+  const startPolling=(ms=180000)=>{pollUntil=Date.now()+ms;if(!pollTimer)pollTimer=setInterval(()=>{if(Date.now()>pollUntil){stopPolling();if(lastStatus!=="paid")show("Paiement non confirmé pour l’instant","Si aucune demande n’est apparue, vérifiez le numéro et l’opérateur. Avant un nouvel essai, vérifiez aussi l’historique de votre portefeuille Mobile Money.","warn");setFormVisible(true);return;}refresh(true);},4000);};
  const stopPolling=()=>{if(pollTimer){clearInterval(pollTimer);pollTimer=null;}};
- const setFormVisible=v=>{form.hidden=!v;pay.disabled=false;pay.textContent=amountXof?"Payer "+fcfa(amountXof):"Payer maintenant";};
+  const setFormVisible=v=>{form.hidden=!v;pay.disabled=false;pay.textContent=lastStatus==="pending"?"Renvoyer la demande de paiement":amountXof?"Payer "+fcfa(amountXof):"Payer maintenant";};
+  const showPaymentSupport=()=>{
+   if(!support)return;
+   const ref=d.reference||requestId||"demande";
+   support.href="mailto:contact@xwelio.bj?subject="+encodeURIComponent("Vérification paiement XWELIO — "+ref)+"&body="+encodeURIComponent("Bonjour XWELIO SERVICES,\n\nJe demande une vérification du paiement associé à la référence "+ref+".\n\nMerci.");
+   support.hidden=false;
+  };
  async function refresh(silent=false){
   try{
    const r=await fetch(API+"/api/payments/status?request_id="+encodeURIComponent(requestId),{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});
-   const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Erreur de vérification");
+    const j=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(j.error||"Erreur de vérification");error.status=r.status;error.code=j.code;throw error;}
    lastStatus=j.payment_status;
-   if(j.reference&&!d.reference){d.reference=j.reference;renderSummary(j);}
+    if(j.reference&&!d.reference){d.reference=j.reference;renderSummary(j);}
    amountXof=Number(j.final_amount_xof)||0;
    $("confirmedAmount").textContent=amountXof?fcfa(amountXof):"Tarif à confirmer";
    $("payAmount").textContent=amountXof?fcfa(amountXof):"—";
    if(j.payment_status==="paid"){stopPolling();steps("done");form.hidden=true;receipt.hidden=false;check.hidden=true;show("Paiement confirmé","Votre paiement a été confirmé par FedaPay. Merci de votre confiance.","ok");try{checkoutWindow?.close()}catch{}return;}
-   if(j.payment_status==="ready"||j.payment_status==="pending"){
+    if(j.payment_status==="ready"||j.payment_status==="pending"){
     steps("pay");
     if(!j.payment_configured){form.hidden=true;show("Paiement en ligne indisponible","Le service de paiement est en cours d’activation. Contactez XWELIO SERVICES pour régler votre prestation.","warn");return;}
-    if(pollTimer){show("En attente de votre validation",method()==="card"?"Terminez le paiement par carte dans l’onglet sécurisé. Cette page se met à jour automatiquement.":"Validez la demande de paiement sur votre téléphone (saisissez votre code secret Mobile Money). Cette page se met à jour automatiquement.","wait");return;}
-    if(!silent||form.hidden){setFormVisible(true);show("Tarif confirmé","Choisissez votre moyen de paiement puis validez. Vous restez sur XWELIO SERVICES pendant toute l’opération.","ok");}
+     if(pollTimer){show("En attente de votre validation",method()==="card"?"Terminez le paiement par carte dans l’onglet sécurisé. Cette page se met à jour automatiquement.":"Validez uniquement la demande qui s’affiche dans le menu sécurisé de votre opérateur. Ne saisissez jamais votre code Mobile Money sur cette page. Cette page se met à jour automatiquement.","wait");return;}
+     if(!silent||form.hidden){
+      setFormVisible(true);
+      if(j.payment_status==="pending")show("Paiement en attente","Si aucune demande n’apparaît sur votre téléphone, vérifiez le numéro et l’opérateur choisis, puis renvoyez la demande. Ne validez que dans le menu sécurisé de votre opérateur.","wait");
+      else show("Tarif confirmé","Choisissez votre moyen de paiement puis validez. Vous restez sur XWELIO SERVICES pendant toute l’opération.","ok");
+     }
     return;
    }
    stopPolling();form.hidden=true;
    if(j.payment_status==="creating"){steps("pay");show("Vérification nécessaire","Une transaction est en préparation. Si cet état persiste, contactez XWELIO SERVICES avant toute nouvelle tentative.","warn");}
    else if(["declined","canceled","refunded"].includes(j.payment_status)){steps("pay");show("Paiement non abouti",j.payment_status==="declined"?"Le paiement a été refusé par l’opérateur. Contactez XWELIO SERVICES pour préparer une nouvelle tentative.":"Le paiement a été annulé. Contactez XWELIO SERVICES pour préparer une nouvelle tentative.","err");}
    else{steps("price");show("En attente de confirmation","XWELIO SERVICES vérifie la disponibilité avec le prestataire et vous communique le tarif définitif. Aucun paiement n’est demandé avant cette confirmation.","info");}
-  }catch(e){if(!silent)show("Vérification momentanément indisponible",e.message,"warn");}
+   }catch(e){
+    if(e.status===409){
+     stopPolling();form.hidden=true;showPaymentSupport();show("Paiement à vérifier","Le statut ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérifier cette transaction.","err");
+    }else if(e.status===502||e.status===503){
+     showPaymentSupport();if(!silent)show("Vérification momentanément indisponible","Le paiement n’est pas confirmé. N’effectuez pas un second paiement avant la vérification ; réessayez plus tard ou contactez le support.","warn");
+    }else if(!silent)show("Vérification momentanément indisponible",e.message,"warn");
+   }
  }
  form.addEventListener("submit",async event=>{
   event.preventDefault();
@@ -227,7 +244,7 @@
     checkout.location.replace(target.href);
    }
    form.hidden=true;
-   show("En attente de votre validation",mode==="card"?"Terminez le paiement par carte dans l’onglet sécurisé. Cette page se met à jour automatiquement.":(j.message||"Validez la demande de paiement sur votre téléphone.")+" Saisissez votre code secret Mobile Money ; cette page se met à jour automatiquement.","wait");
+    show("En attente de votre validation",mode==="card"?"Terminez le paiement par carte dans l’onglet sécurisé. Cette page se met à jour automatiquement.":(j.message||"Validez la demande de paiement sur votre téléphone.")+" Validez uniquement dans l’application ou le menu officiel de votre opérateur. Ne saisissez jamais votre code secret sur cette page.","wait");
    startPolling(mode==="card"?900000:180000);
   }catch(e){try{checkout?.close()}catch{}checkoutWindow=null;show("Paiement non lancé",e.message,"err");setFormVisible(true);}
  });

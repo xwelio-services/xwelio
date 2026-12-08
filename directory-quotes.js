@@ -188,10 +188,19 @@ export async function handleDirectoryQuotes(request, env, url, origin, h) {
   const listingMatch = path.match(/^\/api\/admin\/directory\/([^/]+)$/);
   if (listingMatch && method === "PATCH") {
     const body = await h.readBody(request), id = decodeURIComponent(listingMatch[1]);
-    const email = body?.email === undefined ? undefined : h.clean(body.email, 180).toLowerCase();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Courriel invalide." }, 400);
     const sets = [], args = [];
-    if (email !== undefined) { sets.push("email=?"); args.push(email || null); }
+    const fields = { business_name: 200, category: 120, specialty: 160, description: 3000, phone: 50, email: 180,
+      website: 300, source_url: 300, city: 100, district: 200, coverage_areas: 500,
+      availability_status: 120, verification_status: 250 };
+    for (const [key, max] of Object.entries(fields)) {
+      if (body?.[key] === undefined) continue;
+      let value = h.clean(body[key], max);
+      if (key === "email") value = value.toLowerCase();
+      if (["business_name", "category", "city"].includes(key) && !value) return json({ error: "Le nom, la catégorie et la ville sont obligatoires." }, 400);
+      if (key === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return json({ error: "Courriel invalide." }, 400);
+      if (["website", "source_url"].includes(key) && value && !/^https:\/\//i.test(value)) return json({ error: "Les liens doivent commencer par https://." }, 400);
+      sets.push(key + "=?"); args.push(value || null);
+    }
     if (typeof body?.is_published === "boolean") { sets.push("is_published=?"); args.push(body.is_published ? 1 : 0); }
     if (!sets.length) return json({ error: "Aucune modification." }, 400);
     const r = await env.DB.prepare("UPDATE directory_listings SET " + sets.join(",") + " WHERE id=?").bind(...args, id).run();

@@ -86,6 +86,20 @@
 .dir-tools{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .dir-tools textarea{width:100%;min-height:120px;border:1px solid #cfd8e2;border-radius:9px;padding:10px;font:13px ui-monospace,monospace}
 .search{max-width:320px;margin-bottom:6px}
+.provider-toolbar{display:grid;grid-template-columns:minmax(220px,1.4fr) repeat(2,minmax(150px,.8fr));gap:9px;margin:12px 0}
+.provider-toolbar .admin-input{max-width:none}
+.provider-results{min-height:1.2em;margin:0 0 6px;color:var(--muted);font-size:12.5px}
+.provider-more{margin-top:7px;color:var(--muted);font-size:12px}
+.provider-more summary{cursor:pointer;color:var(--navy);font-weight:700}
+.provider-more p{margin:5px 0;white-space:pre-wrap}
+#tabProviderEditor{max-width:900px;margin-left:auto;margin-right:auto}
+.provider-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.provider-field{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
+.provider-field.full{grid-column:1/-1}
+.provider-field input,.provider-field textarea,.provider-field select{width:100%;padding:10px;border:1px solid #cfd8e2;border-radius:8px;color:var(--ink);font:14px inherit}
+.provider-field textarea{min-height:86px;resize:vertical}
+.provider-editor-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.settings-shortcuts{margin-top:12px}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #edf1f4}
 .set-row:first-of-type{border-top:0}
 .set-row b{display:block;color:var(--navy);font-size:14.5px}.set-row span{color:var(--muted);font-size:13px}
@@ -102,6 +116,9 @@
   .admin-grid{width:100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .admin-kpi{min-width:0;padding:13px;gap:9px;min-height:120px}.admin-kpi>span:last-child{min-width:0;overflow-wrap:anywhere;word-break:normal}
  .admin-kpi strong{font-size:22px}.kpi-icon{width:34px;height:34px}
+  .provider-toolbar{grid-template-columns:1fr}
+  .provider-edit-grid{grid-template-columns:1fr}
+  .provider-field.full{grid-column:auto}
   .adm-tabs{display:none}
  .adm-tabs button{flex-direction:column;gap:3px;padding:7px 10px;font-size:11px;position:relative;min-width:64px}
  .adm-tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
@@ -136,7 +153,7 @@
 <button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg></span><span>Demandes à traiter<strong id="requestCount">0</strong></span></button>
 <button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Paiements reçus<strong id="paidCount">0</strong></span></button>
 <button class="admin-kpi" type="button" data-go="tabApplications"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><span>Candidatures en attente<strong id="pendingCount">0</strong></span></button>
-<button class="admin-kpi" type="button" data-go="tabProviders"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Prestataires actifs<strong id="providerCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabProviders"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Prestataires référencés<strong id="providerCount">0</strong></span></button>
 </div>
 <div class="notify-banner" id="notifyBanner" hidden><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> <b>Recevez chaque nouvelle demande sur ce téléphone.</b></span><button class="adm-btn gold" id="enablePushBanner" type="button">Activer les notifications</button></div>
 <div class="adm-bar"><p class="admin-msg" id="message" role="status" aria-live="polite"></p><button class="adm-btn light" id="logout" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button></div>
@@ -156,7 +173,13 @@
 
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
-<section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden><h2>Prestataires approuvés</h2><table class="admin-table"><thead><tr><th>Nom</th><th>Téléphone</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Livraison</th><th>Accès partenaire</th></tr></thead><tbody id="providers"></tbody></table></section>
+<section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden>
+<h2>Tous les prestataires</h2><p>Partenaires, candidatures, fiches d’annuaire et logements apparaissent ici avec leur statut et leurs actions adaptées.</p>
+<div class="provider-toolbar"><input class="admin-input" id="providerSearch" type="search" aria-label="Rechercher un prestataire" placeholder="Rechercher un nom, service, téléphone ou ville…">
+<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO</option><option value="application">Candidatures</option><option value="directory">Fiches d’annuaire</option><option value="accommodation">Logements</option></select>
+<select class="admin-input" id="providerStatusFilter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="approved">Approuvés</option><option value="suspended">Suspendus</option><option value="pending">En attente</option><option value="under_review">En examen</option><option value="rejected">Refusés</option><option value="published">Publiés</option><option value="unpublished">Masqués</option><option value="available">Disponibles</option><option value="unavailable">Indisponibles</option></select></div>
+<p class="provider-results" id="providerResults" aria-live="polite"></p>
+<table class="admin-table"><thead><tr><th>Profil et contact</th><th>Activité et zone</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="providers"></tbody></table></section>
 
 <section class="tab-panel" id="tabDirectory" role="tabpanel" hidden>
 <div class="admin-box"><h2>Importer une liste officielle</h2><div class="dir-tools"><div><p>Collez un fichier CSV (séparateur virgule ou point-virgule). Colonnes obligatoires : <b>nom, categorie, ville</b>. Facultatives : specialite, quartier, email, telephone, source, registre, description. Les téléphones et e-mails ne sont jamais publiés.</p><input type="file" id="csvFile" accept=".csv,text/csv"></div><div><textarea id="csvText" placeholder="nom;categorie;ville;quartier;email;registre&#10;Hôtel Exemple;Hôtels;Cotonou;Haie Vive;contact@exemple.bj;ANPT"></textarea><button class="adm-btn" id="csvImport" type="button" style="margin-top:8px">Importer</button></div></div></div>
@@ -167,12 +190,20 @@
 
 <section class="tab-panel" id="tabSettings" role="tabpanel" hidden>
 <div class="admin-box" id="pushPanel"><h2>Notifications sur ce téléphone</h2><p>Recevez immédiatement chaque nouvelle demande client, candidature partenaire, réponse de prestataire et paiement.</p>
-<div class="set-row"><div><b>État</b><span id="pushState">Vérification…</span></div><div class="adm-actions"><button class="adm-btn gold" id="enablePush" type="button">Activer</button><button class="adm-btn light" id="testPush" type="button" hidden>Envoyer un test</button></div></div>
+<div class="set-row"><div><b>État</b><span id="pushState">Vérification…</span></div><div class="adm-actions"><button class="adm-btn gold" id="enablePush" type="button">Activer</button><button class="adm-btn light" id="disablePush" type="button" hidden>Désactiver ici</button><button class="adm-btn light" id="testPush" type="button" hidden>Envoyer un test</button></div></div>
 <p class="admin-msg" id="pushMsg" role="status" aria-live="polite"></p></div>
+<div class="admin-box"><h2>Outils de gestion</h2><p>Ouvrez chaque espace dans sa propre vue : la page actuelle est remplacée.</p><div class="adm-actions settings-shortcuts">
+<button class="adm-btn light" type="button" data-go="tabRequests">Demandes clients</button><button class="adm-btn light" type="button" data-go="tabApplications">Candidatures</button><button class="adm-btn light" type="button" data-go="tabProviders">Prestataires</button><button class="adm-btn light" type="button" data-go="tabDirectory">Annuaire public</button><button class="adm-btn light" type="button" data-go="tabCommissions">Commissions</button></div></div>
+<div class="admin-box"><h2>Données des prestataires</h2><p>Exportez les partenaires, candidatures, fiches d’annuaire et logements enregistrés pour un suivi hors ligne.</p><button class="adm-btn gold" id="exportProviders" type="button">Exporter l’annuaire en CSV</button><p class="admin-msg" id="exportMsg" role="status" aria-live="polite"></p></div>
 <div class="admin-box"><h2>Cet appareil</h2>
 <div class="set-row"><div><b>Connexion mémorisée</b><span>Votre session est restaurée automatiquement sur cet appareil.</span></div><button class="adm-btn light" id="forgetDevice" type="button">Déconnecter cet appareil</button></div></div>
 <div id="settingsPanel"></div>
 <div class="admin-box" id="installHelp"><h2>Installer l’application</h2><p><b>iPhone (Safari)</b> : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite XWELIO SERVICES depuis l’icône pour recevoir les notifications.<br><b>Android (Chrome)</b> : touchez « Installer l’application » en haut, ou le menu ⋮ puis « Ajouter à l’écran d’accueil ».</p></div>
+</section>
+<section class="tab-panel admin-box" id="tabProviderEditor" role="tabpanel" hidden>
+<h2 id="providerEditorTitle">Modifier une fiche</h2><p id="providerEditorHint">Les modifications seront enregistrées dans la fiche correspondante.</p>
+<form id="providerEditForm"><div class="provider-edit-grid" id="providerEditorFields"></div>
+<div class="provider-editor-actions"><button class="adm-btn light" type="button" data-go="tabProviders">Annuler</button><button class="adm-btn gold" type="submit">Enregistrer</button></div></form>
 </section>
 </section></main>
 <script>
@@ -184,12 +215,13 @@ const ADMIN_ROUTES={
  home:{title:"Espace administrateur",subtitle:"Vue d’ensemble des opérations",panel:""},
  requests:{title:"Demandes clients",subtitle:"Attribution des prestataires et confirmation des tarifs",panel:"tabRequests"},
  applications:{title:"Candidatures partenaires",subtitle:"Examen et validation des nouveaux professionnels",panel:"tabApplications"},
- providers:{title:"Prestataires",subtitle:"Gestion des partenaires approuvés et de leur disponibilité",panel:"tabProviders"},
+  providers:{title:"Prestataires",subtitle:"Tous les profils, leurs statuts et leurs actions de gestion",panel:"tabProviders"},
+  "provider-edit":{title:"Modifier un prestataire",subtitle:"Mettre à jour la fiche sélectionnée",panel:"tabProviderEditor"},
  directory:{title:"Annuaire",subtitle:"Importation et publication des fiches professionnelles",panel:"tabDirectory"},
  commissions:{title:"Commissions",subtitle:"Suivi des commissions et règlements partenaires",panel:"tabCommissions"},
  settings:{title:"Réglages",subtitle:"Notifications et sécurité de cet appareil",panel:"tabSettings"}
 };
-const PANEL_ROUTES={tabRequests:"requests",tabApplications:"applications",tabProviders:"providers",tabDirectory:"directory",tabCommissions:"commissions",tabSettings:"settings"};
+const PANEL_ROUTES={tabRequests:"requests",tabApplications:"applications",tabProviders:"providers",tabProviderEditor:"provider-edit",tabDirectory:"directory",tabCommissions:"commissions",tabSettings:"settings"};
 const routeTools=document.createElement("div");routeTools.className="admin-view-tools";routeTools.id="adminViewTools";routeTools.hidden=true;routeTools.innerHTML='<a class="admin-back" href="admin.html">← Retour au tableau de bord</a>';
 document.querySelector(".adm-bar").after(routeTools);
 $("adminHomeGrid").insertAdjacentHTML("beforeend",'<button class="admin-kpi" type="button" data-go="tabDirectory"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 0 0-5H20"/></svg></span><span>Annuaire<strong id="directoryCount">—</strong><small>Importer et gérer les fiches publiées</small></span></button><button class="admin-kpi" type="button" data-go="tabCommissions"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span><span>Commissions<strong id="commissionCount">—</strong><small>Consulter les règlements partenaires</small></span></button><button class="admin-kpi" type="button" data-go="tabSettings"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2"/></svg></span><span>Réglages<strong>›</strong><small>Notifications et sécurité de cet appareil</small></span></button>');
@@ -199,22 +231,24 @@ function renderAdminRoute(){
  $("adminHomeGrid").hidden=view!=="home";$("todoBox").hidden=view!=="home";routeTools.hidden=view==="home";
  document.querySelectorAll(".tab-panel").forEach(panel=>panel.hidden=panel.id!==route.panel);
  if(view==="settings")refreshPushState();
- const focus=params.get("focus");if(focus){setTimeout(()=>{const row=document.querySelector('[data-request-id="'+CSS.escape(focus)+'"],tr[data-id="'+CSS.escape(focus)+'"]');if(row){row.scrollIntoView({behavior:"smooth",block:"center"});row.style.outline="2px solid #c9a45c";setTimeout(()=>row.style.outline="",2500);}},50);}
+  if(view==="provider-edit")renderProviderEditor();
+  const focus=params.get("focus");if(focus){setTimeout(()=>{const row=document.querySelector('[data-request-id="'+CSS.escape(focus)+'"],tr[data-id="'+CSS.escape(focus)+'"],tr[data-listing-id="'+CSS.escape(focus)+'"],tr[data-accommodation-id="'+CSS.escape(focus)+'"]');if(row){row.scrollIntoView({behavior:"smooth",block:"center"});row.style.outline="2px solid #c9a45c";setTimeout(()=>row.style.outline="",2500);}},50);}
 }
 const fcfa=n=>n?new Intl.NumberFormat("fr-FR").format(n)+" FCFA":"—";
 const when=s=>{if(!s)return"";const d=new Date(String(s).replace(" ","T")+(String(s).includes("Z")?"":"Z"));return isNaN(d)?esc(s):d.toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});};
-const STATUS={pending:["En attente","warn"],assigned:["Attribuée","info"],accepted:["Acceptée","info"],in_progress:["En cours","info"],completed:["Terminée","ok"],cancelled:["Annulée","err"],rejected:["Refusée","err"],under_review:["En examen","warn"],approved:["Approuvé","ok"],suspended:["Suspendu","err"]};
+const STATUS={pending:["En attente","warn"],assigned:["Attribuée","info"],accepted:["Acceptée","info"],in_progress:["En cours","info"],completed:["Terminée","ok"],cancelled:["Annulée","err"],rejected:["Refusé","err"],under_review:["En examen","warn"],approved:["Approuvé","ok"],suspended:["Suspendu","err"],published:["Publié","ok"],unpublished:["Masqué","warn"],available:["Disponible","ok"],unavailable:["Indisponible","warn"]};
 const PAY={unpaid:["Tarif à confirmer","warn"],ready:["Prêt au paiement","info"],creating:["Paiement en préparation","warn"],pending:["Paiement en cours","warn"],paid:["Payé","ok"],declined:["Paiement refusé","err"],canceled:["Paiement annulé","err"],refunded:["Remboursé","err"]};
 const badge=(map,v)=>{const [t,c]=map[v]||[v||"—",""];return '<span class="badge '+c+'">'+esc(t)+'</span>';};
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),"Authorization":"Bearer "+token,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur API HTTP "+r.status);return d;}
 function msg(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
-let directoryRows=[];
+let directoryRows=[],providerRows=[];
 async function load(){
  const [a,p,q,c]=await Promise.all([api("/api/admin/applications"),api("/api/admin/providers"),api("/api/admin/requests"),api("/api/admin/commissions")]);
  const apps=a.applications||[],providers=p.providers||[],requests=q.requests||[];
+  providerRows=providers;
  const pendingApps=apps.filter(x=>["pending","under_review"].includes(x.status)).length;
  $("pendingCount").textContent=pendingApps;$("cApps").textContent=pendingApps;
- $("providerCount").textContent=providers.filter(x=>x.status==="approved").length;
+  $("providerCount").textContent=providers.length;
  const open=requests.filter(x=>!["completed","cancelled","rejected"].includes(x.status)&&x.payment_status!=="paid").length;
  $("requestCount").textContent=open;$("cRequests").textContent=open;
  $("paidCount").textContent=requests.filter(x=>x.payment_status==="paid").length;
@@ -224,21 +258,108 @@ async function load(){
   const decision=["pending","under_review"].includes(x.status)?'<button class="admin-action approve">Valider</button><button class="admin-action reject">Refuser</button>':badge(STATUS,x.status)+(x.status==="approved"?'<br><button class="admin-action light approve">Renvoyer le lien d’activation</button>':"");
   return '<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b><span class="cell-sub">Contact : '+esc(x.full_name)+'</span><span class="cell-sub">'+esc(x.phone)+' · '+esc(x.email||"")+'</span><span class="cell-sub">Adresse : '+esc(x.business_address||"—")+'</span><span class="cell-sub">RCCM : '+esc(x.rccm||"—")+' · IFU : '+esc(x.ifu||"—")+'</span></td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+esc(x.description||"")+'</td><td>'+documents+'<br>'+decision+'</td></tr>';
  }).join("")||'<tr><td colspan="6">Aucune candidature.</td></tr>';
- $("providers").innerHTML=providers.map(x=>'<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b></td><td>'+esc(x.phone)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+(x.provider_type==="courier"?'<button class="admin-action courier" data-id="'+esc(x.id)+'" data-enabled="'+(x.is_available_for_delivery?1:0)+'">'+(x.is_available_for_delivery?"Désactiver":"Activer")+'</button>':"—")+'</td><td>'+badge(STATUS,x.status)+'<br><button class="admin-action light partner-status" data-id="'+esc(x.id)+'" data-status="'+esc(x.status||"")+'">'+(x.status==="suspended"?"Réactiver":"Suspendre")+'</button></td></tr>').join("")||'<tr><td colspan="7">Aucun prestataire approuvé.</td></tr>';
+  renderProviders();
  $("requests").innerHTML=requests.map(x=>{
-  const opts=providers.filter(p=>p.status==="approved").map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.provider_id?'selected':'')+'>'+esc(p.business_name||p.full_name)+'</option>').join("");
+   const opts=providers.filter(p=>p.record_type==="partner"&&p.status==="approved").map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.provider_id?'selected':'')+'>'+esc(p.business_name||p.full_name)+'</option>').join("");
   const locked=x.fedapay_transaction_id||["creating","paid"].includes(x.payment_status)||["completed","cancelled","rejected"].includes(x.status);
    const chosen=x.requested_provider_name?'<div class="requested-provider"><b>Choisi par le client</b><span>'+esc(x.requested_provider_name)+'</span><small>'+(x.requested_provider_kind==="partner"?"Attribué automatiquement à la demande.":x.requested_provider_kind==="directory"?"Disponibilité à confirmer.":"Choix enregistré pour cette demande.")+'</small></div>':(x.provider_name?'<div class="requested-provider"><b>Prestataire attribué</b><span>'+esc(x.provider_name)+'</span></div>':'');
    return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><span class="cell-sub">'+esc(x.phone)+'</span><span class="cell-sub">'+esc(x.reference||"")+'</span></td><td>'+esc(x.category)+'<span class="cell-sub">'+esc(x.specialty||"")+'</span></td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td style="max-width:260px;white-space:pre-line">'+esc(x.description||"")+'</td><td>'+badge(STATUS,x.status||"pending")+'<br>'+badge(PAY,x.payment_status||"unpaid")+'</td><td>'+chosen+'<button class="admin-action light show-quotes">Tarifs prestataires</button><div class="quotes" hidden></div><div class="price-row" style="margin-top:6px"><select class="assign-select admin-input" style="max-width:170px;padding:7px"><option value="">Attribuer à…</option>'+opts+'</select><button class="admin-action assign">Attribuer</button></div></td><td><label class="cell-sub" style="display:block">Tarif final à confirmer (FCFA)</label><div class="price-row"><input class="admin-input final-price" type="number" min="1" step="1" placeholder="Montant final" value="'+esc(x.final_payment_amount_xof||"")+'" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer le tarif</button></div><span class="cell-sub">Montant proposé par le client : '+fcfa(x.amount_xof)+'</span></td><td>'+when(x.created_at)+'</td></tr>';
  }).join("")||'<tr><td colspan="8">Aucune demande.</td></tr>';
  $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+fcfa(x.amount_xof)+'</td><td>'+fcfa(x.commission_xof)+'</td><td>'+fcfa(x.provider_amount_xof)+'</td><td>'+(x.status==="due"?'<span class="badge warn">À régler</span> <button class="admin-action commission-paid">Enregistrer le règlement</button>':'<span class="badge ok">Réglée</span>')+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
   $("commissionCount").textContent=(c.commissions||[]).length;
-  loadDirectory().catch(()=>{});
+   await loadDirectory().catch(()=>{});
+   renderProviders();
   renderTodo(requests,apps);labelTables();filterRequests();
   document.querySelectorAll(".adm-tabs .count").forEach(c=>c.toggleAttribute("data-zero",c.textContent==="0"));
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
    $("admSubtitle").textContent="Dernière actualisation à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 }
+const PROVIDER_SOURCE_LABEL={partner:"Partenaire XWELIO",application:"Candidature",directory:"Fiche d’annuaire",accommodation:"Logement"};
+function providerStatusKey(x){
+ if(x.record_type==="directory")return Number(x.is_published)?"published":"unpublished";
+ if(x.record_type==="accommodation")return !Number(x.is_published)?"unpublished":Number(x.is_available)?"available":"unavailable";
+ return x.status||"pending";
+}
+function providerActionHtml(x){
+ const id=esc(x.id),type=esc(x.record_type),edit='<button class="admin-action light edit-provider" type="button">Modifier</button>';
+ if(x.record_type==="partner"){
+  const status=["approved","suspended"].includes(x.status)?'<button class="admin-action light partner-status" data-id="'+id+'" data-status="'+esc(x.status)+'" type="button">'+(x.status==="suspended"?"Réactiver":"Suspendre")+'</button>':"";
+  const delivery=(x.provider_type==="courier"||/livraison|livreur|coursier|course/i.test((x.category||"")+" "+(x.specialty||"")))?'<button class="admin-action courier" data-id="'+id+'" data-enabled="'+(Number(x.is_available_for_delivery)?1:0)+'" type="button">'+(Number(x.is_available_for_delivery)?"Désactiver livraison":"Activer livraison")+'</button>':"";
+  const activation=x.application_id&&Number(x.account_active)!==1?'<button class="admin-action light resend-activation" data-application-id="'+esc(x.application_id)+'" type="button">Renvoyer l’activation</button>':"";
+  const application=x.application_id?'<button class="admin-action light" type="button" data-go="tabApplications" data-focus="'+esc(x.application_id)+'">Candidature</button>':"";
+  return edit+status+delivery+activation+application;
+ }
+ if(x.record_type==="application"){
+  const decision=["pending","under_review"].includes(x.status)?'<button class="admin-action approve" type="button">Valider</button><button class="admin-action reject" type="button">Refuser</button>':"";
+  return edit+decision+'<button class="admin-action light" type="button" data-go="tabApplications" data-focus="'+id+'">Documents</button>';
+ }
+ if(x.record_type==="directory"){
+  return edit+'<button class="admin-action light toggle-publish" data-published="'+(Number(x.is_published)?1:0)+'" type="button">'+(Number(x.is_published)?"Masquer":"Publier")+'</button><button class="admin-action light" type="button" data-go="tabDirectory" data-focus="'+id+'">Photos et fiche</button>';
+ }
+ if(x.record_type==="accommodation"){
+  return edit+'<button class="admin-action light toggle-accommodation-publish" data-published="'+(Number(x.is_published)?1:0)+'" type="button">'+(Number(x.is_published)?"Masquer":"Publier")+'</button><button class="admin-action light toggle-accommodation-availability" data-available="'+(Number(x.is_available)?1:0)+'" type="button">'+(Number(x.is_available)?"Indisponible":"Disponible")+'</button>';
+ }
+ return edit;
+}
+function renderProviders(){
+ const term=($("providerSearch").value||"").trim().toLowerCase(),source=$("providerSourceFilter").value,status=$("providerStatusFilter").value;
+ const rows=providerRows.filter(x=>{
+  const text=[x.business_name,x.full_name,x.phone,x.email,x.category,x.specialty,x.city,x.district,x.description,x.verification_status].join(" ").toLowerCase();
+  return (!term||text.includes(term))&&(!source||x.record_type===source)&&(!status||providerStatusKey(x)===status);
+ }).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ $("providerResults").textContent=rows.length+" fiche(s) affichée(s) sur "+providerRows.length+".";
+ $("providers").innerHTML=rows.map(x=>{
+  const name=x.business_name||x.title||x.full_name||"Prestataire sans nom",kind=PROVIDER_SOURCE_LABEL[x.record_type]||x.record_type||"Prestataire";
+  const contact=[x.phone,x.email].filter(Boolean).map(esc).join(" · ")||"Contact non renseigné";
+  const zone=[x.district,x.city].filter(Boolean).map(esc).join(" · ")||"Zone non renseignée";
+  const status=providerStatusKey(x);
+  const extra=x.record_type==="directory"?'<span class="cell-sub">'+esc(x.verification_status||"Vérification à confirmer")+'</span>':x.record_type==="partner"&&x.application_id?'<span class="cell-sub">'+(Number(x.account_active)===1?"Accès partenaire actif":"Activation du compte à effectuer")+'</span>':x.record_type==="accommodation"?'<span class="cell-sub">'+(Number(x.is_available)?"Disponible":"Indisponible")+(Number(x.is_published)?" · publié":" · masqué")+'</span>':"";
+  const details='<details class="provider-more"><summary>Voir les détails</summary>'+(x.description?'<p>'+esc(x.description)+'</p>':"")+(x.business_address?'<p>Adresse : '+esc(x.business_address)+'</p>':"")+(x.rccm?'<p>RCCM : '+esc(x.rccm)+'</p>':"")+(x.ifu?'<p>IFU : '+esc(x.ifu)+'</p>':"")+(x.coverage_areas?'<p>Zones : '+esc(x.coverage_areas)+'</p>':"")+(x.price_info?'<p>Tarif : '+esc(x.price_info)+'</p>':"")+'</details>';
+  const extraRow=x.record_type==="directory"?' data-listing-id="'+esc(x.id)+'"':x.record_type==="accommodation"?' data-accommodation-id="'+esc(x.id)+'"':"";
+  return '<tr data-id="'+esc(x.id)+'" data-record-type="'+esc(x.record_type)+'"'+extraRow+'><td><b>'+esc(name)+'</b><span class="cell-sub">'+esc(kind)+'</span><span class="cell-sub">'+contact+'</span>'+details+'</td><td><b>'+esc(x.category||"—")+'</b><span class="cell-sub">'+esc(x.specialty||"")+'</span><span class="cell-sub">'+zone+'</span></td><td>'+badge(STATUS,status)+extra+'</td><td>'+providerActionHtml(x)+'</td></tr>';
+ }).join("")||'<tr><td colspan="4">Aucun prestataire pour ces filtres.</td></tr>';
+ labelTables();
+}
+const PROVIDER_EDIT_FIELDS={
+ partner:[["full_name","Contact principal","text",true],["business_name","Nom commercial","text"],["phone","Téléphone","tel",true],["email","E-mail","email"],["category","Catégorie","text",true],["specialty","Prestation / spécialité","text",true],["city","Ville","text",true],["district","Quartier","text"],["description","Présentation","textarea",false,true],["price_info","Information tarifaire","text"],["availability","Disponibilité","text"]],
+ application:[["full_name","Contact principal","text",true],["business_name","Nom commercial","text"],["phone","Téléphone","tel",true],["email","E-mail","email"],["category","Catégorie","text",true],["specialty","Prestation / spécialité","text",true],["city","Ville","text",true],["district","Quartier","text"],["business_address","Adresse professionnelle","text"],["rccm","RCCM","text"],["ifu","IFU","text"],["description","Présentation","textarea",false,true]],
+ directory:[["business_name","Nom de l’établissement","text",true],["category","Catégorie","text",true],["specialty","Prestation / spécialité","text"],["phone","Téléphone privé","tel"],["email","E-mail privé","email"],["city","Ville","text",true],["district","Quartier","text"],["coverage_areas","Zones desservies","text"],["website","Site web (https)","url"],["source_url","Source (https)","url"],["availability_status","Disponibilité affichée","text"],["verification_status","Vérification","text"],["description","Présentation","textarea",false,true]],
+ accommodation:[["title","Nom du logement","text",true],["city","Ville","text",true],["district","Quartier","text"],["contact_phone","Téléphone","tel"],["price_amount","Tarif","number"],["price_period","Période du tarif","select",false,false,["day","week","month"]],["description","Description","textarea",false,true]]
+};
+function providerEditorField(x,field){
+ const [key,label,type="text",required=false,full=false,options]=field;let value=x[key]??"";
+ if(type==="textarea")return '<label class="provider-field'+(full?" full":"")+'">'+esc(label)+'<textarea name="'+esc(key)+'" '+(required?"required":"")+'>'+esc(value)+'</textarea></label>';
+ if(type==="select")return '<label class="provider-field'+(full?" full":"")+'">'+esc(label)+'<select name="'+esc(key)+'">'+options.map(o=>'<option value="'+esc(o)+'" '+(String(value||"month")===o?"selected":"")+'>'+esc({day:"Jour",week:"Semaine",month:"Mois"}[o])+'</option>').join("")+'</select></label>';
+ return '<label class="provider-field'+(full?" full":"")+'">'+esc(label)+'<input name="'+esc(key)+'" type="'+esc(type)+'" value="'+esc(value)+'" '+(required?"required":"")+(type==="number"?' min="1" step="1"':"")+'></label>';
+}
+function openProviderEditor(x){
+ if(!x)return;
+ const params=new URLSearchParams({view:"provider-edit",provider_type:x.record_type,provider_id:x.id});
+ location.assign("admin.html?"+params.toString());
+}
+function renderProviderEditor(){
+ const params=new URLSearchParams(location.search),type=params.get("provider_type"),id=params.get("provider_id");
+ const x=providerRows.find(p=>p.record_type===type&&p.id===id);
+ if(!x){
+  $("providerEditorTitle").textContent="Fiche introuvable";
+  $("providerEditorHint").textContent="Retournez à la liste pour choisir une fiche existante.";
+  $("providerEditorFields").innerHTML="";
+  $("providerEditForm").querySelector('[type="submit"]').disabled=true;
+  return;
+ }
+ $("providerEditForm").querySelector('[type="submit"]').disabled=false;
+ $("providerEditForm").dataset.id=x.id;$("providerEditForm").dataset.recordType=x.record_type;
+ $("providerEditorTitle").textContent="Modifier — "+(x.business_name||x.title||x.full_name||"Prestataire");
+ $("providerEditorHint").textContent="Type : "+(PROVIDER_SOURCE_LABEL[x.record_type]||x.record_type)+" · Modifiez les informations puis enregistrez.";
+ $("providerEditorFields").innerHTML=(PROVIDER_EDIT_FIELDS[x.record_type]||[]).map(f=>providerEditorField(x,f)).join("");
+}
+$("providerEditForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,id=form.dataset.id,type=form.dataset.recordType,payload=Object.fromEntries(new FormData(form).entries());
+ if(type==="accommodation")payload.price_amount=payload.price_amount===""?null:Number(payload.price_amount);
+ const endpoint={partner:"/api/admin/providers/",application:"/api/admin/applications/",directory:"/api/admin/directory/",accommodation:"/api/admin/accommodations/"}[type];
+ try{await api(endpoint+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});location.assign("admin.html?view=providers");}
+ catch(error){msg(error.message,true);}
+});
 function renderTodo(requests,apps){
  const items=[];
  requests.filter(x=>x.payment_status==="paid"&&!x.provider_id&&!["completed","cancelled","rejected"].includes(x.status)).forEach(x=>items.push(["tabRequests",x.reference,"Payée — à attribuer à un prestataire",x.customer_name+" · "+(x.category||""),x.id]));
@@ -253,12 +374,27 @@ async function loadDirectory(){const d=await api("/api/admin/directory");directo
 function renderDirectory(){setTimeout(labelTables);
  const term=($("dirSearch").value||"").toLowerCase();
  const rows=directoryRows.filter(r=>!term||[r.business_name,r.category,r.city,r.district].join(" ").toLowerCase().includes(term)).slice(0,300);
- $("directory").innerHTML=rows.map(r=>'<tr data-listing-id="'+esc(r.id)+'"><td><b>'+esc(r.business_name)+'</b><span class="cell-sub">'+esc(r.verification_status||"")+'</span></td><td>'+esc(r.category)+'<span class="cell-sub">'+esc(r.specialty||"")+'</span></td><td>'+esc(r.city)+'<span class="cell-sub">'+esc(r.district||"")+'</span></td><td><div class="price-row"><input class="admin-input listing-email" type="email" value="'+esc(r.email||"")+'" placeholder="e-mail du prestataire" style="max-width:200px;padding:7px"><button class="admin-action light save-email">Enregistrer</button></div></td><td>'+(r.photos?'<span class="badge ok">'+r.photos+' photo(s)</span>':'<span class="badge warn">Aucune</span>')+(r.pending_photo_id?'<br><span class="badge info">Photo proposée</span> <button class="admin-action light view-photo" data-media="'+esc(r.pending_photo_id)+'">Voir</button><button class="admin-action approve-photo" data-media="'+esc(r.pending_photo_id)+'">Publier</button><button class="admin-action reject reject-photo" data-media="'+esc(r.pending_photo_id)+'">Refuser</button>':'')+'<br><label class="admin-action light" style="display:inline-block">Ajouter une photo<input class="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></td><td><button class="admin-action light toggle-publish" data-published="'+(r.is_published?1:0)+'">'+(r.is_published?"Masquer":"Publier")+'</button></td></tr>').join("")||'<tr><td colspan="6">Aucune fiche.</td></tr>';
+  $("directory").innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" data-listing-id="'+esc(r.id)+'"><td><b>'+esc(r.business_name)+'</b><span class="cell-sub">'+esc(r.verification_status||"")+'</span></td><td>'+esc(r.category)+'<span class="cell-sub">'+esc(r.specialty||"")+'</span></td><td>'+esc(r.city)+'<span class="cell-sub">'+esc(r.district||"")+'</span></td><td><div class="price-row"><input class="admin-input listing-email" type="email" value="'+esc(r.email||"")+'" placeholder="e-mail du prestataire" style="max-width:200px;padding:7px"><button class="admin-action light save-email">Enregistrer</button></div></td><td>'+(r.photos?'<span class="badge ok">'+r.photos+' photo(s)</span>':'<span class="badge warn">Aucune</span>')+(r.pending_photo_id?'<br><span class="badge info">Photo proposée</span> <button class="admin-action light view-photo" data-media="'+esc(r.pending_photo_id)+'">Voir</button><button class="admin-action approve-photo" data-media="'+esc(r.pending_photo_id)+'">Publier</button><button class="admin-action reject reject-photo" data-media="'+esc(r.pending_photo_id)+'">Refuser</button>':'')+'<br><label class="admin-action light" style="display:inline-block">Ajouter une photo<input class="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></td><td><button class="admin-action light toggle-publish" data-published="'+(r.is_published?1:0)+'">'+(r.is_published?"Masquer":"Publier")+'</button></td></tr>').join("")||'<tr><td colspan="6">Aucune fiche.</td></tr>';
 }
 document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".adm-tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!==b.dataset.tab);$("todoBox").hidden=b.dataset.tab!=="tabRequests";if(b.dataset.tab==="tabSettings")refreshPushState();}));
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)showTab(g.dataset.go,g.dataset.focus);});
 $("reqSearch").addEventListener("input",filterRequests);
 $("dirSearch").addEventListener("input",renderDirectory);
+$("providerSearch").addEventListener("input",renderProviders);
+$("providerSourceFilter").addEventListener("change",renderProviders);
+$("providerStatusFilter").addEventListener("change",renderProviders);
+$("exportProviders").addEventListener("click",async()=>{
+ const out=$("exportMsg");out.classList.remove("error");
+ try{
+  const data=await api("/api/admin/providers"),rows=data.providers||[];
+  const columns=["Type","Nom","Statut","Catégorie","Prestation","Ville","Quartier","Téléphone","E-mail","Présentation"];
+  const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+  const lines=[columns.map(cell).join(";"),...rows.map(x=>[PROVIDER_SOURCE_LABEL[x.record_type]||x.record_type,x.business_name||x.title||x.full_name,STATUS[providerStatusKey(x)]?.[0]||providerStatusKey(x),x.category,x.specialty,x.city,x.district,x.phone,x.email,x.description].map(cell).join(";"))];
+  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="xwelio-annuaire-prestataires.csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  out.textContent=rows.length+" fiche(s) exportée(s).";
+ }catch(error){out.textContent=error.message;out.classList.add("error");}
+});
 $("csvFile").addEventListener("change",async e=>{const f=e.target.files[0];if(f)$("csvText").value=await f.text();});
 $("csvImport").addEventListener("click",async()=>{try{const r=await api("/api/admin/directory/import",{method:"POST",body:JSON.stringify({csv:$("csvText").value})});msg(r.added+" fiche(s) ajoutée(s), "+r.skipped+" ignorée(s)."+(r.errors?.length?" "+r.errors.join(" · "):""));$("csvText").value="";await loadDirectory();}catch(e){msg(e.message,true);}});
 document.addEventListener("click",async event=>{
@@ -277,7 +413,7 @@ document.addEventListener("click",async e=>{
  const row=e.target.closest("tr[data-listing-id]");if(!row)return;
  try{
   if(e.target.classList.contains("save-email")){await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId),{method:"PATCH",body:JSON.stringify({email:row.querySelector(".listing-email").value.trim()})});msg("E-mail enregistré (non public).");}
-  else if(e.target.classList.contains("toggle-publish")){await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId),{method:"PATCH",body:JSON.stringify({is_published:e.target.dataset.published!=="1"})});await loadDirectory();msg("Visibilité mise à jour.");}
+   else if(e.target.classList.contains("toggle-publish")){await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId),{method:"PATCH",body:JSON.stringify({is_published:e.target.dataset.published!=="1"})});await load();msg("Visibilité mise à jour.");}
   else if(e.target.classList.contains("view-photo")){const r=await fetch(API+"/api/admin/directory/media/"+encodeURIComponent(e.target.dataset.media),{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw Error("Photo indisponible.");const u=URL.createObjectURL(await r.blob());window.open(u,"_blank","noopener");setTimeout(()=>URL.revokeObjectURL(u),60000);}
   else if(e.target.classList.contains("approve-photo")||e.target.classList.contains("reject-photo")){await api("/api/admin/directory/media/"+encodeURIComponent(e.target.dataset.media)+"/"+(e.target.classList.contains("approve-photo")?"approve":"reject"),{method:"POST",body:"{}"});await loadDirectory();msg("Photo traitée.");}
  }catch(err){msg(err.message,true);}
@@ -324,7 +460,7 @@ async function refreshPushState(){
  if(!pushSupported())state=isIOS&&!standalone?"Sur iPhone, installez d’abord l’application sur l’écran d’accueil (Partager → Sur l’écran d’accueil), puis ouvrez-la depuis l’icône.":"Ce navigateur ne prend pas en charge les notifications.";
  else if(Notification.permission==="denied")state="Notifications bloquées. Autorisez-les dans les réglages du téléphone pour XWELIO SERVICES.";
  else{const sub=await currentSub().catch(()=>null);active=Boolean(sub)&&Notification.permission==="granted";state=active?"Activées sur cet appareil.":"Désactivées sur cet appareil.";}
- $("pushState").textContent=state;$("enablePush").hidden=active||!pushSupported()||Notification.permission==="denied";$("testPush").hidden=!active;
+  $("pushState").textContent=state;$("enablePush").hidden=active||!pushSupported()||Notification.permission==="denied";$("disablePush").hidden=!active;$("testPush").hidden=!active;
  $("notifyBanner").hidden=active||!token||(!pushSupported()&&!(isIOS&&!standalone))||(pushSupported()&&Notification.permission==="denied");
  if(isIOS&&!standalone&&!pushSupported())$("enablePushBanner").textContent="Comment faire";
 }
@@ -345,11 +481,31 @@ async function enablePush(){
  refreshPushState();
 }
 $("enablePush").onclick=enablePush;$("enablePushBanner").onclick=enablePush;
+$("disablePush").onclick=async()=>{
+ const out=$("pushMsg");out.classList.remove("error");
+ try{
+  const sub=await currentSub();
+  if(sub){await api("/api/admin/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint})});await sub.unsubscribe();}
+  out.textContent="Notifications désactivées sur cet appareil.";
+ }catch(e){out.textContent=e.message||"Désactivation impossible.";out.classList.add("error");}
+ await refreshPushState();
+};
 $("testPush").onclick=async()=>{const out=$("pushMsg");out.classList.remove("error");try{const sub=await currentSub();await api("/api/admin/push/test",{method:"POST",body:JSON.stringify({endpoint:sub&&sub.endpoint})});out.textContent="Notification de test envoyée.";}catch(e){out.textContent=e.message;out.classList.add("error");}};
 document.addEventListener("click",async e=>{
  const row=e.target.closest("tr[data-id],tr[data-request-id]");if(!row)return;
  try{
-  if(e.target.classList.contains("file")){
+   if(e.target.classList.contains("edit-provider")){
+    const record=providerRows.find(x=>x.id===row.dataset.id&&x.record_type===row.dataset.recordType);openProviderEditor(record);
+   }else if(e.target.classList.contains("resend-activation")){
+    const result=await api("/api/admin/applications/"+encodeURIComponent(e.target.dataset.applicationId)+"/approve",{method:"POST",body:"{}"});
+    await load();msg(result.activation_email_sent?"Lien d’activation renvoyé.":"Le lien n’a pas pu être envoyé. Vérifiez la configuration e-mail.",!result.activation_email_sent);
+   }else if(e.target.classList.contains("toggle-accommodation-publish")){
+    await api("/api/admin/accommodations/"+encodeURIComponent(row.dataset.id),{method:"PATCH",body:JSON.stringify({is_published:e.target.dataset.published!=="1"})});
+    await load();msg("Visibilité du logement mise à jour.");
+   }else if(e.target.classList.contains("toggle-accommodation-availability")){
+    await api("/api/admin/accommodations/"+encodeURIComponent(row.dataset.id),{method:"PATCH",body:JSON.stringify({is_available:e.target.dataset.available!=="1"})});
+    await load();msg("Disponibilité du logement mise à jour.");
+   }else if(e.target.classList.contains("file")){
    const index=e.target.dataset.index;
    const response=await fetch(API+"/api/admin/applications/"+encodeURIComponent(row.dataset.id)+"/files/"+index,{headers:{Authorization:"Bearer "+token}});
    if(!response.ok)throw Error("Impossible d’ouvrir ce fichier.");

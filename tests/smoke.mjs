@@ -9,8 +9,9 @@ assert(read("connexion.html").includes("/espace-client.html"),"La connexion clie
 for(const id of ["requestForm","name","phone","service","city","area","details"]) assert(client.includes('id="'+id+'"'),"Champ client manquant : "+id);
 for(const route of ["/api/bookings","/api/providers"]) assert(client.includes(route),"L’espace client n’appelle pas "+route);
 for(const route of ["/api/partners/apply","/api/partners/login","/api/partners/requests"]) assert(partner.includes(route)||application.includes(route),"Route partenaire absente : "+route);
-for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","/assign"]) assert(admin.includes(route),"Route admin absente : "+route);
-for(const route of ["/api/providers","/api/bookings","/api/admin/requests/"]) assert(worker.includes(route),"Le Worker ne gère pas "+route);
+for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","/assign","providerSearch","provider-edit","exportProviders","disablePush"]) assert(admin.includes(route),"Outil admin absent : "+route);
+assert(admin.includes("Tous les prestataires")&&admin.includes("Outils de gestion"),"L’annuaire complet et les réglages opérationnels doivent être visibles.");
+for(const route of ["/api/providers","/api/bookings","/api/admin/requests/","accommodationMatch","/api/admin/push/unsubscribe"]) assert(worker.includes(route),"Le Worker ne gère pas "+route);
 assert(worker.includes("/api/partners/requests/")&&partnerRoutes.includes('from "./worker.js"'),"Le Worker partenaire ne partage pas le gestionnaire courant.");
 assert(application.includes('name="rccm"')&&application.includes('name="files"'),"Le formulaire partenaire doit contenir RCCM et pièces jointes.");
 for(const table of ["providers","provider_applications","service_requests","accommodations","directory_listings"]) assert(schema.includes("CREATE TABLE IF NOT EXISTS "+table),"Table D1 manquante : "+table);
