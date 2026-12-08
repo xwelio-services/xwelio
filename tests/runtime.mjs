@@ -98,7 +98,9 @@ await test("authenticated booking belongs to the client", async () => {
   assert.equal(r.status, 201, JSON.stringify(r.data));
   const list = await call("/api/clients/requests", { token: client.token });
   assert.equal(list.status, 200);
-  assert.ok(list.data.requests.some(x => x.id === r.data.id));
+  const visible=list.data.requests.find(x => x.id === r.data.id);
+  assert.ok(visible);
+  assert.equal(visible.payment_started,0);
 });
 await test("admin API refuses unauthenticated access", async () => {
   assert.equal((await call("/api/admin/requests")).status, 401);
@@ -258,6 +260,37 @@ await test("approval, one-use activation, partner login and profile",async()=>{
   const login=await call("/api/partners/login",{method:"POST",body:{email:"partner@example.invalid",password:body.password}});
   assert.equal(login.status,200,JSON.stringify(login.data));partnerToken=login.data.token;
   assert.equal((await call("/api/partners/me",{token:partnerToken})).status,200);
+});
+await test("admin provider directory aggregates all record types and supports safe edits",async()=>{
+  sql.exec(`INSERT INTO provider_applications(id,full_name,business_name,phone,email,category,specialty,city,district,description,status)
+    VALUES('admin-pending-app','Contact Annuaire','Candidat Annuaire','0197340011','pending-admin@example.invalid','Livraison','Livraison de colis','Cotonou','Akpakpa','Candidature en attente','pending');
+    INSERT INTO directory_listings(id,business_name,category,specialty,description,phone,email,city,district,availability_status,verification_status,is_published,is_xwelio_partner)
+    VALUES('admin-directory','Fiche Annuaire','Livraison','Course','Fiche importée','0197340012','listing-admin@example.invalid','Cotonou','Fidjrossè','Disponibilité à confirmer','Source publique — à vérifier',0,0);
+    INSERT INTO accommodations(id,title,city,district,description,price_amount,price_period,contact_phone,is_available,is_published)
+    VALUES('admin-accommodation','Logement Annuaire','Cotonou','Haie Vive','Logement de test',20000,'night','0197340013',1,0);`);
+  assert.equal((await call("/api/admin/providers")).status,401);
+  const directory=await call("/api/admin/providers",{token:env.ADMIN_TOKEN});
+  assert.equal(directory.status,200,JSON.stringify(directory.data));
+  const records=directory.data.providers;
+  assert.ok(records.some(x=>x.id===providerId&&x.record_type==="partner"),"Approved partner appears in the unified directory");
+  assert.ok(records.some(x=>x.id==="admin-pending-app"&&x.record_type==="application"),"Pending application appears");
+  assert.ok(records.some(x=>x.id==="admin-directory"&&x.record_type==="directory"&&x.is_published===0),"Unpublished directory listing remains visible to admins");
+  assert.ok(records.some(x=>x.id==="admin-accommodation"&&x.record_type==="accommodation"),"Accommodation appears");
+  assert.ok(!records.some(x=>x.id===application&&x.record_type==="application"),"Approved partner application is not duplicated");
+  assert.equal(directory.data.count,records.length);
+  const providerEdit=await call(`/api/admin/providers/${providerId}`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{business_name:"Entreprise modifiée",availability:"Disponible"}});
+  assert.equal(providerEdit.status,200,JSON.stringify(providerEdit.data));
+  assert.equal(sql.prepare("SELECT business_name,availability FROM providers WHERE id=?").get(providerId).business_name,"Entreprise modifiée");
+  const applicationEdit=await call("/api/admin/applications/admin-pending-app",{method:"PATCH",token:env.ADMIN_TOKEN,body:{phone:"0197340099",description:"Dossier actualisé"}});
+  assert.equal(applicationEdit.status,200,JSON.stringify(applicationEdit.data));
+  assert.equal(sql.prepare("SELECT phone,description FROM provider_applications WHERE id='admin-pending-app'").get().phone,"0197340099");
+  const listingEdit=await call("/api/admin/directory/admin-directory",{method:"PATCH",token:env.ADMIN_TOKEN,body:{business_name:"Fiche publiée",is_published:true,website:"https://annuaire.example.invalid"}});
+  assert.equal(listingEdit.status,200,JSON.stringify(listingEdit.data));
+  assert.equal(sql.prepare("SELECT is_published,business_name FROM directory_listings WHERE id='admin-directory'").get().is_published,1);
+  const lodgingEdit=await call("/api/admin/accommodations/admin-accommodation",{method:"PATCH",token:env.ADMIN_TOKEN,body:{is_published:true,is_available:false,price_amount:25000}});
+  assert.equal(lodgingEdit.status,200,JSON.stringify(lodgingEdit.data));
+  assert.equal(sql.prepare("SELECT is_published,is_available,price_amount FROM accommodations WHERE id='admin-accommodation'").get().price_amount,25000);
+  assert.equal((await call("/api/admin/providers/"+providerId,{method:"PATCH",token:env.ADMIN_TOKEN,body:{email:"invalid"}})).status,400);
 });
 await test("every transactional email has readable text, working action links and consistent branding",async()=>{
  const registered=await call("/api/clients/register",{method:"POST",body:{full_name:"Client & Courriel",email:"emailpayload@example.invalid",phone:"0197340000",password:"Email-payload-test-42"}});

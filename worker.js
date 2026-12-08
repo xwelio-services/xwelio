@@ -300,7 +300,7 @@ async function handlePartnerRoute(request,env,url,origin){
  if(path==="/api/clients/requests"&&method==="GET"){
   const c=await clientFor(request,DB);
   if(!c)return json({error:"Session client invalide."},401,origin);
-   const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
+    const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,CASE WHEN s.fedapay_transaction_id IS NULL THEN 0 ELSE 1 END AS payment_started,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
@@ -320,6 +320,22 @@ async function handlePartnerRoute(request,env,url,origin){
    const obj=await env.MEDIA_BUCKET.get(f.key);if(!obj)return json({error:"Fichier absent du stockage."},404,origin);
    return new Response(obj.body,{headers:{"Content-Type":f.type||"application/octet-stream","Content-Disposition":"inline; filename*=UTF-8''"+encodeURIComponent(f.name||"document"),"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",...cors(origin)}});
   }
+   const applicationEditMatch=path.match(/^\/api\/admin\/applications\/([^/]+)$/);
+   if(applicationEditMatch&&method==="PATCH"){
+    const body=await request.json().catch(()=>null),id=decodeURIComponent(applicationEditMatch[1]),sets=[],args=[];
+    const fields={full_name:160,business_name:160,phone:50,email:180,category:120,specialty:160,city:100,district:200,description:4000,business_address:300,rccm:100,ifu:100};
+    for(const [key,max] of Object.entries(fields)){
+     if(body?.[key]===undefined)continue;
+     const value=clean(body[key],max);
+     if(["full_name","phone","category","specialty","city"].includes(key)&&!value)return json({error:"Le nom, le téléphone, la catégorie, la spécialité et la ville sont obligatoires."},400,origin);
+     if(key==="email"&&value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return json({error:"Adresse e-mail invalide."},400,origin);
+     sets.push(key+"=?");args.push(value||null);
+    }
+    if(!sets.length)return json({error:"Aucune modification."},400,origin);
+    const changed=await DB.prepare("UPDATE provider_applications SET "+sets.join(",")+" WHERE id=?").bind(...args,id).run();
+    if(!changed.meta?.changes)return json({error:"Candidature introuvable."},404,origin);
+    return json({success:true,changes:changed.meta.changes},200,origin);
+   }
   const match=path.match(/^\/api\/admin\/applications\/([^/]+)\/(approve|reject)$/);
   if(match&&method==="POST"){
    const app=await DB.prepare("SELECT * FROM provider_applications WHERE id=?").bind(match[1]).first();if(!app)return json({error:"Candidature introuvable."},404,origin);
@@ -778,7 +794,8 @@ export default {
       const data=await check.json().catch(()=>({}));
       if(!check.ok){console.error("FedaPay status",check.status,data);return json({error:"Vérification du paiement impossible."},502,origin);}
       const tx=data["v1/transaction"]||data.transaction||data,status=String(tx.status||"").toLowerCase();
-      if(String(tx.id)!==String(row.fedapay_transaction_id)||Number(tx.amount)!==Number(row.final_payment_amount_xof)||tx.currency?.iso!=="XOF")return json({error:"Le paiement ne correspond pas au tarif confirmé. Contactez XWELIO SERVICES."},409,origin);
+      const currencyIso=String(typeof tx.currency==="string"?tx.currency:tx.currency?.iso||tx.currency?.code||"").toUpperCase();
+      if(String(tx.id)!==String(row.fedapay_transaction_id)||Number(tx.amount)!==Number(row.final_payment_amount_xof)||currencyIso!=="XOF")return json({error:"Le paiement ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérification.",code:"PAYMENT_REVIEW_REQUIRED"},409,origin);
       if(status==="approved"){
         await env.DB.prepare("UPDATE service_requests SET payment_status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
         await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),Number(row.final_payment_amount_xof||0).toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
@@ -843,6 +860,12 @@ export default {
         catch(error){return json({error:error.message||"Abonnement impossible."},400,origin);}
         return json({success:true},200,origin);
       }
+      if(path==="/api/admin/push/unsubscribe" && request.method==="POST"){
+        const body=await readBody(request),endpoint=clean(body?.endpoint,1000);
+        if(!endpoint)return json({error:"Abonnement introuvable sur cet appareil."},400,origin);
+        const removed=await env.DB.prepare("DELETE FROM admin_push_subscriptions WHERE endpoint=?").bind(endpoint).run();
+        return json({success:true,removed:removed.meta?.changes||0},200,origin);
+      }
       if(path==="/api/admin/push/test" && request.method==="POST"){
         const body=await readBody(request),endpoint=clean(body?.endpoint,1000);
         const sub=endpoint&&await env.DB.prepare("SELECT endpoint,p256dh,auth FROM admin_push_subscriptions WHERE endpoint=?").bind(endpoint).first();
@@ -891,7 +914,98 @@ export default {
         return json({success:true,status:"assigned",provider_id:providerId},200,origin);
       }
       if(path==="/api/admin/providers" && request.method==="GET"){
-        const r=await env.DB.prepare("SELECT id,full_name,business_name,phone,category,specialty,city,district,provider_type,is_available_for_delivery,status FROM providers WHERE status IN ('approved','suspended') ORDER BY created_at DESC LIMIT 500").all(); return json({providers:r.results||[]},200,origin);
+        const [partners,applications,listings,accommodations]=await Promise.all([
+          env.DB.prepare(`SELECT p.id,p.full_name,p.business_name,p.phone,p.email,p.category,p.specialty,p.description,p.city,p.district,
+            p.photo_url,p.price_info,p.availability,p.provider_type,p.is_available_for_delivery,p.status,p.created_at,
+            'partner' AS record_type,pa.application_id,pa.is_active AS account_active,
+            app.status AS application_status,app.business_address,app.rccm,app.ifu,app.media_json
+            FROM providers p
+            LEFT JOIN partner_accounts pa ON pa.provider_id=p.id
+            LEFT JOIN provider_applications app ON app.id=pa.application_id
+            ORDER BY p.created_at DESC`).all(),
+          env.DB.prepare(`SELECT a.id,a.full_name,a.business_name,a.phone,a.email,a.category,a.specialty,a.description,a.city,a.district,
+            a.status,a.created_at,'application' AS record_type,NULL AS provider_type,0 AS is_available_for_delivery,
+            a.business_address,a.rccm,a.ifu,a.media_json
+            FROM provider_applications a
+            WHERE a.status<>'approved'
+            ORDER BY a.created_at DESC`).all(),
+          env.DB.prepare(`SELECT d.id,d.business_name AS full_name,d.business_name,d.phone,d.email,d.category,d.specialty,d.description,d.city,d.district,
+            d.photo_url,d.availability_status AS availability,'directory' AS provider_type,0 AS is_available_for_delivery,
+            CASE WHEN d.is_published=1 THEN 'published' ELSE 'unpublished' END AS status,d.created_at,
+            'directory' AS record_type,d.is_published,d.verification_status,d.is_xwelio_partner,d.source_url,d.website,d.coverage_areas
+            FROM directory_listings d ORDER BY d.created_at DESC`).all(),
+          env.DB.prepare(`SELECT a.id,a.title,a.title AS full_name,a.title AS business_name,a.contact_phone AS phone,NULL AS email,
+            'Appartements meublés' AS category,'' AS specialty,a.description,a.city,a.district,a.photo_url,
+            a.price_amount,a.price_period,a.is_available,a.is_published,
+            'accommodation' AS provider_type,0 AS is_available_for_delivery,
+            CASE WHEN a.is_published=1 AND a.is_available=1 THEN 'available' WHEN a.is_published=1 THEN 'unavailable' ELSE 'unpublished' END AS status,
+            a.created_at,'accommodation' AS record_type
+            FROM accommodations a ORDER BY a.created_at DESC`).all()
+        ]);
+        const combined=[
+          ...(partners.results||[]),
+          ...(applications.results||[]),
+          ...(listings.results||[]),
+          ...(accommodations.results||[])
+        ];
+        return json({providers:combined,count:combined.length,counts:{
+          partners:(partners.results||[]).length,
+          applications:(applications.results||[]).length,
+          directory:(listings.results||[]).length,
+          accommodations:(accommodations.results||[]).length
+        }},200,origin);
+      }
+      const providerEditMatch=path.match(/^\/api\/admin\/providers\/([^/]+)$/);
+      if(providerEditMatch && request.method==="PATCH"){
+        const body=await readBody(request),id=decodeURIComponent(providerEditMatch[1]),sets=[],args=[];
+        const fields={full_name:160,business_name:160,phone:50,email:180,category:120,specialty:160,description:4000,city:100,district:200,price_info:200,availability:100};
+        for(const [key,max] of Object.entries(fields)){
+          if(body?.[key]===undefined)continue;
+          const value=clean(body[key],max);
+          if(["full_name","phone","category","specialty","city"].includes(key)&&!value)return json({error:"Le nom, le téléphone, la catégorie, la spécialité et la ville sont obligatoires."},400,origin);
+          if(key==="email"&&value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return json({error:"Adresse e-mail invalide."},400,origin);
+          sets.push(key+"=?");args.push(value||null);
+        }
+        if(body?.provider_type!==undefined){
+          if(!["professional","courier"].includes(body.provider_type))return json({error:"Type de prestataire invalide."},400,origin);
+          sets.push("provider_type=?");args.push(body.provider_type);
+        }
+        if(body?.is_available_for_delivery!==undefined){
+          if(typeof body.is_available_for_delivery!=="boolean")return json({error:"La disponibilité livraison doit être un booléen."},400,origin);
+          sets.push("is_available_for_delivery=?");args.push(body.is_available_for_delivery?1:0);
+        }
+        if(!sets.length)return json({error:"Aucune modification."},400,origin);
+        const changed=await env.DB.prepare("UPDATE providers SET "+sets.join(",")+" WHERE id=?").bind(...args,id).run();
+        if(!changed.meta?.changes)return json({error:"Prestataire introuvable."},404,origin);
+        return json({success:true,changes:changed.meta.changes},200,origin);
+      }
+      const accommodationMatch=path.match(/^\/api\/admin\/accommodations\/([^/]+)$/);
+      if(accommodationMatch && request.method==="PATCH"){
+        const body=await readBody(request),id=decodeURIComponent(accommodationMatch[1]),sets=[],args=[];
+        for(const [key,max] of Object.entries({title:180,city:100,district:200,description:4000,contact_phone:50})){
+          if(body?.[key]===undefined)continue;
+          const value=clean(body[key],max);
+          if(["title","city"].includes(key)&&!value)return json({error:"Le nom et la ville sont obligatoires."},400,origin);
+          sets.push(key+"=?");args.push(value||null);
+        }
+        if(body?.price_amount!==undefined){
+          const amount=body.price_amount===""||body.price_amount===null?null:Number(body.price_amount);
+          if(amount!==null&&(!Number.isSafeInteger(amount)||amount<1||amount>1000000000))return json({error:"Indiquez un tarif valide."},400,origin);
+          sets.push("price_amount=?");args.push(amount);
+        }
+        if(body?.price_period!==undefined){
+          if(!["day","week","month"].includes(body.price_period))return json({error:"Période de tarif invalide."},400,origin);
+          sets.push("price_period=?");args.push(body.price_period);
+        }
+        for(const key of ["is_available","is_published"]){
+          if(body?.[key]===undefined)continue;
+          if(typeof body[key]!=="boolean")return json({error:"Les indicateurs de disponibilité doivent être des booléens."},400,origin);
+          sets.push(key+"=?");args.push(body[key]?1:0);
+        }
+        if(!sets.length)return json({error:"Aucune modification."},400,origin);
+        const changed=await env.DB.prepare("UPDATE accommodations SET "+sets.join(",")+" WHERE id=?").bind(...args,id).run();
+        if(!changed.meta?.changes)return json({error:"Logement introuvable."},404,origin);
+        return json({success:true,changes:changed.meta.changes},200,origin);
       }
       if(path==="/api/admin/applications" && request.method==="GET"){
         const r=await env.DB.prepare("SELECT * FROM provider_applications ORDER BY created_at DESC LIMIT 300").all(); return json({applications:r.results||[]},200,origin);
