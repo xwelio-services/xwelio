@@ -1,4 +1,4 @@
-/* XWELIO — enregistrement réel après validation du récapitulatif. */
+/* XWELIO SERVICES — enregistrement réel après validation du récapitulatif. */
 (()=>{
  const button=document.getElementById('confirmBookingRequest');
  if(!button)return;
@@ -7,11 +7,12 @@
  const say=(message,error=false)=>{if(feedback){feedback.textContent=message;feedback.style.color=error?'#a32626':'#176b42';}};
  button.addEventListener('click',async()=>{
   let data={};try{data=JSON.parse(sessionStorage.getItem('xwelioBookingDraft')||'{}');}catch{}
-  if(!data.name||!data.phone||!data.email||!data.service||!data.city||!data.area||!data.details){say('Votre demande est incomplète. Vérifiez le nom, l’e-mail, le téléphone, le service, la commune, le quartier et les détails.',true);return;}
+  const chosen=Boolean(data.provider||data.providerName);
+  if(!data.name||!data.phone||!data.email||!data.service||(!chosen&&(!data.city||!data.area))||!data.details){say('Votre demande est incomplète. Vérifiez le nom, l’e-mail, le téléphone, le service, la commune, le quartier et les détails.',true);return;}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.email).trim())){say('Adresse e-mail invalide. Revenez au formulaire pour la corriger.',true);return;}
   if(data.bookingId&&data.reference){location.assign('demande-confirmee.html');return;}
   button.disabled=true;button.textContent='Enregistrement de la commande…';
-  say('Transmission de votre commande à XWELIO…');
+  say('Transmission de votre commande à XWELIO SERVICES…');
   try{
    const token=localStorage.getItem('xwelio_customer_token')||sessionStorage.getItem('xwelio_customer_token')||'';
    const headers={'Content-Type':'application/json','Accept':'application/json',...(token?{'Authorization':'Bearer '+token}:{})};
@@ -23,7 +24,7 @@
    if(!response.ok||result.success===false)throw new Error(result.error||result.message||('Le serveur a refusé la commande (HTTP '+response.status+').'));
    data.reference=result.reference||result.ref||('XW-'+String(result.id||result.request_id||Date.now()).slice(-8));
    data.bookingId=result.id||result.requestId||result.request_id||'';
-   if(!data.bookingId)throw new Error('Le serveur n’a pas retourné de référence de commande exploitable. Contactez XWELIO avant de recommencer.');
+   if(!data.bookingId)throw new Error('Le serveur n’a pas retourné de référence de commande exploitable. Contactez XWELIO SERVICES avant de recommencer.');
    data.assignedProvider=result.assignedProvider||result.provider_name||'Attribution en attente';
    data.assignedListing=result.assignedListing||'';
    data.assignmentStatus=result.assignmentStatus||'pending';
@@ -34,7 +35,7 @@
    sessionStorage.setItem('xwelioBookingDraft',JSON.stringify(data));
    location.assign('demande-confirmee.html');
   }catch(error){
-   console.error('XWELIO order confirmation failed:',error);
+   console.error('XWELIO SERVICES order confirmation failed:',error);
    say(error.message||'Impossible d’enregistrer la commande. Réessayez.',true);
    button.disabled=false;button.textContent='Passer la commande';
   }

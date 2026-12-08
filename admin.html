@@ -1,40 +1,168 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration — XWELIO</title><link rel="stylesheet" href="styles.css"><style>.admin-wrap{max-width:1180px;margin:48px auto;padding:0 20px}.admin-box{background:white;border:1px solid #e4e8ed;border-radius:14px;padding:22px;margin:18px 0;overflow:auto}.admin-box h2{color:#0b1d31}.admin-input{width:100%;max-width:460px;padding:12px;border:1px solid #ccd5de;border-radius:8px}.admin-table{width:100%;border-collapse:collapse;font-size:13px}.admin-table th,.admin-table td{padding:10px;border-bottom:1px solid #e6eaee;text-align:left;vertical-align:top}.admin-table th{background:#f5f7f8;color:#34485d}.admin-action{border:0;border-radius:6px;padding:7px 10px;background:#0b1d31;color:white;margin:2px}.admin-action.reject{background:#8c2f2f}.admin-msg{font-size:13px;margin:12px 0}.admin-msg.error{color:#b42318}.admin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.admin-kpi{background:#f5f7f8;padding:16px;border-radius:10px}.admin-kpi strong{font-size:24px;display:block;color:#0b1d31}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}}</style></head><body><header class="topbar"><div class="navwrap"><span></span><a class="brand" href="index.html"><img src="assets/logo-xwelio.svg" alt="XWELIO SERVICES"></a><div class="navright"><a href="index.html">Retour au site</a></div></div></header><main class="admin-wrap"><h1>Administration XWELIO</h1><section class="admin-box" id="login"><h2>Connexion administrateur</h2><p>Entrez le jeton administrateur configuré dans le Worker Cloudflare. Le jeton n’est pas enregistré sur cette page.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN"><button class="btn btn-gold" id="connect" type="button">Se connecter</button><p class="admin-msg" id="loginError" role="status"></p></section><section id="dashboard" class="hidden"><div class="admin-grid"><div class="admin-kpi">Candidatures en attente<strong id="pendingCount">0</strong></div><div class="admin-kpi">Prestataires approuvés<strong id="providerCount">0</strong></div><div class="admin-kpi">Demandes clients<strong id="requestCount">0</strong></div></div><p><button class="btn btn-navy" id="refresh" type="button">Actualiser</button> <button class="btn btn-outline" id="logout" type="button" style="color:#0b1d31;border-color:#ccd5de">Déconnexion</button></p><p class="admin-msg" id="message" role="status"></p><section class="admin-box"><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section><section class="admin-box"><h2>Prestataires approuvés</h2><table class="admin-table"><thead><tr><th>Nom</th><th>Téléphone</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Livraison</th><th>Accès partenaire</th></tr></thead><tbody id="providers"></tbody></table></section><section class="admin-box"><h2>Demandes clients</h2><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Zone</th><th>Détails</th><th>Statut</th><th>Attribuer</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section></section></main><script>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1d31"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="XWELIO SERVICES"><meta name="apple-mobile-web-app-status-bar-style" content="default"><title>Administration — XWELIO SERVICES</title><link rel="manifest" href="admin.webmanifest"><link rel="icon" href="assets/favicon.svg"><link rel="apple-touch-icon" href="assets/apple-touch-icon-admin.png"><link rel="stylesheet" href="styles.css"><style>
+.adm{--navy:#0b1d31;--ink:#1c2e40;--muted:#64748b;--line:#e3e8ee;--gold:#c9a45c;--green:#1f7a4d;--red:#b42318;--paper:#f4f6f8;background:var(--paper)}
+.admin-wrap{max-width:1240px;margin:0 auto;padding:28px 18px 60px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+.adm-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.adm-top h1{margin:0;font-size:clamp(22px,3vw,30px);color:var(--navy)}
+.adm-top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.adm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.adm-btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 15px;border-radius:10px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none}
+.adm-btn.light{background:#fff;color:var(--navy);border-color:#cfd8e2}
+.adm-btn.gold{background:var(--gold);border-color:var(--gold);color:#0b1d31}
+.adm-btn svg{flex:none}
+.admin-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 18px;overflow:auto;box-shadow:0 10px 30px #0b1d310b}
+.admin-box h2{color:var(--navy);font-size:19px;margin:0 0 12px}
+.admin-box p{color:var(--muted)}
+.admin-input{width:100%;max-width:460px;padding:12px;border:1.5px solid #cfd8e2;border-radius:9px;font-size:15px}
+.admin-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+.admin-table th,.admin-table td{padding:12px 10px;border-bottom:1px solid #edf1f4;text-align:left;vertical-align:top}
+.admin-table th{background:#f7f9fb;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0}
+.admin-table tr:hover td{background:#fbfcfd}
+.admin-action{border:0;border-radius:8px;padding:8px 11px;background:var(--navy);color:#fff;margin:3px 2px;font-weight:650;font-size:12.5px;cursor:pointer}
+.admin-action.reject{background:#8c2f2f}.admin-action.light{background:#eef2f6;color:var(--navy)}
+.admin-action:disabled{opacity:.5;cursor:not-allowed}
+.admin-msg{font-size:14px;margin:10px 0;min-height:1.2em;color:var(--green)}.admin-msg.error{color:var(--red)}
+.admin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.admin-kpi{background:#fff;border:1px solid var(--line);padding:16px 18px;border-radius:12px;font-size:13px;color:var(--muted);font-weight:600}
+.admin-kpi strong{font-size:28px;display:block;color:var(--navy);margin-top:4px}
+.adm-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;scrollbar-width:none}
+.adm-tabs button{flex:none;display:flex;align-items:center;gap:7px;border:0;background:transparent;padding:10px 14px;border-radius:9px;font-weight:700;color:#475569;cursor:pointer;font-size:14px}
+.adm-tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
+.adm-tabs .count{background:#e9eef3;color:var(--navy);border-radius:20px;padding:1px 8px;font-size:12px}
+.adm-tabs button[aria-selected="true"] .count{background:#ffffff26;color:#fff}
+.tab-panel[hidden]{display:none}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#eef2f6;color:#334155;white-space:nowrap}
+.badge.ok{background:#e6f4ec;color:#1f6b44}.badge.warn{background:#fff3dc;color:#8a5a00}.badge.err{background:#fde8e6;color:#9b2c22}.badge.info{background:#e8f0fb;color:#1d4f91}
+.cell-sub{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.price-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.price-row .admin-input{max-width:130px;padding:8px}
+.quotes{margin-top:8px;font-size:12.5px}
+.quotes li{margin:4px 0}
+.dir-tools{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dir-tools textarea{width:100%;min-height:120px;border:1.5px solid #cfd8e2;border-radius:9px;padding:10px;font:13px ui-monospace,monospace}
+.search{max-width:320px;margin-bottom:12px}
+.hidden{display:none!important}
+#installApp[hidden]{display:none}
+@media(max-width:900px){.admin-grid{grid-template-columns:repeat(2,1fr)}.dir-tools{grid-template-columns:1fr}}
+@media(max-width:520px){.admin-wrap{padding:18px 12px 48px}.admin-kpi strong{font-size:22px}.admin-box{padding:16px}}
+@media(display-mode:standalone){.site-header .main-nav,.site-header .menu-toggle{display:none}.footer{display:none}}
+</style></head><body class="adm">
+<header class="site-header">
+<button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" title="Ouvrir le menu" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
+<a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
+<nav aria-label="Navigation principale" class="main-nav" id="mainNav"><a href="partenaires.html">À découvrir</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html">Accès client</a></nav>
+</header>
+<main class="admin-wrap">
+<div class="adm-top"><div><h1>Administration XWELIO SERVICES</h1><p>Demandes, tarifs, prestataires et paiements</p></div><div class="adm-actions"><button class="adm-btn gold" id="installApp" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Installer l’application</button></div></div>
+
+<section class="admin-box" id="login"><h2>Connexion administrateur</h2><p>Entrez le jeton administrateur, ou utilisez le lien de connexion reçu dans l’e-mail de nouvelle commande. Le jeton n’est pas enregistré sur cet appareil.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur"> <button class="adm-btn" id="connect" type="button" style="margin-top:10px">Se connecter</button><p class="admin-msg error" id="loginError" role="status"></p></section>
+
+<section id="dashboard" class="hidden">
+<div class="admin-grid"><div class="admin-kpi">Demandes à traiter<strong id="requestCount">0</strong></div><div class="admin-kpi">Paiements reçus<strong id="paidCount">0</strong></div><div class="admin-kpi">Candidatures en attente<strong id="pendingCount">0</strong></div><div class="admin-kpi">Prestataires actifs<strong id="providerCount">0</strong></div></div>
+<div class="adm-top" style="margin-bottom:10px"><p class="admin-msg" id="message" role="status" aria-live="polite"></p><div class="adm-actions"><button class="adm-btn light" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Actualiser</button><button class="adm-btn light" id="logout" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button></div></div>
+
+<nav class="adm-tabs" role="tablist" aria-label="Sections de l’administration">
+<button role="tab" aria-selected="true" data-tab="tabRequests">Demandes <span class="count" id="cRequests">0</span></button>
+<button role="tab" aria-selected="false" data-tab="tabApplications">Candidatures <span class="count" id="cApps">0</span></button>
+<button role="tab" aria-selected="false" data-tab="tabProviders">Prestataires</button>
+<button role="tab" aria-selected="false" data-tab="tabDirectory">Annuaire</button>
+<button role="tab" aria-selected="false" data-tab="tabCommissions">Commissions</button>
+<button role="tab" aria-selected="false" data-tab="tabSettings">Réglages</button>
+</nav>
+
+<section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><h2>Demandes clients</h2><p>Circuit : demander le tarif au prestataire → valider le tarif client → le client paie sur XWELIO SERVICES → attribuer.</p><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Prestataire &amp; tarifs</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
+
+<section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
+
+<section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden><h2>Prestataires approuvés</h2><table class="admin-table"><thead><tr><th>Nom</th><th>Téléphone</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Livraison</th><th>Accès partenaire</th></tr></thead><tbody id="providers"></tbody></table></section>
+
+<section class="tab-panel" id="tabDirectory" role="tabpanel" hidden>
+<div class="admin-box"><h2>Importer une liste officielle</h2><div class="dir-tools"><div><p>Collez un fichier CSV (séparateur virgule ou point-virgule). Colonnes obligatoires : <b>nom, categorie, ville</b>. Facultatives : specialite, quartier, email, telephone, source, registre, description. Les téléphones et e-mails ne sont jamais publiés.</p><input type="file" id="csvFile" accept=".csv,text/csv"></div><div><textarea id="csvText" placeholder="nom;categorie;ville;quartier;email;registre&#10;Hôtel Exemple;Hôtels;Cotonou;Haie Vive;contact@exemple.bj;ANPT"></textarea><button class="adm-btn" id="csvImport" type="button" style="margin-top:8px">Importer</button></div></div></div>
+<div class="admin-box"><h2>Fiches publiées</h2><input class="admin-input search" id="dirSearch" type="search" placeholder="Rechercher un nom, une catégorie, une ville…"><table class="admin-table"><thead><tr><th>Établissement</th><th>Catégorie</th><th>Ville</th><th>E-mail (privé)</th><th>Photo réelle</th><th>Visible</th></tr></thead><tbody id="directory"></tbody></table></div>
+</section>
+
+<section class="tab-panel admin-box" id="tabCommissions" role="tabpanel" hidden><h2>Commissions partenaires · 15 %</h2><table class="admin-table"><thead><tr><th>Référence</th><th>Partenaire</th><th>Montant prestation</th><th>Commission</th><th>Net partenaire</th><th>Règlement</th></tr></thead><tbody id="commissions"></tbody></table></section>
+
+<section class="tab-panel" id="tabSettings" role="tabpanel" hidden><div id="settingsPanel"></div>
+<div class="admin-box" id="installHelp"><h2>Application sur téléphone et ordinateur</h2><p>Sur Android (Chrome) : touchez « Installer l’application » en haut, ou le menu ⋮ puis « Ajouter à l’écran d’accueil ». Sur iPhone (Safari) : touchez Partager puis « Sur l’écran d’accueil ». L’icône XWELIO SERVICES ouvre directement l’administration.</p></div></section>
+</section></main>
+<footer class="footer"><a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img alt="Logo officiel XWELIO SERVICES" class="footer-logo-image" decoding="async" loading="lazy" src="assets/logo-xwelio-transparent.png"/></a><a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a><div class="footer-bottom"><span>© 2026 XWELIO SERVICES</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div></footer><script>
 const API="https://xwelio-api.xwelio-services.workers.dev";let token="";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur API HTTP "+r.status);return d;}
+const fcfa=n=>n?new Intl.NumberFormat("fr-FR").format(n)+" FCFA":"—";
+const when=s=>{if(!s)return"";const d=new Date(String(s).replace(" ","T")+(String(s).includes("Z")?"":"Z"));return isNaN(d)?esc(s):d.toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});};
+const STATUS={pending:["En attente","warn"],assigned:["Attribuée","info"],accepted:["Acceptée","info"],in_progress:["En cours","info"],completed:["Terminée","ok"],cancelled:["Annulée","err"],rejected:["Refusée","err"],under_review:["En examen","warn"],approved:["Approuvé","ok"],suspended:["Suspendu","err"]};
+const PAY={unpaid:["Tarif à confirmer","warn"],ready:["Prêt au paiement","info"],creating:["Paiement en préparation","warn"],pending:["Paiement en cours","warn"],paid:["Payé","ok"],declined:["Paiement refusé","err"],canceled:["Paiement annulé","err"],refunded:["Remboursé","err"]};
+const badge=(map,v)=>{const [t,c]=map[v]||[v||"—",""];return '<span class="badge '+c+'">'+esc(t)+'</span>';};
+async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),"Authorization":"Bearer "+token,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur API HTTP "+r.status);return d;}
 function msg(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
+let directoryRows=[];
 async function load(){
  const [a,p,q,c]=await Promise.all([api("/api/admin/applications"),api("/api/admin/providers"),api("/api/admin/requests"),api("/api/admin/commissions")]);
  const apps=a.applications||[],providers=p.providers||[],requests=q.requests||[];
- $("pendingCount").textContent=apps.filter(x=>["pending","under_review"].includes(x.status)).length;
+ const pendingApps=apps.filter(x=>["pending","under_review"].includes(x.status)).length;
+ $("pendingCount").textContent=pendingApps;$("cApps").textContent=pendingApps;
  $("providerCount").textContent=providers.filter(x=>x.status==="approved").length;
- $("requestCount").textContent=requests.length;
+ const open=requests.filter(x=>!["completed","cancelled","rejected"].includes(x.status)&&x.payment_status!=="paid").length;
+ $("requestCount").textContent=open;$("cRequests").textContent=open;
+ $("paidCount").textContent=requests.filter(x=>x.payment_status==="paid").length;
  $("applications").innerHTML=apps.map(x=>{
   let files=[];try{files=JSON.parse(x.media_json||"[]")}catch{}
-  const documents=files.map((f,i)=>'<button class="admin-action file" data-index="'+i+'">'+esc(f.name||("Fichier "+(i+1)))+'</button>').join("")||"Aucun fichier";
-  const decision=["pending","under_review"].includes(x.status)?'<button class="admin-action approve">Valider</button><button class="admin-action reject">Refuser</button>':esc(x.status)+(x.status==="approved"?'<button class="admin-action approve">Renvoyer le lien d’activation</button>':"");
-  return '<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b><br>Contact : '+esc(x.full_name)+'<br>'+esc(x.phone)+'<br>'+esc(x.email||"")+'<br>Adresse : '+esc(x.business_address||"—")+'<br>RCCM : '+esc(x.rccm||"—")+'<br>IFU : '+esc(x.ifu||"—")+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+esc(x.description||"")+'</td><td>'+documents+'<br>'+decision+'</td></tr>';
- }).join("");
- $("providers").innerHTML=providers.map(x=>'<tr data-id="'+esc(x.id)+'"><td>'+esc(x.business_name||x.full_name)+'</td><td>'+esc(x.phone)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+(x.provider_type==="courier"?'<button class="admin-action courier" data-id="'+esc(x.id)+'" data-enabled="'+(x.is_available_for_delivery?1:0)+'">'+(x.is_available_for_delivery?"Désactiver":"Activer")+'</button>':"—")+'</td><td><button class="admin-action partner-status" data-id="'+esc(x.id)+'" data-status="'+esc(x.status||"")+'">'+(x.status==="suspended"?"Réactiver":"Suspendre")+'</button></td></tr>').join("");
- const head=$("requests").closest("table").querySelector("thead tr");
- if(head.children.length===7){const th=document.createElement("th");th.textContent="Tarif définitif";head.insertBefore(th,head.lastElementChild);}
+  const documents=files.map((f,i)=>'<button class="admin-action light file" data-index="'+i+'">'+esc(f.name||("Fichier "+(i+1)))+'</button>').join("")||'<span class="cell-sub">Aucun fichier</span>';
+  const decision=["pending","under_review"].includes(x.status)?'<button class="admin-action approve">Valider</button><button class="admin-action reject">Refuser</button>':badge(STATUS,x.status)+(x.status==="approved"?'<br><button class="admin-action light approve">Renvoyer le lien d’activation</button>':"");
+  return '<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b><span class="cell-sub">Contact : '+esc(x.full_name)+'</span><span class="cell-sub">'+esc(x.phone)+' · '+esc(x.email||"")+'</span><span class="cell-sub">Adresse : '+esc(x.business_address||"—")+'</span><span class="cell-sub">RCCM : '+esc(x.rccm||"—")+' · IFU : '+esc(x.ifu||"—")+'</span></td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+esc(x.description||"")+'</td><td>'+documents+'<br>'+decision+'</td></tr>';
+ }).join("")||'<tr><td colspan="6">Aucune candidature.</td></tr>';
+ $("providers").innerHTML=providers.map(x=>'<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b></td><td>'+esc(x.phone)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+(x.provider_type==="courier"?'<button class="admin-action courier" data-id="'+esc(x.id)+'" data-enabled="'+(x.is_available_for_delivery?1:0)+'">'+(x.is_available_for_delivery?"Désactiver":"Activer")+'</button>':"—")+'</td><td>'+badge(STATUS,x.status)+'<br><button class="admin-action light partner-status" data-id="'+esc(x.id)+'" data-status="'+esc(x.status||"")+'">'+(x.status==="suspended"?"Réactiver":"Suspendre")+'</button></td></tr>').join("")||'<tr><td colspan="7">Aucun prestataire approuvé.</td></tr>';
  $("requests").innerHTML=requests.map(x=>{
   const opts=providers.filter(p=>p.status==="approved").map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.provider_id?'selected':'')+'>'+esc(p.business_name||p.full_name)+'</option>').join("");
   const locked=x.fedapay_transaction_id||["creating","paid"].includes(x.payment_status)||["completed","cancelled","rejected"].includes(x.status);
-  return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><br>'+esc(x.phone)+'</td><td>'+esc(x.category)+'<br>'+esc(x.specialty||"")+'</td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td>'+esc(x.description||"")+'</td><td>'+esc(x.status||"pending")+'<br>Paiement : '+esc(x.payment_status||"unpaid")+'</td><td><select class="assign-select"><option value="">Choisir…</option>'+opts+'</select><button class="admin-action assign">Attribuer</button></td><td><input class="admin-input final-price" type="number" min="1" step="1" placeholder="Tarif FCFA" value="'+esc(x.final_payment_amount_xof||"")+'" style="max-width:130px;padding:7px" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer le tarif</button><br><small>Proposé : '+esc(x.amount_xof||"—")+' FCFA</small></td><td>'+esc(x.created_at||"")+'</td></tr>';
- }).join("");
- if(!$("commissions")){const section=document.createElement("section");section.className="admin-box";section.innerHTML='<h2>Commissions partenaires · 15 %</h2><table class="admin-table"><thead><tr><th>Référence</th><th>Partenaire</th><th>Montant prestation</th><th>Commission</th><th>Net partenaire</th><th>Règlement</th></tr></thead><tbody id="commissions"></tbody></table>';$("dashboard").append(section);}
- $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+esc(x.amount_xof)+' FCFA</td><td>'+esc(x.commission_xof)+' FCFA</td><td>'+esc(x.provider_amount_xof)+' FCFA</td><td>'+esc(x.status)+(x.status==="due"?'<button class="admin-action commission-paid">Enregistrer le règlement</button>':"")+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
+  return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><span class="cell-sub">'+esc(x.phone)+'</span><span class="cell-sub">'+esc(x.reference||"")+'</span></td><td>'+esc(x.category)+'<span class="cell-sub">'+esc(x.specialty||"")+'</span></td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td style="max-width:260px;white-space:pre-line">'+esc(x.description||"")+'</td><td>'+badge(STATUS,x.status||"pending")+'<br>'+badge(PAY,x.payment_status||"unpaid")+'</td><td><button class="admin-action light show-quotes">Tarifs prestataires</button><div class="quotes" hidden></div><div class="price-row" style="margin-top:6px"><select class="assign-select admin-input" style="max-width:170px;padding:7px"><option value="">Attribuer à…</option>'+opts+'</select><button class="admin-action assign">Attribuer</button></div></td><td><div class="price-row"><input class="admin-input final-price" type="number" min="1" step="1" placeholder="FCFA" value="'+esc(x.final_payment_amount_xof||"")+'" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer</button></div><span class="cell-sub">Indicatif client : '+fcfa(x.amount_xof)+'</span></td><td>'+when(x.created_at)+'</td></tr>';
+ }).join("")||'<tr><td colspan="8">Aucune demande.</td></tr>';
+ $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+fcfa(x.amount_xof)+'</td><td>'+fcfa(x.commission_xof)+'</td><td>'+fcfa(x.provider_amount_xof)+'</td><td>'+(x.status==="due"?'<span class="badge warn">À régler</span> <button class="admin-action commission-paid">Enregistrer le règlement</button>':'<span class="badge ok">Réglée</span>')+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
+ loadDirectory().catch(()=>{});
  msg("Données actualisées.");
 }
+async function loadDirectory(){const d=await api("/api/admin/directory");directoryRows=d.listings||[];renderDirectory();}
+function renderDirectory(){
+ const term=($("dirSearch").value||"").toLowerCase();
+ const rows=directoryRows.filter(r=>!term||[r.business_name,r.category,r.city,r.district].join(" ").toLowerCase().includes(term)).slice(0,300);
+ $("directory").innerHTML=rows.map(r=>'<tr data-listing-id="'+esc(r.id)+'"><td><b>'+esc(r.business_name)+'</b><span class="cell-sub">'+esc(r.verification_status||"")+'</span></td><td>'+esc(r.category)+'<span class="cell-sub">'+esc(r.specialty||"")+'</span></td><td>'+esc(r.city)+'<span class="cell-sub">'+esc(r.district||"")+'</span></td><td><div class="price-row"><input class="admin-input listing-email" type="email" value="'+esc(r.email||"")+'" placeholder="e-mail du prestataire" style="max-width:200px;padding:7px"><button class="admin-action light save-email">Enregistrer</button></div></td><td>'+(r.photos?'<span class="badge ok">'+r.photos+' photo(s)</span>':'<span class="badge warn">Aucune</span>')+(r.pending_photo_id?'<br><span class="badge info">Photo proposée</span> <button class="admin-action light view-photo" data-media="'+esc(r.pending_photo_id)+'">Voir</button><button class="admin-action approve-photo" data-media="'+esc(r.pending_photo_id)+'">Publier</button><button class="admin-action reject reject-photo" data-media="'+esc(r.pending_photo_id)+'">Refuser</button>':'')+'<br><label class="admin-action light" style="display:inline-block">Ajouter une photo<input class="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></td><td><button class="admin-action light toggle-publish" data-published="'+(r.is_published?1:0)+'">'+(r.is_published?"Masquer":"Publier")+'</button></td></tr>').join("")||'<tr><td colspan="6">Aucune fiche.</td></tr>';
+}
+document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".adm-tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!==b.dataset.tab);}));
+$("dirSearch").addEventListener("input",renderDirectory);
+$("csvFile").addEventListener("change",async e=>{const f=e.target.files[0];if(f)$("csvText").value=await f.text();});
+$("csvImport").addEventListener("click",async()=>{try{const r=await api("/api/admin/directory/import",{method:"POST",body:JSON.stringify({csv:$("csvText").value})});msg(r.added+" fiche(s) ajoutée(s), "+r.skipped+" ignorée(s)."+(r.errors?.length?" "+r.errors.join(" · "):""));$("csvText").value="";await loadDirectory();}catch(e){msg(e.message,true);}});
 document.addEventListener("click",async event=>{
  const button=event.target.closest(".commission-paid");if(!button)return;
- if(!confirm("Confirmer que cette commission a réellement été réglée à XWELIO ?"))return;
+ if(!confirm("Confirmer que cette commission a réellement été réglée à XWELIO SERVICES ?"))return;
  button.disabled=true;
  try{await api("/api/admin/commissions/"+encodeURIComponent(button.closest("tr").dataset.commissionId)+"/paid",{method:"PATCH",body:"{}"});await load();}catch(e){msg(e.message,true);button.disabled=false;}
 });
+document.addEventListener("change",async e=>{
+ if(!e.target.classList.contains("listing-photo"))return;
+ const row=e.target.closest("tr[data-listing-id]"),file=e.target.files[0];if(!file)return;
+ const fd=new FormData();fd.append("photo",file);
+ try{await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId)+"/photo",{method:"POST",body:fd});msg("Photo publiée sur la fiche.");await loadDirectory();}catch(err){msg(err.message,true);}
+});
+document.addEventListener("click",async e=>{
+ const row=e.target.closest("tr[data-listing-id]");if(!row)return;
+ try{
+  if(e.target.classList.contains("save-email")){await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId),{method:"PATCH",body:JSON.stringify({email:row.querySelector(".listing-email").value.trim()})});msg("E-mail enregistré (non public).");}
+  else if(e.target.classList.contains("toggle-publish")){await api("/api/admin/directory/"+encodeURIComponent(row.dataset.listingId),{method:"PATCH",body:JSON.stringify({is_published:e.target.dataset.published!=="1"})});await loadDirectory();msg("Visibilité mise à jour.");}
+  else if(e.target.classList.contains("view-photo")){const r=await fetch(API+"/api/admin/directory/media/"+encodeURIComponent(e.target.dataset.media),{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw Error("Photo indisponible.");const u=URL.createObjectURL(await r.blob());window.open(u,"_blank","noopener");setTimeout(()=>URL.revokeObjectURL(u),60000);}
+  else if(e.target.classList.contains("approve-photo")||e.target.classList.contains("reject-photo")){await api("/api/admin/directory/media/"+encodeURIComponent(e.target.dataset.media)+"/"+(e.target.classList.contains("approve-photo")?"approve":"reject"),{method:"POST",body:"{}"});await loadDirectory();msg("Photo traitée.");}
+ }catch(err){msg(err.message,true);}
+});
+async function renderQuotes(row){
+ const box=row.querySelector(".quotes");box.hidden=false;box.textContent="Chargement…";
+ const d=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/quotes");
+ const QS={sent:["Demande envoyée","warn"],quoted:["Tarif reçu","info"],accepted:["Retenu","ok"],declined:["Indisponible","err"],closed:["Clos",""],expired:["Expiré","err"]};
+ const list=(d.quotes||[]).map(q=>'<li><b>'+esc(q.provider_name)+'</b> '+badge(QS,q.status)+(q.quoted_amount_xof?' · '+fcfa(q.quoted_amount_xof):'')+(q.provider_message?'<span class="cell-sub">« '+esc(q.provider_message)+' »</span>':'')+(q.status==="quoted"?' <button class="admin-action accept-quote" data-quote="'+esc(q.id)+'" data-amount="'+esc(q.quoted_amount_xof)+'">Valider pour le client</button>':'')+(!q.email_sent&&q.status==="sent"?'<span class="cell-sub">E-mail non envoyé : ajoutez l’e-mail du prestataire.</span>':'')+'</li>').join("");
+ const cands=(d.candidates||[]).map(c=>'<option value="'+esc(c.kind+":"+c.id)+'">'+esc(c.name)+' — '+esc(c.city||"")+(c.email?'':' (sans e-mail)')+'</option>').join("");
+ box.innerHTML='<ul style="padding-left:16px;margin:6px 0">'+(list||'<li>Aucun tarif demandé.</li>')+'</ul><div class="price-row"><select class="quote-target admin-input" style="max-width:220px;padding:7px"><option value="">Demander un tarif à…</option>'+cands+'</select><button class="admin-action send-quote">Envoyer</button></div>';
+}
 $("connect").onclick=async()=>{token=$("token").value.trim();if(!token){$("loginError").textContent="Saisissez le jeton administrateur.";return;}try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");}catch(e){token="";$("loginError").textContent=e.message;}};
+$("token").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect").click();});
 $("refresh").onclick=()=>load().catch(e=>msg(e.message,true));
 $("logout").onclick=()=>{token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");};
 document.addEventListener("click",async e=>{
@@ -62,8 +190,8 @@ document.addEventListener("click",async e=>{
   }else if(e.target.classList.contains("confirm-price")){
    const amount=Number(row.querySelector(".final-price")?.value);
    if(!Number.isSafeInteger(amount)||amount<1)throw Error("Saisissez un tarif définitif valide en FCFA.");
-   await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/confirm-price",{method:"PATCH",body:JSON.stringify({amount_xof:amount})});
-   msg("Tarif confirmé. Le client peut maintenant payer depuis sa page de paiement.");await load();
+   const r=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/confirm-price",{method:"PATCH",body:JSON.stringify({amount_xof:amount})});
+   msg(r.customer_email_sent?"Tarif confirmé. Le client a reçu son lien de paiement par e-mail.":"Tarif confirmé. Le client peut payer depuis son espace (e-mail non envoyé).");await load();
   }else if(e.target.classList.contains("assign")){
    const sel=row.querySelector(".assign-select");if(!sel?.value)throw Error("Choisissez un prestataire.");
    await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/assign",{method:"POST",body:JSON.stringify({provider_id:sel.value})});
@@ -72,7 +200,32 @@ document.addEventListener("click",async e=>{
    const suspended=e.target.dataset.status==="suspended";
    await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/"+(suspended?"reactivate":"suspend"),{method:"PATCH"});
    msg(suspended?"Accès partenaire réactivé.":"Accès partenaire suspendu.");await load();
+  }else if(e.target.classList.contains("show-quotes")){await renderQuotes(row);}
+  else if(e.target.classList.contains("send-quote")){
+   const v=row.querySelector(".quote-target")?.value;if(!v)throw Error("Choisissez un prestataire.");
+   const [kind,id]=[v.slice(0,v.indexOf(":")),v.slice(v.indexOf(":")+1)];
+   const r=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/quotes",{method:"POST",body:JSON.stringify(kind==="partner"?{provider_id:id}:{listing_id:id})});
+   msg(r.email_sent?"Demande de tarif envoyée au prestataire.":"Demande créée, mais pas d’e-mail : lien à transmettre au prestataire — "+r.link,!r.email_sent);await renderQuotes(row);
+  }else if(e.target.classList.contains("accept-quote")){
+   const proposed=Number(e.target.dataset.amount)||0;
+   const input=prompt("Tarif client final en FCFA (tarif prestataire : "+proposed.toLocaleString("fr-FR")+" FCFA) :",String(proposed));if(!input)return;
+   const r=await api("/api/admin/quotes/"+encodeURIComponent(e.target.dataset.quote)+"/accept",{method:"POST",body:JSON.stringify({final_amount_xof:Number(input)})});
+   msg("Tarif validé : "+fcfa(r.final_amount_xof)+". "+(r.customer_email_sent?"Le client a reçu son lien de paiement.":"E-mail client non envoyé."));await load();
   }
  }catch(err){msg(err.message,true);}
 });
+// Application installable (PWA)
+let installEvent=null;
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+if(standalone)$("installApp").style.display="none";
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;});
+window.addEventListener("appinstalled",()=>{$("installApp").style.display="none";});
+$("installApp").addEventListener("click",async()=>{
+ if(installEvent){installEvent.prompt();const c=await installEvent.userChoice.catch(()=>({}));installEvent=null;if(c.outcome==="accepted")$("installApp").style.display="none";return;}
+ // iPhone / navigateurs sans installation directe : afficher le mode d'emploi.
+ const tab=document.querySelector('[data-tab="tabSettings"]');
+ if(!$("dashboard").classList.contains("hidden")&&tab){tab.click();document.getElementById("installHelp").scrollIntoView({behavior:"smooth"});}
+ else alert(/iphone|ipad/i.test(navigator.userAgent)?"Sur iPhone : touchez le bouton Partager de Safari, puis « Sur l’écran d’accueil ».":"Ouvrez le menu du navigateur (⋮), puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("admin-sw.js",{scope:"/"}).catch(()=>{});
 </script></body></html>

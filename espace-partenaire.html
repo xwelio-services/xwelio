@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f4f6f8">
 <title>Accès sécurisé — Espace partenaire — XWELIO SERVICES</title>
-<style>
+<link rel="stylesheet" href="styles.css"><style>
 :root{--navy:#0b1d31;--gold:#c9a45c;--ink:#172536;--muted:#64748b;--line:#dbe2ea}
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6f8;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:20px}
-header{max-width:1000px;margin:0 auto 22px;display:flex;align-items:center;justify-content:space-between;min-height:46px}
+.legacy-header{max-width:1000px;margin:0 auto 22px;display:flex;align-items:center;justify-content:space-between;min-height:46px}
 .back{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;text-decoration:none;color:var(--navy);font-size:26px;line-height:1;background:#fff}
 .brand{font-weight:850;letter-spacing:.12em;color:var(--navy);text-decoration:none}
 main{max-width:1000px;margin:auto}
@@ -30,14 +30,16 @@ button:disabled{opacity:.6}
 .hidden{display:none!important}
 .application-link{display:block;text-align:center;margin-top:18px;color:var(--navy);font-weight:650;text-decoration:underline}
 .dashboard-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
-@media(max-width:600px){body{padding:14px}.panel{padding:20px}header{padding:0 4px}.brand{font-size:13px;letter-spacing:.08em}.login{margin:4vh auto}}
+@media(max-width:600px){body{padding:14px}.panel{padding:20px}.legacy-header{padding:0 4px}.brand{font-size:13px;letter-spacing:.08em}.login{margin:4vh auto}}
 </style>
 </head>
 <body>
-<header>
-<a class="back" href="/" aria-label="Retour au choix des espaces">‹</a>
-<a class="brand" href="/">XWELIO SERVICES</a>
+<header class="site-header">
+<button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" title="Ouvrir le menu" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
+<a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
+<nav aria-label="Navigation principale" class="main-nav" id="mainNav"><a href="partenaires.html">À découvrir</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html">Accès client</a></nav>
 </header>
+
 <main>
 <section id="loginPanel" class="panel login">
 <h1>ACCÈS SÉCURISÉ</h1>
@@ -61,6 +63,7 @@ button:disabled{opacity:.6}
 <div class="panel"><h2>Demandes attribuées</h2><div id="requests"></div><p id="dashboardStatus" class="status" role="status" aria-live="polite"></p></div>
 </section>
 </main>
+<footer class="footer"><a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img alt="Logo officiel XWELIO SERVICES" class="footer-logo-image" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a><a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a><div class="footer-bottom"><span>© 2026 XWELIO SERVICES</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div></footer>
 <script>
 const API="https://xwelio-api.xwelio-services.workers.dev",KEY="xwelioPartnerToken";
 const $=id=>document.getElementById(id),setStatus=(id,msg,kind="")=>{$(id).className="status "+kind;$(id).textContent=msg;};
@@ -83,7 +86,7 @@ async function load(){
    const details=document.createElement("p");details.textContent=[x.customer_name,x.phone,x.city,x.district,x.description].filter(Boolean).join(" · ");
    const state=document.createElement("p");state.textContent="Statut : "+(x.status||"en attente");
    const amounts=document.createElement("p"),gross=Number(x.final_payment_amount_xof);
-   amounts.textContent=gross>0?"Tarif confirmé : "+gross.toLocaleString("fr-FR")+" FCFA · Commission XWELIO (15 %) : "+Math.round(gross*.15).toLocaleString("fr-FR")+" FCFA · Net partenaire : "+(gross-Math.round(gross*.15)).toLocaleString("fr-FR")+" FCFA":"Tarif définitif à confirmer par l’administration.";
+   amounts.textContent=gross>0?"Tarif confirmé : "+gross.toLocaleString("fr-FR")+" FCFA · Commission XWELIO SERVICES (15 %) : "+Math.round(gross*.15).toLocaleString("fr-FR")+" FCFA · Net partenaire : "+(gross-Math.round(gross*.15)).toLocaleString("fr-FR")+" FCFA":"Tarif définitif à confirmer par l’administration.";
    el.append(title,details,state,amounts);
    const actions=document.createElement("div");
    const add=(label,status)=>{const b=document.createElement("button");b.textContent=label;b.addEventListener("click",()=>{b.disabled=true;updateRequest(x.id,status).finally(()=>b.disabled=false);});actions.append(b);};

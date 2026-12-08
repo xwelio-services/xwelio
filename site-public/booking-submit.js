@@ -1,4 +1,4 @@
-/* XWELIO V138 — gestion autonome du bouton Continuer du formulaire de réservation. */
+/* XWELIO SERVICES V138 — gestion autonome du bouton Continuer du formulaire de réservation. */
 (()=>{
   const form=document.getElementById('bookingForm');
   if(!form || form.dataset.xwelioBookingBound==='1') return;
@@ -72,6 +72,12 @@
     if(modes.restaurant||modes.nightclub){payload.bookingType=modes.restaurant?'restaurant':'nightclub';payload.serviceDetail=payload.serviceDetail||(modes.restaurant?'Réservation restaurant':'Réservation boîte de nuit');payload.when=payload.restaurantDate;payload.requestedDate=payload.restaurantDate;payload.requestedTime=payload.restaurantTime;}
     else if(modes.leisure){payload.bookingType='leisure';payload.serviceDetail=payload.serviceDetail||detail||'Activité / sortie';payload.when=payload.eventDate;payload.requestedDate=payload.eventDate;payload.requestedTime=payload.eventTime;}
     else if(modes.apartment){payload.bookingType='apartment';payload.serviceDetail=payload.serviceDetail||detail||'Appartement meublé';payload.when=payload.checkIn;payload.requestedDate=payload.checkIn;payload.requestedTime='';}
+    if(payload.provider||payload.providerName){
+      // Localisation reprise de l'établissement choisi.
+      payload.city=payload.city||payload.providerCity||'';
+      payload.area=payload.area||payload.providerDistrict||payload.providerAddress||'Adresse de l’établissement choisi';
+    }
+    try{localStorage.setItem('xwelio_last_contact',JSON.stringify({name:payload.name||'',phone:payload.phone||'',email:payload.email||''}));}catch{}
     payload.details=lines.join('\n')||String(payload.details||'').trim()||('Demande de service : '+payload.service);
     const selectedEstablishment=String(payload.providerName||'').trim();
     const selectedAddress=String(payload.providerAddress||'').trim();
@@ -91,7 +97,7 @@
       sessionStorage.setItem('xwelioBookingDraft',JSON.stringify(payload));
       location.assign('recapitulatif.html');
     }catch(error){
-      console.error('XWELIO booking preparation failed:',error);
+      console.error('XWELIO SERVICES booking preparation failed:',error);
       showMessage('Impossible de préparer le récapitulatif. Réessayez.');
       if(button){button.disabled=false;button.textContent='Continuer';}
     }

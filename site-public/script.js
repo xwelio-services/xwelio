@@ -109,9 +109,12 @@ function updateBookingCategory(){
  const city=document.getElementById("requestCity");
  const area=document.getElementById("requestArea");
  const locationFields=document.querySelector(".xwelio-request-location");
- if(locationFields)locationFields.hidden=false;
- if(city){city.disabled=false;city.required=true;}
- if(area){area.disabled=false;area.required=true;}
+ // Lorsque le client a déjà choisi un prestataire ou un établissement, la
+ // localisation est celle de cet établissement : aucune commune/quartier à saisir.
+ const chosenProvider=Boolean((document.getElementById("providerId")?.value||document.getElementById("providerName")?.value||"").trim());
+ if(locationFields)locationFields.hidden=chosenProvider;
+ if(city){city.disabled=chosenProvider;city.required=!chosenProvider;}
+ if(area){area.disabled=chosenProvider;area.required=!chosenProvider;}
  const providerWrap=document.getElementById("providerChoiceWrap");if(providerWrap)providerWrap.remove();
  if(providerSelect)providerSelect.required=false;
  const setRequired=(root,ids)=>{if(!root)return;root.querySelectorAll("input,select,textarea").forEach(el=>el.required=ids.includes(el.id));};
@@ -195,11 +198,11 @@ const renderProviderCard=(p)=>{
  photo.onerror=()=>{photo.onerror=null;photo.src="assets/no-establishment-photo.svg";photoStatus.textContent="Photo réelle indisponible — à vérifier";};
  const name=document.createElement("h3");name.textContent=businessName;
  const trade=document.createElement("p");trade.className="directory-trade";trade.textContent=[p.specialty,p.category].filter(Boolean).join(" · ");
- const profileStatus=document.createElement("p");profileStatus.className="directory-status";profileStatus.textContent=p.profile_status||(p.record_type==="partner"?"Partenaire XWELIO vérifié":"Référence publique — inscription nationale et disponibilité à confirmer");
+ const profileStatus=document.createElement("p");profileStatus.className="directory-status";profileStatus.textContent=p.profile_status||(p.record_type==="partner"?"Partenaire XWELIO SERVICES vérifié":"Référence publique — inscription nationale et disponibilité à confirmer");
  const description=document.createElement("p");description.className="directory-description";description.textContent=p.description||[p.specialty,p.city].filter(Boolean).join(" — ");
  const address=document.createElement("p");address.className="directory-zone";const addressText=[p.address,p.business_address,p.district,p.city].filter(Boolean).join(", ");address.textContent=addressText;
  const reserve=document.createElement("a");reserve.className="button button-orange directory-booking-button";
- reserve.href="reservation.html?service="+encodeURIComponent(slug)+"&detail="+encodeURIComponent(p.specialty||p.category||"")+"&provider="+encodeURIComponent(p.id||p.provider_id||"")+"&providerName="+encodeURIComponent(businessName);
+ reserve.href="reservation.html?service="+encodeURIComponent(slug)+"&detail="+encodeURIComponent(p.specialty||p.category||"")+"&provider="+encodeURIComponent(p.id||p.provider_id||"")+"&providerName="+encodeURIComponent(businessName)+"&providerAddress="+encodeURIComponent(addressText)+"&providerCity="+encodeURIComponent(p.city||"")+"&providerDistrict="+encodeURIComponent(p.district||"");
  reserve.textContent=["hotels","hotel","appartements meubles","appartement meuble","restaurants","restauration et sorties","loisirs & sorties"].includes(category)?"Réserver":"Faire une demande";
  card.append(photo,photoStatus,name,trade,profileStatus,description);if(addressText)card.append(address);card.append(reserve);return card;
 };
@@ -335,7 +338,7 @@ if(recap){let data={};try{data=JSON.parse(sessionStorage.getItem("xwelioBookingD
 const paymentSummary=document.getElementById("paymentSummary");
 if(paymentSummary){let data={};try{data=JSON.parse(sessionStorage.getItem("xwelioBookingDraft")||"{}");}catch(e){}
  if(!data.name||!data.reference){paymentSummary.textContent="Aucune réservation enregistrée. Veuillez d’abord compléter le formulaire de réservation.";const actions=document.getElementById("paymentActions");if(actions)actions.innerHTML='<a class="button button-orange" href="services.html">Choisir un service</a>';}
- else{const lines=[["Référence",data.reference],...(data.clientPriceXof?[["Tarif prestataire",new Intl.NumberFormat("fr-FR").format(data.publicPriceBaseXof)+" FCFA"],["Commission XWELIO (15 %)",new Intl.NumberFormat("fr-FR").format(data.xwelioCommissionXof)+" FCFA"],["Total à payer",new Intl.NumberFormat("fr-FR").format(data.clientPriceXof)+" FCFA"]]:[]),["Service",data.service],["Prestation",data.serviceDetail],["Client",data.name],["Adresse du lieu",data.providerAddress],["Prestataire / logement",data.assignedListing||data.assignedProvider||"À confirmer"]];lines.forEach(([label,value])=>{if(!value)return;const row=document.createElement("p");const strong=document.createElement("strong");strong.textContent=label+" : ";row.append(strong,document.createTextNode(value));paymentSummary.append(row);});}
+ else{const lines=[["Référence",data.reference],...(data.clientPriceXof?[["Tarif prestataire",new Intl.NumberFormat("fr-FR").format(data.publicPriceBaseXof)+" FCFA"],["Commission XWELIO SERVICES (15 %)",new Intl.NumberFormat("fr-FR").format(data.xwelioCommissionXof)+" FCFA"],["Total à payer",new Intl.NumberFormat("fr-FR").format(data.clientPriceXof)+" FCFA"]]:[]),["Service",data.service],["Prestation",data.serviceDetail],["Client",data.name],["Adresse du lieu",data.providerAddress],["Prestataire / logement",data.assignedListing||data.assignedProvider||"À confirmer"]];lines.forEach(([label,value])=>{if(!value)return;const row=document.createElement("p");const strong=document.createElement("strong");strong.textContent=label+" : ";row.append(strong,document.createTextNode(value));paymentSummary.append(row);});}
 }
 
 
@@ -349,7 +352,7 @@ document.querySelectorAll("img.local-first-image[data-photo]").forEach(img=>{
 });
 
 
-// XWELIO V127 — diaporama sans écran vide : l'image active reste visible
+// XWELIO SERVICES V127 — diaporama sans écran vide : l'image active reste visible
 // jusqu'au décodage complet de la suivante. Rotation toutes les 5 secondes.
 (()=>{
  const box=document.querySelector('.heritage-slideshow');

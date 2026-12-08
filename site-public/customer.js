@@ -1,5 +1,5 @@
 const API="https://xwelio-api.xwelio-services.workers.dev";
-if(!window.fetch){console.error("XWELIO : fetch indisponible dans ce navigateur.");}
+if(!window.fetch){console.error("XWELIO SERVICES : fetch indisponible dans ce navigateur.");}
 const $=id=>document.getElementById(id);
 let CUSTOMER_TOKEN="",CUSTOMER=null,CUSTOMER_REQUESTS=[];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
