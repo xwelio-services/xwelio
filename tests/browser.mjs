@@ -70,6 +70,7 @@ try{
   await page.goto(base+"/admin.html");
   await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
+  await page.getByRole("button",{name:/Demandes à traiter/}).click();await page.waitForURL("**/admin.html?view=requests");
   await page.locator(".final-price").fill("15000");
   await page.locator(".confirm-price").click();
   await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("Prêt au paiement"));

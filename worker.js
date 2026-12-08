@@ -300,7 +300,7 @@ async function handlePartnerRoute(request,env,url,origin){
  if(path==="/api/clients/requests"&&method==="GET"){
   const c=await clientFor(request,DB);
   if(!c)return json({error:"Session client invalide."},401,origin);
-  const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
+   const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
@@ -592,6 +592,7 @@ export default {
       if(!validSchedule(requestedDate,requestedTime))return json({error:"La date ou l’heure souhaitée est invalide."},400,origin);
       const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase(), paymentAccessToken=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
       let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="", requestedDirectoryId="";
+      let requestedProviderId=providerId,requestedProviderKind="",requestedProviderName="";
       const extra=[when?`Moment souhaité : ${when}`:"",b.eventDate?`Date : ${clean(b.eventDate,40)}`:"",b.eventTime?`Heure : ${clean(b.eventTime,20)}`:"",b.guestCount?`Nombre de personnes : ${clean(b.guestCount,8)}`:"",b.bookingMode?`Mode : ${clean(b.bookingMode,40)}`:""].filter(Boolean).join("\n");
       let fullDescription=[details,extra].filter(Boolean).join("\n\n").slice(0,2500);
       if(providerId && norm(category)!==norm("Appartements meublés")){
@@ -600,11 +601,15 @@ export default {
           if(!directoryCategoryMatch(p,category) || !directoryZoneMatch(p,city)) return json({error:"Le prestataire sélectionné ne correspond pas au service ou à la commune demandée."},409,origin);
           if(delivery(category) && p.provider_type==="courier" && !p.is_available_for_delivery) return json({error:"Ce livreur est actuellement indisponible. Choisissez un autre prestataire."},409,origin);
           assignedName=p.business_name||p.full_name||"";
+          requestedProviderKind="partner";
+          requestedProviderName=assignedName;
         } else {
           const listing=await env.DB.prepare("SELECT id,business_name,category,specialty,city,district,coverage_areas,availability_status FROM directory_listings WHERE id=? AND is_published=1").bind(providerId).first();
           if(!listing) return json({error:"Cette fiche professionnelle n'est plus publiée. Actualisez la liste."},409,origin);
           if(!directoryCategoryMatch(listing,category) || !directoryZoneMatch(listing,city)) return json({error:"Cette fiche ne correspond pas au service ou à la zone demandée."},409,origin);
           assignedName=listing.business_name;
+          requestedProviderKind="directory";
+          requestedProviderName=listing.business_name;
           requestedDirectoryName=listing.business_name;
           requestedDirectoryId=listing.id;
           providerId=null; // une fiche publique n'est pas un partenaire affecté
@@ -613,6 +618,8 @@ export default {
         const accommodation=await env.DB.prepare("SELECT id,title,city FROM accommodations WHERE id=? AND is_published=1 AND is_available=1").bind(providerId).first();
         if(accommodation){
           assignedListing=accommodation.title||"Logement sélectionné";
+          requestedProviderKind="accommodation";
+          requestedProviderName=assignedListing;
           providerId=null;
           fullDescription=(fullDescription+"\n\nLogement demandé : "+assignedListing+". Disponibilité à confirmer par XWELIO SERVICES.").slice(0,2500);
         } else {
@@ -620,6 +627,8 @@ export default {
           if(!directoryListing) return json({error:"Ce logement n'est plus référencé. Actualisez la liste."},409,origin);
           requestedDirectoryName=directoryListing.business_name;
           requestedDirectoryId=directoryListing.id;
+          requestedProviderKind="directory";
+          requestedProviderName=directoryListing.business_name;
           providerId=null;
         }
       } else if(!providerId && norm(category)!==norm("Appartements meublés")){
@@ -645,8 +654,8 @@ export default {
       if(amountText && (!/^\d+$/.test(amountText)||!Number.isSafeInteger(amountXof)||amountXof<1||amountXof>1000000000)) return json({error:"Le montant proposé doit être un nombre entier positif en FCFA."},400,origin);
       const commissionXof=amountXof===null ? null : Math.round(amountXof*0.15);
       await env.DB.prepare(`INSERT INTO service_requests
-        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,status,partner_status,payment_status,amount_xof,commission_xof,payment_access_token_hash,requested_date,requested_time,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending','pending','unpaid',?,?,?,?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,(clientSession?.email||clean(b.email,180))||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,amountXof,commissionXof,await sha(paymentAccessToken),requestedDate||null,requestedTime||null).run();
+        (id,reference,customer_id,customer_email,customer_name,phone,category,specialty,description,city,district,provider_id,requested_provider_id,requested_provider_kind,requested_provider_name,status,partner_status,payment_status,amount_xof,commission_xof,payment_access_token_hash,requested_date,requested_time,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending','unpaid',?,?,?,?,?,CURRENT_TIMESTAMP)`).bind(requestId,ref,clientSession?.id||null,(clientSession?.email||clean(b.email,180))||null,customer,phone,category,detail||null,fullDescription,city,area,providerId,requestedProviderId,requestedProviderKind||null,requestedProviderName||null,providerId?"assigned":"pending",amountXof,commissionXof,await sha(paymentAccessToken),requestedDate||null,requestedTime||null).run();
       if((clientSession?.email||clean(b.email,180)) && env.RESEND_API_KEY && env.RESEND_FROM){
         try{
           const secureLink="https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId)+"&access_token="+encodeURIComponent(paymentAccessToken);
@@ -666,7 +675,7 @@ export default {
       const quoteNote=quotesSent?`<p><b>Demande de tarif envoyée automatiquement à ${quotesSent} prestataire(s).</b> Les réponses apparaîtront dans l’espace administrateur.</p>`:`<p><b>Aucun prestataire avec courriel n’a été contacté automatiquement.</b> Envoyez la demande depuis l’espace administrateur.</p>`;
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
         `<h2>Nouvelle demande XWELIO SERVICES</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO SERVICES (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>${quoteNote}${adminAccess}`);
-      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO SERVICES confirmera la disponibilité du professionnel."},201,origin);
+      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,requestedProvider:requestedProviderName||"",requestedProviderKind:requestedProviderKind||"",assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO SERVICES confirmera la disponibilité du professionnel."},201,origin);
     }
 
     if(path==="/api/payments/create" && request.method==="POST"){
@@ -705,7 +714,18 @@ export default {
         const createdData=await created.json().catch(()=>({}));
         if(!created.ok){
           if(created.status>=400&&created.status<500)await env.DB.prepare("UPDATE service_requests SET payment_status='ready' WHERE id=? AND payment_status='creating'").bind(requestId).run();
-          console.error("FedaPay create failed",created.status);return json({error:"FedaPay n'a pas pu créer la transaction. Vérifiez son statut avant de réessayer."},502,origin);
+           const amountIssues=createdData?.errors?.amount;
+           const messageParts=[
+             typeof amountIssues==="string"?amountIssues:Array.isArray(amountIssues)?amountIssues.filter(x=>typeof x==="string").join(" · "):"",
+             typeof createdData?.message==="string"?createdData.message:"",
+             typeof createdData?.error==="string"?createdData.error:""
+           ].map(value=>clean(value,240).replace(/[\u0000-\u001f<>]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+           const providerReason=[...new Set(messageParts)].join(" · ").slice(0,420);
+           const error=providerReason
+             ?"FedaPay a refusé la création de la transaction : "+providerReason
+             :"FedaPay n'a pas pu créer la transaction. Vérifiez son statut avant de réessayer.";
+           console.error("FedaPay create failed",created.status,providerReason?"provider detail returned":"no provider detail");
+           return json({error},502,origin);
         }
         const tx=createdData["v1/transaction"]||createdData.transaction||createdData;
         transactionId=String(tx.id||"");

@@ -48,7 +48,10 @@ for(const file of files.filter(f=>/\.(?:js|html)$/.test(f))){
 assert.deepEqual(broken,[],"Published local navigation/assets must not disappear");
 assert.ok(!files.some(f=>/worker\.js|schema\.sql|\.dev\.vars|wrangler\.toml|deployed-schema/.test(f)),"Never publish backend/config/schema files");
 assert.equal(fs.readFileSync(path.join(root,"styles.css"),"utf8"),fs.readFileSync("site-public/styles.css","utf8"));
-assert.ok(fs.readFileSync(path.join(root,"index.html"),"utf8").includes("heritage-slideshow"),"Keep the actual published homepage");
+const homeHtml=fs.readFileSync(path.join(root,"index.html"),"utf8");
+assert.ok(homeHtml.includes("heritage-slideshow"),"Keep the actual published homepage");
+assert.doesNotMatch(homeHtml,/slides-credits-link|>Crédits photos</,"Photo credits must not appear beside the homepage slideshow");
+assert.match(homeHtml,/<div class="footer-bottom">[\s\S]*?<a href="credits-photos\.html">Sources des images<\/a>/,"Keep required photo attribution accessible from the footer");
 console.log(`PASS published site: ${htmlFiles.length} pages, local links/assets, scripts, original styles and public-only output`);
 if(process.argv.includes("--static-only"))process.exit(0);
 
@@ -59,6 +62,7 @@ sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0012_requested_providers.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
@@ -110,6 +114,9 @@ async function context(viewport){
    if(url.pathname==="/api/providers"&&url.searchParams.get("category")==="Livraison"){
     await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({providers:[{id:"delivery-test-1",business_name:"Coursier Test",category:"Livraison",specialty:"Livraison de colis",city:"Cotonou",record_type:"directory"}]})});return;
    }
+    if(url.pathname==="/api/providers"&&url.searchParams.get("category")==="Nettoyage"&&url.searchParams.get("city")==="Cotonou"){
+     await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({providers:[{id:"client-selected-test",business_name:"Prestataire Démo",category:"Nettoyage",specialty:"Nettoyage à domicile",city:"Cotonou",district:"Fidjrossè",availability:"Disponible",record_type:"partner"}]})});return;
+    }
    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
@@ -140,12 +147,24 @@ try{
  await page.waitForFunction(()=>document.querySelector("#profileFormMessage")?.textContent.includes("mises à jour"));
  assert.equal(sql.prepare("SELECT address FROM customer_accounts WHERE email='public@example.invalid'").get().address,"Adresse navigateur");
  console.log("PASS published browser: existing account UI, registration, persistent login and profile editing");
+   await page.goto(base+"/espace-client.html");await page.locator("#customerDashboard:not([hidden])").waitFor();
+   await page.locator('[data-client-page="requests"]').click();await page.locator("#clientPageRequests:not([hidden])").waitFor();
+   assert.match(await page.locator("#clientRequestsTitle").innerText(),/Mes demandes/);
+   console.log("PASS published browser: existing client session is restored from the client-space entry point");
  await page.goto(base+"/nouvelle-demande.html");
  await page.waitForFunction(()=>Boolean(document.querySelector("#clientNewRequestForm")?.dataset.name));
  await page.locator("#clientRequestCategory").selectOption("Nettoyage");
  await page.locator("#clientRequestSpecialty").selectOption({label:"Nettoyage à domicile"});
  await page.locator("#clientRequestCity").fill("Cotonou");
  await page.locator("#clientRequestDistrict").fill("Test");
+  await page.waitForFunction(()=>Boolean(document.querySelector('#clientRequestProviders input[name="clientProviderChoice"]')));
+  await page.locator('#clientRequestProviders input[name="clientProviderChoice"]').first().check();
+  await page.locator("#clientSelectedProvider:not([hidden])").waitFor();
+  assert.equal(await page.locator("#clientRequestLocation").isVisible(),false,"Commune and district hide after provider selection");
+  assert.match(await page.locator("#clientSelectedProvider").innerText(),/Prestataire Démo/);
+  assert.doesNotMatch(await page.locator("#clientSelectedProvider").innerText(),/Fiche d’annuaire public|Partenaire XWELIO SERVICES/);
+  await page.locator("#changeClientProvider").click();
+  assert.equal(await page.locator("#clientRequestLocation").isVisible(),true,"Changing the provider restores commune and district");
  await page.locator("#clientRequestDescription").fill("Demande publiée isolée.");
  await page.locator("#clientRequestDate").fill("2030-01-10");
  await page.locator("#clientRequestTime").selectOption("09:30");
@@ -170,6 +189,10 @@ try{
   await phone.waitForURL("**/partenaires.html");
   await phone.goto(base+"/demande-service.html?service=nettoyage");
   await phone.waitForURL("**/reservation.html?service=nettoyage");
+  await phone.goto(base+"/reservation.html?service=nettoyage&provider=client-selected-test&providerName=Prestataire%20D%C3%A9mo&providerCity=Cotonou&providerDistrict=Fidjross%C3%A8");
+  await phone.waitForFunction(()=>document.querySelector("#prefilledProviderLabel")?.textContent.includes("Prestataire Démo"));
+  assert.equal(await phone.locator(".xwelio-request-location").isVisible(),false,"A chosen public-directory provider hides manual location fields");
+  assert.match(await phone.locator("#prefilledProviderLabel").innerText(),/Cotonou.*Fidjrossè|Fidjrossè.*Cotonou/);
   console.log("PASS published browser: original menu remains intact and legacy request URL reaches the current booking flow");
  await phone.goto(base+"/reservation.html?service=nettoyage");
  await phone.waitForFunction(()=>document.querySelector("#serviceSelect")?.value==="Nettoyage");
@@ -178,7 +201,10 @@ try{
  await phone.locator("#requestedDate").fill("2030-01-11");await phone.locator("#requestedTime").selectOption("10:00");
  await phone.locator("#bookingDetails").fill("Réservation mobile isolée.");
  const before=sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n;
- await phone.locator('#bookingForm button[type="submit"]').click();await phone.waitForURL("**/recapitulatif.html");
+  await phone.locator('#bookingForm button[type="submit"]').click();await phone.waitForURL("**/recapitulatif.html");
+  await phone.locator(".recap-summary-section h2").first().waitFor();
+  assert.match(await phone.locator("#bookingSummary").innerText(),/Service|Nettoyage/);
+  assert.equal(await phone.locator("#confirmBookingRequest").innerText(),"Confirmer ma demande");
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before);
  await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
  const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
@@ -222,9 +248,14 @@ try{
   assert.equal(await phone.locator("footer").count(),0,"The admin has no public-site footer");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
    await phone.locator("#installApp").waitFor({state:"hidden"});
-  await phone.locator('[data-tab="tabSettings"]').click();await phone.locator("#adminEmailTestTitle").waitFor();
+  assert.equal(await phone.locator("#admTitle").innerText(),"Espace administrateur");
+  await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
+  assert.equal(await phone.locator("#admTitle").innerText(),"Réglages");
+  assert.equal(await phone.locator("#tabSettings").isVisible(),true);
+  assert.equal(await phone.locator("#tabRequests").isVisible(),false,"A dedicated admin route must not show other tool pages");
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
- await phone.locator('[data-tab="tabApplications"]').click();
+ await phone.locator(".admin-back").click();await phone.waitForURL("**/admin.html");
+ await phone.locator('#adminHomeGrid [data-go="tabApplications"]').click();await phone.waitForURL("**/admin.html?view=applications");
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
  assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);

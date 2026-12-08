@@ -4,6 +4,14 @@
  if(!button)return;
  const API='https://xwelio-api.xwelio-services.workers.dev';
  const feedback=document.getElementById('confirmationFeedback');
+ const editButton=document.getElementById('editBooking');
+ let initialDraft={};try{initialDraft=JSON.parse(sessionStorage.getItem('xwelioBookingDraft')||'{}');}catch{}
+ if(initialDraft.bookingId&&initialDraft.reference){button.textContent='Voir ma confirmation';if(editButton)editButton.hidden=true;}
+ editButton?.addEventListener('click',()=>{
+  const returnTo=sessionStorage.getItem('xwelioBookingReturnTo')||'';
+  try{if(returnTo&&new URL(returnTo,location.href).origin===location.origin){location.assign(returnTo);return;}}catch{}
+  history.back();
+ });
  const say=(message,error=false)=>{if(feedback){feedback.textContent=message;feedback.style.color=error?'#a32626':'#176b42';}};
  button.addEventListener('click',async()=>{
   let data={};try{data=JSON.parse(sessionStorage.getItem('xwelioBookingDraft')||'{}');}catch{}
@@ -37,7 +45,7 @@
   }catch(error){
    console.error('XWELIO SERVICES order confirmation failed:',error);
    say(error.message||'Impossible d’enregistrer la commande. Réessayez.',true);
-   button.disabled=false;button.textContent='Passer la commande';
+    button.disabled=false;button.textContent='Confirmer ma demande';
   }
  });
 })();

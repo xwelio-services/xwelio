@@ -21,6 +21,7 @@ if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0008_admin_email_login.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0009_directory_quotes_media.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0010_payment_link_token.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0012_requested_providers.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
@@ -58,6 +59,38 @@ await test("filtered directory uses category and coverage", async () => {
    assert.equal(Object.hasOwn(r.data.providers[0],"phone"),false);
    assert.equal(Object.hasOwn(r.data.providers[0],"whatsapp"),false);
   assert.equal((await call("/api/providers?category=Bars%20%26%20lounges")).data.providers.length, 0);
+});
+await test("client-selected providers persist on the request and admin can confirm the final price",async()=>{
+  sql.exec(`INSERT INTO providers(id,full_name,business_name,phone,category,specialty,city,district,status)
+    VALUES('chosen-partner','Pro Test','Prestataire choisi','0197340001','Autres services','Jardinage','Cotonou','Fidjrossè','approved');`);
+  const selected=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,category:"Autres services",service:"Autres services",serviceDetail:"Jardinage",provider:"chosen-partner",providerName:"Prestataire choisi"}});
+  assert.equal(selected.status,201,JSON.stringify(selected.data));
+  const saved=sql.prepare("SELECT provider_id,requested_provider_id,requested_provider_kind,requested_provider_name,status FROM service_requests WHERE id=?").get(selected.data.id);
+  assert.equal(saved.provider_id,"chosen-partner");
+  assert.equal(saved.requested_provider_id,"chosen-partner");
+  assert.equal(saved.requested_provider_kind,"partner");
+  assert.equal(saved.requested_provider_name,"Prestataire choisi");
+  assert.equal(saved.status,"assigned");
+  const confirmed=await call(`/api/admin/requests/${selected.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:15000}});
+  assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));
+  assert.equal(sql.prepare("SELECT final_payment_amount_xof,payment_status FROM service_requests WHERE id=?").get(selected.data.id).final_payment_amount_xof,15000);
+  assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(selected.data.id).payment_status,"ready");
+  const clientRequests=await call("/api/clients/requests",{token:client.token});
+  const clientOrder=clientRequests.data.requests.find(x=>x.id===selected.data.id);
+  assert.equal(clientOrder.requested_provider_name,"Prestataire choisi");
+  assert.equal(clientOrder.requested_provider_kind,"partner");
+  assert.equal(clientOrder.final_payment_amount_xof,15000);
+
+  const directory=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,provider:"directory-1",providerName:"Test Nettoyage",city:"Cotonou",area:"Fidjrossè"}});
+  assert.equal(directory.status,201,JSON.stringify(directory.data));
+  const publicChoice=sql.prepare("SELECT provider_id,requested_provider_id,requested_provider_kind,requested_provider_name,status FROM service_requests WHERE id=?").get(directory.data.id);
+  assert.equal(publicChoice.provider_id,null,"A public directory listing is not treated as a logged-in partner");
+  assert.equal(publicChoice.requested_provider_id,"directory-1");
+  assert.equal(publicChoice.requested_provider_kind,"directory");
+  assert.equal(publicChoice.requested_provider_name,"Test Nettoyage");
+  assert.equal(publicChoice.status,"pending");
+  const adminList=await call("/api/admin/requests",{token:env.ADMIN_TOKEN});
+  assert.equal(adminList.data.requests.find(x=>x.id===directory.data.id).requested_provider_name,"Test Nettoyage");
 });
 await test("authenticated booking belongs to the client", async () => {
   assert.ok(client);
@@ -318,6 +351,21 @@ await test("FedaPay sandbox checkout preserves Benin prefix and verifies real pr
   const status=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
   assert.equal(status.status,200);assert.equal(status.data.payment_status,"paid");
 });
+await test("FedaPay creation rejection explains provider reason without leaving a 4xx lock",async()=>{
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:10}});
+  let attemptedAmount=0;
+  globalThis.fetch=async(_url,options={})=>{
+    attemptedAmount=JSON.parse(options.body).amount;
+    return Response.json({message:"Synthetic amount policy refusal",errors:{amount:["Amount is below the provider minimum."]}},{status:422});
+  };
+  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  assert.equal(result.status,502);
+  assert.equal(attemptedAmount,10,"The confirmed amount is sent unchanged to FedaPay");
+  assert.match(result.data.error,/below the provider minimum/i,"The specific provider response is shown instead of the generic message");
+  assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"ready","A provider 4xx response does not leave payment permanently locked");
+});
 await test("Mobile Money payment is requested from the XWELIO SERVICES page without redirection",async()=>{
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
@@ -355,7 +403,7 @@ await test("published profile saves address without changing account ownership o
  assert.ok(!JSON.stringify(r.data).includes("password_hash"));
 });
 await test("published scheduled request can be edited then cancelled only by its owner",async()=>{
- const r=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,requestedDate:"2030-01-10",requestedTime:"09:30"}});
+  const r=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,service:"Catégorie sans partenaire",requestedDate:"2030-01-10",requestedTime:"09:30"}});
  assert.equal(r.status,201);
  let list=(await call("/api/clients/requests",{token:client.token})).data.requests;
  assert.equal(list.find(x=>x.id===r.data.id).requested_time,"09:30");

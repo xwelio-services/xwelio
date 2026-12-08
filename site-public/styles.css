@@ -2834,6 +2834,11 @@ img:hover{transform:none!important;scale:1!important}
 .customer-dashboard{max-width:900px!important;margin:0 auto 70px!important;}
 .dashboard-card{padding:clamp(20px,4vw,30px)!important;margin:14px 0!important;}
 .customer-order{border:1px solid #e3e8ec!important;border-radius:9px!important;padding:18px!important;background:#fff!important;}
+.customer-order-summary,.customer-order-price{display:grid;gap:4px;max-width:520px;margin:12px auto;padding:12px 14px;border:1px solid #e1e9ed;border-radius:10px;background:#f7fafb;text-align:left}
+.customer-order-summary small,.customer-order-price span{color:#6a7b89;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.customer-order-summary strong,.customer-order-price strong{color:#173b56;font-size:14px}
+.customer-order-summary span{color:#647687;font-size:12px;line-height:1.45}
+.customer-order-price strong{font-size:17px}
 .directory-results-count{grid-column:1/-1;margin:0 0 6px;color:#647585;font-size:13px;font-weight:700;}
 @media(max-width:700px){.auth-shell{padding-top:28px!important}.role-panel,.auth-panel{padding:21px!important}.auth-options{grid-template-columns:1fr!important}.main-nav{left:12px!important;width:min(320px,calc(100vw - 24px))!important}.menu-toggle::before{background:linear-gradient(to bottom,#17334d 0,#17334d 1.5px,transparent 1.5px,transparent 5px,#17334d 5px,#17334d 6.5px,transparent 6.5px,transparent 10.5px,#17334d 10.5px,#17334d 12px)!important;}}
 .directory-description{margin:7px 0;color:#526575;font-size:13px;line-height:1.55}.directory-phone{margin:7px 0;font-size:13px;font-weight:700;color:#17334d}.directory-phone a{color:#17334d;text-decoration:underline;text-underline-offset:2px}
@@ -3195,7 +3200,6 @@ body.home-page .heritage-slideshow .heritage-slide.is-active,
 body.home-page .heritage-slideshow.slideshow-loading .heritage-slide.is-active{opacity:1!important;visibility:visible!important;z-index:3!important;transition:opacity 1.2s ease!important}
 body.home-page .heritage-slideshow .heritage-slide img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;background:transparent!important}
 @media(prefers-reduced-motion:reduce){body.home-page .heritage-slideshow .heritage-slide.is-active{transition:none!important}}
-.home-services-entry .slides-credits-link{display:block;margin:10px auto 0;text-align:center;font-size:12px;color:#64748b;text-decoration:underline;width:max-content}
 .credits-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;list-style:none;padding:0;margin:24px 0}
 .credits-list li{background:#fff;border:1px solid #e3e8ee;border-radius:12px;overflow:hidden;font-size:13px;line-height:1.5;color:#475569}
 .credits-list img{display:block;width:100%;height:150px;object-fit:cover}
@@ -3217,3 +3221,36 @@ body.home-page .heritage-slideshow .heritage-slide img{display:block!important;w
 .directory-monogram{grid-row:1/span 6;width:52px;height:52px;border-radius:12px;background:#0b1d31;color:#fff;display:grid;place-items:center;font:800 17px Manrope,"DM Sans",sans-serif;letter-spacing:.5px}
 .directory-card-compact>*:not(.directory-monogram){padding-left:0!important;padding-right:0!important}
 .directory-card-compact .directory-booking-button{justify-self:start!important;margin-left:0!important;align-self:start}
+/* Récapitulatif client : étapes lisibles, détails regroupés, actions explicites. */
+.recap-only .recap-progress{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 auto 30px;text-align:center}
+.recap-only .recap-progress span{display:grid;justify-items:center;gap:7px;color:#758392;font-size:11px;font-weight:700;line-height:1.35}
+.recap-only .recap-progress b{display:grid;place-items:center;width:30px;height:30px;border:1px solid #d5dde4;border-radius:50%;background:#fff;color:#667789;font-size:13px}
+.recap-only .recap-progress span.active{color:#102943}
+.recap-only .recap-progress span.active b{background:#102943;border-color:#102943;color:#fff;box-shadow:0 0 0 4px #c9a45c38}
+.recap-only h1{margin-bottom:8px}
+.recap-only .recap-lead{max-width:560px;margin:0 auto 22px;color:#5d6f7e;font-size:14px;line-height:1.6}
+body.recap-only-page>.recap-only .summary-card,#bookingSummary.summary-card{max-height:none!important;overflow:visible!important;text-align:left!important;padding:0!important;border-radius:16px}
+.recap-summary-section{padding:20px 22px}
+.recap-summary-section+.recap-summary-section{border-top:1px solid #e7edf1}
+.recap-summary-section h2{margin:0 0 13px;color:#102943;font:750 16px/1.3 Manrope,"DM Sans",sans-serif;text-align:left}
+.recap-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recap-summary-item{min-width:0;padding:12px 13px;border-radius:10px;background:#f6f8fa;text-align:left}
+.recap-summary-item small{display:block;margin-bottom:5px;color:#748292;font-size:10px;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+.recap-summary-item strong{display:block;color:#183247;font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
+.recap-summary-item:first-child strong{color:#102943}
+.recap-empty{padding:22px!important;text-align:center!important}
+.recap-empty p{color:#5d6f7e}
+.recap-actions{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.recap-only .recap-actions .button{margin:0;min-width:220px;min-height:48px;border-radius:8px}
+.recap-only .recap-edit{border:1px solid #cfd9e1;background:#fff;color:#173247}
+.recap-payment-note{margin:14px auto 0;color:#627383;font-size:12px;line-height:1.55}
+#confirmationFeedback{min-height:1.3em;margin:12px 0 0;font-size:13px;font-weight:650}
+@media(max-width:560px){
+ .recap-only .recap-progress{gap:3px;margin-bottom:24px}
+ .recap-only .recap-progress span{font-size:9px}
+ .recap-only .recap-progress b{width:27px;height:27px}
+ .recap-summary-section{padding:17px 15px}
+ .recap-summary-grid{grid-template-columns:1fr;gap:8px}
+ .recap-only .recap-actions{display:grid;grid-template-columns:1fr}
+ .recap-only .recap-actions .button{width:100%}
+}
