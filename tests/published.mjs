@@ -57,6 +57,7 @@ if(process.argv.includes("--static-only"))process.exit(0);
 const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
 sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let fedapayCreates=0;

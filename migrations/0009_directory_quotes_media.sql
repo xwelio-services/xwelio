@@ -27,5 +27,3 @@ CREATE TABLE IF NOT EXISTS directory_media (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_directory_media_listing ON directory_media(listing_id,status,created_at);
--- Personal payment link sent by e-mail when XWELIO SERVICES confirms the final price.
-ALTER TABLE service_requests ADD COLUMN payment_link_token_hash TEXT;

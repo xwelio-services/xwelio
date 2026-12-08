@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       confirm_production:
-        description: "Confirm publication of the Worker and the 20 Pages files to production"
+        description: "Confirm publication of the Worker and the Pages files to production"
         type: boolean
         required: true
         default: false
       confirm_admin_migration:
-        description: "Confirm the additive 0008 admin email login migration on production D1"
+        description: "Confirm the additive D1 migrations (0008 admin login, 0009 directory and quotes, 0010 payment link)"
         type: boolean
         required: true
         default: false
@@ -60,6 +60,14 @@ jobs:
           npm run test:published
       - name: Apply the approved additive admin login migration to production D1
         run: npx wrangler d1 execute xwelio-db --remote --file migrations/0008_admin_email_login.sql --yes
+      - name: Apply the additive directory, quotes and payment-link migrations to production D1
+        run: |
+          npx wrangler d1 execute xwelio-db --remote --file migrations/0009_directory_quotes_media.sql --yes
+          if npx wrangler d1 execute xwelio-db --remote --json --command "SELECT name FROM pragma_table_info('service_requests') WHERE name='payment_link_token_hash'" | grep -q payment_link_token_hash; then
+            echo "payment_link_token_hash already present"
+          else
+            npx wrangler d1 execute xwelio-db --remote --file migrations/0010_payment_link_token.sql --yes
+          fi
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch

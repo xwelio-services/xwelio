@@ -20,6 +20,7 @@ const { sql, db } = database();
 if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0008_admin_email_login.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0009_directory_quotes_media.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0010_payment_link_token.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
