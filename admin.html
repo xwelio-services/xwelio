@@ -76,6 +76,7 @@
 .set-row:first-of-type{border-top:0}
 .set-row b{display:block;color:var(--navy);font-size:14.5px}.set-row span{color:var(--muted);font-size:13px}
 .hidden{display:none!important}
+.adm main .hidden{display:none!important}
 #installApp[hidden]{display:none}
 @media(max-width:900px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dir-tools{grid-template-columns:1fr}}
 /* Téléphone : tableaux en cartes, navigation en bas comme une application */
@@ -104,16 +105,14 @@
 @media(display-mode:standalone){.site-header .main-nav,.site-header .menu-toggle{display:none}.footer{display:none}.adm .site-header{padding-top:env(safe-area-inset-top)}}
 </style></head><body class="adm">
 <header class="site-header">
-<button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" title="Ouvrir le menu" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
-<a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
-<nav aria-label="Navigation principale" class="main-nav" id="mainNav"><a href="partenaires.html">À découvrir</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html">Accès client</a></nav>
+<div aria-label="XWELIO SERVICES" class="brand-centered" role="img"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></div>
 </header>
 <main class="admin-wrap">
 <div class="adm-console"><div class="adm-console-inner"><div><span class="adm-eyebrow">Espace administrateur</span><h1 id="admTitle">Administration XWELIO SERVICES</h1><p id="admSubtitle">Demandes, tarifs, prestataires et paiements</p></div><div class="adm-actions"><button class="adm-btn gold" id="installApp" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Installer l’application</button><button class="adm-btn ghost hidden" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Actualiser</button><button class="adm-btn ghost hidden" id="lock" type="button" title="Verrouiller sans déconnecter cet appareil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Verrouiller</button></div></div></div>
 
 <section id="login">
 <div class="admin-box adm-login hidden" id="deviceGate"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Confirmer la connexion</h2><p>Cet appareil est enregistré pour l’administration XWELIO SERVICES.</p><button class="adm-btn" id="deviceConfirm" type="button">Confirmer la connexion</button><button class="adm-btn link" id="deviceForget" type="button">Utiliser un autre accès</button><p class="admin-msg error" id="deviceError" role="status"></p></div>
-<div class="admin-box adm-login" id="tokenLogin"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Connexion administrateur</h2><p>Saisissez le jeton administrateur, ou ouvrez le lien de connexion reçu dans l’e-mail de nouvelle commande.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur"><button class="adm-btn" id="connect" type="button">Se connecter</button><p class="admin-msg error" id="loginError" role="status"></p><p class="note">Cet appareil restera connecté. À chaque ouverture, une simple confirmation suffit.</p></div>
+<div class="admin-box adm-login" id="tokenLogin"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Connexion administrateur</h2><p>Saisissez le jeton administrateur, ou ouvrez le lien de connexion reçu dans l’e-mail de nouvelle commande.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur"><button class="adm-btn" id="connect" type="button">Se connecter</button><p class="admin-msg error" id="loginError" role="status"></p><p class="note">Après la première connexion, cet appareil restaurera automatiquement votre session sécurisée.</p></div>
 </section>
 
 <section id="dashboard" class="hidden">
@@ -155,12 +154,12 @@
 <div class="set-row"><div><b>État</b><span id="pushState">Vérification…</span></div><div class="adm-actions"><button class="adm-btn gold" id="enablePush" type="button">Activer</button><button class="adm-btn light" id="testPush" type="button" hidden>Envoyer un test</button></div></div>
 <p class="admin-msg" id="pushMsg" role="status" aria-live="polite"></p></div>
 <div class="admin-box"><h2>Cet appareil</h2>
-<div class="set-row"><div><b>Connexion mémorisée</b><span>À chaque ouverture, vous confirmez simplement la connexion.</span></div><button class="adm-btn light" id="forgetDevice" type="button">Déconnecter cet appareil</button></div></div>
+<div class="set-row"><div><b>Connexion mémorisée</b><span>Votre session est restaurée automatiquement sur cet appareil.</span></div><button class="adm-btn light" id="forgetDevice" type="button">Déconnecter cet appareil</button></div></div>
 <div id="settingsPanel"></div>
 <div class="admin-box" id="installHelp"><h2>Installer l’application</h2><p><b>iPhone (Safari)</b> : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite XWELIO SERVICES depuis l’icône pour recevoir les notifications.<br><b>Android (Chrome)</b> : touchez « Installer l’application » en haut, ou le menu ⋮ puis « Ajouter à l’écran d’accueil ».</p></div>
 </section>
 </section></main>
-<footer class="footer"><a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img alt="Logo officiel XWELIO SERVICES" class="footer-logo-image" decoding="async" loading="lazy" src="assets/logo-xwelio-transparent.png"/></a><a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a><div class="footer-bottom"><span>© 2026 XWELIO SERVICES</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div></footer><script>
+<script>
 const API="https://xwelio-api.xwelio-services.workers.dev";let token="";
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const $=id=>document.getElementById(id);
@@ -252,13 +251,15 @@ async function renderQuotes(row){
  const cands=(d.candidates||[]).map(c=>'<option value="'+esc(c.kind+":"+c.id)+'">'+esc(c.name)+' — '+esc(c.city||"")+(c.email?'':' (sans e-mail)')+'</option>').join("");
  box.innerHTML='<ul style="padding-left:16px;margin:6px 0">'+(list||'<li>Aucun tarif demandé.</li>')+'</ul><div class="price-row"><select class="quote-target admin-input" style="max-width:220px;padding:7px"><option value="">Demander un tarif à…</option>'+cands+'</select><button class="admin-action send-quote">Envoyer</button></div>';
 }
-// Connexion mémorisée : l'appareil reçoit une session longue révocable ; à l'ouverture, une confirmation suffit.
+// Connexion mémorisée : l'appareil reçoit une session longue révocable ; à l'ouverture, elle se restaure automatiquement.
 const DEVICE_KEY="xwelio_admin_device";
+const hasMagicLogin=()=>new URLSearchParams(location.hash.slice(1)).has("admin-login");
 const storedDevice=()=>{try{return localStorage.getItem(DEVICE_KEY)||""}catch{return""}};
-function showSignedIn(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on);["refresh","lock"].forEach(id=>$(id).classList.toggle("hidden",!on));$("admTitle").textContent=on?"Tableau de bord":"Administration XWELIO SERVICES";if(!on)$("admSubtitle").textContent="Demandes, tarifs, prestataires et paiements";}
-function showGate(){const has=Boolean(storedDevice());$("deviceGate").classList.toggle("hidden",!has);$("tokenLogin").classList.toggle("hidden",has);}
-async function rememberDevice(){try{const r=await api("/api/admin/device",{method:"POST",body:"{}"});if(r.token){token=r.token;localStorage.setItem(DEVICE_KEY,r.token);}}catch{}}
+function showSignedIn(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on);["refresh","lock"].forEach(id=>$(id).classList.toggle("hidden",!on));$("installApp").classList.toggle("hidden",on||standalone||Boolean(storedDevice()));$("admTitle").textContent=on?"Tableau de bord":"Administration XWELIO SERVICES";if(!on)$("admSubtitle").textContent="Demandes, tarifs, prestataires et paiements";}
+function showGate(){const has=Boolean(storedDevice());$("deviceGate").classList.toggle("hidden",!has);$("tokenLogin").classList.toggle("hidden",has);$("installApp").classList.toggle("hidden",standalone||has);}
+async function rememberDevice(){const r=await api("/api/admin/device",{method:"POST",body:"{}"});if(!r.token)throw Error("Impossible de mémoriser cet appareil. Réessayez.");token=r.token;localStorage.setItem(DEVICE_KEY,r.token);}
 async function signIn(sessionToken,remember){token=sessionToken;await load();if(remember)await rememberDevice();showSignedIn(true);refreshPushState();return true;}
+async function restoreDevice(){const saved=storedDevice();if(!saved){showGate();return;}token=saved;try{await signIn(saved,false);$("deviceError").textContent="";}catch(e){token="";if(/401|accès refusé/i.test(e.message)){try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();$("loginError").textContent="La session a expiré. Reconnectez-vous une fois pour rétablir cet appareil.";}else{showGate();$("deviceError").textContent="Restauration temporairement indisponible. Réessayez sans vous reconnecter.";}}}
 window.xwelioAdminSetToken=async t=>{try{return await signIn(t,true)}catch(e){token="";throw e}};
 window.xwelioAdminLogout=async()=>{const active=token;try{if(active)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+active},body:"{}"})}catch{}try{localStorage.removeItem(DEVICE_KEY)}catch{}token="";$("token").value="";showSignedIn(false);showGate();};
 $("connect").onclick=async()=>{const t=$("token").value.trim();if(!t){$("loginError").textContent="Saisissez le jeton administrateur.";return;}$("connect").disabled=true;try{await signIn(t,true);$("token").value="";$("loginError").textContent="";}catch(e){token="";$("loginError").textContent=e.message;}finally{$("connect").disabled=false;}};
@@ -269,7 +270,7 @@ $("lock").onclick=()=>{token="";showSignedIn(false);showGate();};
 $("refresh").onclick=()=>load().then(()=>msg("Données actualisées.")).catch(e=>msg(e.message,true));
 $("logout").onclick=()=>window.xwelioAdminLogout();
 $("forgetDevice").onclick=()=>{if(confirm("Déconnecter cet appareil ? Il faudra vous reconnecter avec le jeton ou un lien d’e-mail."))window.xwelioAdminLogout();};
-showGate();
+showGate();if(storedDevice()&&!hasMagicLogin())restoreDevice();
 // Actualisation automatique quand l'application est ouverte.
 setInterval(()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});},60000);
 document.addEventListener("visibilitychange",()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});});

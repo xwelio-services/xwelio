@@ -129,7 +129,8 @@ async function handlePartnerRoute(request,env,url,origin){
    (id,full_name,business_name,phone,email,category,specialty,city,district,description,status,rccm,business_address,ifu,categories_json,category_details_json,media_json)
    VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?)`).bind(id,full,business,phone,email,category,specialty,city,district,description,rccm,address,ifu||null,categories,categoryDetails,JSON.stringify(media)).run();
   }catch(e){for(const f of media){try{await env.MEDIA_BUCKET.delete(f.key)}catch{}}throw e;}
-  const notified=await mailTo(env,env.NOTIFY_EMAIL||"xwelio.services@gmail.com","Nouvelle candidature partenaire — "+business,`<h2>Nouvelle candidature partenaire</h2><p>${esc(business)} — ${esc(full)}</p><p>${esc(email)} · ${esc(phone)}</p><p>RCCM : ${esc(rccm)} · IFU : ${esc(ifu||"Non renseigné")}</p><p>Adresse : ${esc(address)}, ${esc(city)}</p><p>Catégorie : ${esc(category)} / ${esc(specialty)}</p><p>Pièces jointes : ${media.length}</p><p>Référence : ${id}</p>`);
+  const notification=await sendMail(env,"Nouvelle candidature partenaire — "+business,`<h2>Nouvelle candidature partenaire</h2><p>${esc(business)} — ${esc(full)}</p><p>${esc(email)} · ${esc(phone)}</p><p>RCCM : ${esc(rccm)} · IFU : ${esc(ifu||"Non renseigné")}</p><p>Adresse : ${esc(address)}, ${esc(city)}</p><p>Catégorie : ${esc(category)} / ${esc(specialty)}</p><p>Pièces jointes : ${media.length}</p><p>Référence : ${id}</p>`);
+  const notified=notification.sent;
   return json({success:true,id,application_id:id,email_sent:notified,message:"Candidature enregistrée. Elle sera examinée par l'administration."},201,origin);
  }
  if(path==="/api/partners/activate"&&method==="POST"){

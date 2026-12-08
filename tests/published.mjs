@@ -61,11 +61,15 @@ sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
+let adminPushCalls=0;
 let fedapayCreates=0;
 globalThis.fetch=async(url,options={})=>{
  if(String(url)==="https://api.resend.com/emails"){
   outboundEmails.push(JSON.parse(options.body));
   return Response.json({id:"synthetic-email"});
+ }
+ if(String(url).startsWith("https://push.example.test/")){
+  adminPushCalls++;return new Response(null,{status:201});
  }
  if(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions")){
   if(String(url).endsWith("/token"))return Response.json({token:{url:"https://sandbox-checkout.fedapay.com/test"}});
@@ -201,13 +205,23 @@ try{
  await phone.locator("#partnerCategories").selectOption("Nettoyage");
  for(const name of ["services_offered","operating_details","rates","description"])await partnerForm.locator(`[name="${name}"]`).fill("Présentation complète de test pour cette candidature isolée.");
  await phone.locator("#partnerMedia").setInputFiles({name:"document-test.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 synthetic isolated test")});
+ const pushClient=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const pushPublic=Buffer.from(await crypto.subtle.exportKey("raw",pushClient.publicKey)).toString("base64url");
+ const pushAuth=Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+ sql.prepare("INSERT INTO admin_push_subscriptions(id,endpoint,p256dh,auth,device_label) VALUES(?,?,?,?,?)")
+  .run("synthetic-push","https://push.example.test/subscription",pushPublic,pushAuth,"test");
+ const pushCountBeforeApplication=adminPushCalls;
  await partnerForm.locator('button[type="submit"]').click();
  await phone.waitForURL("**/candidature-confirmee.html?**");
  assert.equal(sql.prepare("SELECT status FROM provider_applications WHERE email='partner-public@example.invalid'").get().status,"pending");
  assert.equal(media.size,1);
+ assert.ok(adminPushCalls>pushCountBeforeApplication,"A new multipart partner application triggers an admin push notification");
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
  await phone.goto(base+"/admin.html");
+  assert.equal(await phone.locator("header .main-nav").count(),0,"The admin has no public-site navigation");
+  assert.equal(await phone.locator("footer").count(),0,"The admin has no public-site footer");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+   await phone.locator("#installApp").waitFor({state:"hidden"});
   await phone.locator('[data-tab="tabSettings"]').click();await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
  await phone.locator('[data-tab="tabApplications"]').click();
@@ -230,6 +244,11 @@ try{
   await magicPage.locator("#adminEmailTestTitle").waitFor({state:"attached"});await magicPage.locator("#dashboard").waitFor();
   assert.ok(!magicPage.url().includes("admin-login="),"The one-time token is removed from the visible URL");
   assert.ok(await magicPage.evaluate(()=>Boolean(localStorage.getItem("xwelio_admin_device"))),"The admin device is remembered after sign-in");
+  assert.equal(await magicPage.locator("header .main-nav").count(),0,"The admin only shows its logo in the header");
+  await magicPage.locator("#installApp").waitFor({state:"hidden"});
+  await magicPage.reload();
+  await magicPage.locator("#dashboard").waitFor();
+  assert.equal(await magicPage.locator("#tokenLogin").isVisible(),false,"The remembered admin session is restored without another sign-in");
   await magicPage.locator("#lock").click();await magicPage.locator("#deviceConfirm").click();await magicPage.locator("#dashboard").waitFor();
   await magicPage.locator("#logout").click();
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});
