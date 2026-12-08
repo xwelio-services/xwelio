@@ -11,11 +11,25 @@ const root=path.resolve(".wrangler/site");
 const files=fs.readdirSync(root,{recursive:true}).filter(f=>fs.statSync(path.join(root,f)).isFile());
 const htmlFiles=files.filter(f=>f.endsWith(".html"));
 const broken=[];
+const privatePages=new Set(["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"]);
+const originalPage=file=>{
+ const privatePath=path.resolve(file),publicPath=path.resolve("site-public",file);
+ if(privatePages.has(file)&&fs.existsSync(privatePath))return privatePath;
+ if(fs.existsSync(publicPath))return publicPath;
+ return fs.existsSync(privatePath)?privatePath:null;
+};
+const section=(html,tag)=>html.match(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`,"i"))?.[0]||"";
 for(const file of htmlFiles){
  const text=fs.readFileSync(path.join(root,file),"utf8");
+  const sourcePath=originalPage(file);
+  if(sourcePath&&file!=="demande-service.html"){
+   const original=fs.readFileSync(sourcePath,"utf8");
+   for(const tag of ["header","footer"])assert.equal(section(text,tag),section(original,tag),file+" must preserve its original "+tag+" and logo");
+  }
  for(const match of text.matchAll(/(?:src|href)=["']([^"']+)["']/g)){
   const href=match[1].replaceAll("&amp;","&");
   if(/^(?:https?:|\/\/|tel:|mailto:|data:|javascript:|#)/.test(href)||href.includes("${"))continue;
+   if(href.startsWith("/cdn-cgi/"))continue;
   const target=new URL(href,"http://test/"+file).pathname;
   if(!fs.existsSync(path.join(root,target==="/"?"index.html":decodeURIComponent(target.slice(1)))))broken.push(file+": "+href);
  }
@@ -41,7 +55,27 @@ if(process.argv.includes("--static-only"))process.exit(0);
 // The recorded schema contains CREATE TABLE metadata only. All rows below are
 // synthetic, in memory. Production API requests and third-party traffic are blocked.
 const {db,sql}=database({snapshot:"tests/fixtures/deployed-schema.json"});
+sql.exec(fs.readFileSync("migrations/0008_admin_email_login.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
+const outboundEmails=[];
+let fedapayCreates=0;
+globalThis.fetch=async(url,options={})=>{
+ if(String(url)==="https://api.resend.com/emails"){
+  outboundEmails.push(JSON.parse(options.body));
+  return Response.json({id:"synthetic-email"});
+ }
+ if(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions")){
+  if(String(url).endsWith("/token"))return Response.json({token:{url:"https://sandbox-checkout.fedapay.com/test"}});
+  if(String(url).endsWith("/transactions")&&options.method==="POST"){
+   fedapayCreates++;
+   return Response.json({"v1/transaction":{id:"browser-fake-transaction"}});
+  }
+  if(String(url).endsWith("/transactions/browser-fake-transaction")){
+   return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency:{iso:"XOF"},status:"approved"}});
+  }
+ }
+ throw Error("Unexpected external request in the isolated browser test: "+url);
+};
 const media=new Map();
 env.MEDIA_BUCKET={
  async put(key,value){media.set(key,value);},
@@ -59,14 +93,19 @@ await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.XWELIO_CHROMIUM_PATH?{executablePath:process.env.XWELIO_CHROMIUM_PATH}:{}),args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 const errors=[];
+let adminTestMailCalls=0;
 async function context(viewport){
  const ctx=await browser.newContext({viewport});ctx.setDefaultTimeout(20000);ctx.setDefaultNavigationTimeout(60000);
  await ctx.route("**/*",async route=>{
   const r=route.request(),url=new URL(r.url());
   if(url.hostname==="xwelio-api.xwelio-services.workers.dev"){
+    if(url.pathname==="/api/admin/test-email")adminTestMailCalls++;
    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
+   if(url.hostname==="sandbox-checkout.fedapay.com"){
+    await route.fulfill({status:200,contentType:"text/html",body:"<!doctype html><title>FedaPay sandbox test</title><p>Sandbox checkout stub</p>"});return;
+   }
   if(url.origin!==base){await route.abort();return;}
   await route.continue();
  });
@@ -114,6 +153,14 @@ try{
  console.log("PASS published browser: scheduled client request, details, editing and cancellation");
  await ctx.close();
  const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
+  await phone.goto(base+"/index.html");
+  await phone.locator(".menu-toggle").click();
+  assert.equal(await phone.locator(".menu-toggle").getAttribute("aria-expanded"),"true");
+  await phone.locator('.main-nav a[href="partenaires.html"]').click();
+  await phone.waitForURL("**/partenaires.html");
+  await phone.goto(base+"/demande-service.html?service=nettoyage");
+  await phone.waitForURL("**/reservation.html?service=nettoyage");
+  console.log("PASS published browser: original menu remains intact and legacy request URL reaches the current booking flow");
  await phone.goto(base+"/reservation.html?service=nettoyage");
  await phone.waitForFunction(()=>document.querySelector("#serviceSelect")?.value==="Nettoyage");
  for(const [name,value] of Object.entries({name:"Invité Public",phone:"0197340000",email:"guest@example.invalid"}))await phone.locator(`#bookingForm [name="${name}"]`).fill(value);
@@ -126,12 +173,21 @@ try{
  await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
  const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before+1);
+ env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_ENV="sandbox";
  await confirmPrice(guest.id);await phone.reload();
  await phone.locator("#openPayment:not([hidden])").click();
  await phone.waitForURL("**/paiement.html?**");
  await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
- console.log("PASS published browser: mobile guest booking, confirmation before persistence and authorized final-price payment follow-up");
+  const checkoutPopupPromise=phone.waitForEvent("popup");
+  await phone.locator("#payButton").click();
+  const checkoutPopup=await checkoutPopupPromise;
+  await checkoutPopup.waitForURL("https://sandbox-checkout.fedapay.com/test");
+  assert.match(phone.url(),/\/paiement\.html\?/,"XWELIO must remain open in the original tab");
+  assert.equal(fedapayCreates,1,"The isolated checkout starts one FedaPay transaction");
+  await checkoutPopup.close();
+  await phone.waitForFunction(()=>document.querySelector("#paymentStatus strong")?.textContent==="Paiement confirmé");
+  console.log("PASS published browser: guest payment keeps XWELIO open, opens FedaPay separately and refreshes verified status");
  await phone.goto(base+"/devenir-partenaire.html");
  const partnerForm=phone.locator("#partnerFormElement");
  for(const [name,value] of Object.entries({business_name:"Entreprise Navigateur",full_name:"Partenaire Public",email:"partner-public@example.invalid",phone:"0197340000",business_address:"Adresse test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",ifu:"IFU-TEST"}))await partnerForm.locator(`[name="${name}"]`).fill(value);
@@ -145,11 +201,42 @@ try{
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
  await phone.goto(base+"/admin.html");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
+  await phone.locator("#adminEmailTestTitle").waitFor();
+  assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
  assert.equal(sql.prepare("SELECT is_active FROM partner_accounts").get().is_active,0);
  console.log("PASS published browser: admin approval creates an inactive partner and reports an unavailable activation email honestly");
- for(const file of ["index.html","services.html","partenaires.html","recherche.html","devenir-partenaire.html","contact.html","demande-service.html","admin.html","espace-partenaire.html"]){
+  env.RESEND_API_KEY="synthetic-resend-only";env.RESEND_FROM="XWELIO <test@example.invalid>";
+  const emailOrderResponse=await worker.fetch(new Request("https://test.invalid/api/bookings",{method:"POST",headers:{"Origin":"https://xwelio.bj","Content-Type":"application/json"},body:JSON.stringify({name:"Commande email admin",phone:"0197340000",email:"magic-client@example.invalid",service:"Nettoyage",city:"Cotonou",area:"Test",details:"Commande de test pour la connexion administrateur"})}),env);
+  const emailOrder=await emailOrderResponse.json();
+  assert.equal(emailOrderResponse.status,201,JSON.stringify(emailOrder));
+  const adminEmail=outboundEmails.findLast(message=>message.subject===`Nouvelle demande client ${emailOrder.reference}`);
+  assert.ok(adminEmail,"The new-order email is sent to the administrator");
+  assert.doesNotMatch(outboundEmails.findLast(message=>message.subject===`Votre demande XWELIO ${emailOrder.reference}`).html,/admin-login=/,"The customer must not receive the administrator login link");
+  const magicToken=adminEmail.html.match(/admin\.html#admin-login=([a-f0-9]{64})/)?.[1];
+  assert.ok(magicToken,"The administrator email contains a one-time access link");
+  const magicPage=await mobile.newPage();
+  await magicPage.goto(base+"/admin.html#admin-login="+magicToken);
+  await magicPage.locator("#adminMagicConfirm").click();
+  await magicPage.locator("#adminEmailTestTitle").waitFor();
+  assert.ok(!magicPage.url().includes("admin-login="),"The one-time token is removed from the visible URL");
+  await magicPage.locator("#logout").click();
+  await magicPage.locator("#dashboard").waitFor({state:"hidden"});
+  assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions WHERE revoked_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the email session in D1");
+  await magicPage.close();
+  console.log("PASS published browser: admin signs in from the order email and logout revokes the short-lived session");
+  await phone.goto(base+"/recherche.html?service=nettoyage&detail=nettoyage");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
+  assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
+  assert.match(await serviceCard.locator(".directory-photo-status").innerText(),/Photo réelle à fournir/);
+  assert.doesNotMatch(await serviceCard.innerText(),/0197340000/,"Provider cards must not expose phone numbers");
+  await phone.goto(base+"/recherche.html?service=hotels&detail=hotels");
+  await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
+  assert.equal((await phone.locator("#categoryProviderDirectory .directory-provider-card .directory-booking-button").first().innerText()).trim(),"Réserver");
+  console.log("PASS published browser: provider cards hide phone numbers, show honest photo status and use category-appropriate actions");
+  for(const file of htmlFiles){
   await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
  }
  assert.deepEqual(errors,[]);await mobile.close();

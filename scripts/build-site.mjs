@@ -12,30 +12,23 @@ const copy=(source,target)=>fs.cpSync(path.join(root,source),path.join(out,targe
 copy("assets");
 for(const file of fs.readdirSync(root).filter(f=>f.endsWith(".html")))copy(file);
 for(const file of ["styles.css","script.js","booking.js"])copy(file);
-// Keep the repository homepage's request form available rather than deleting it.
-copy("index.html","demande-service.html");
+// Preserve the old URL, but send it to the current XWELIO booking flow rather
+// than exposing a second, legacy-branded homepage.
+fs.writeFileSync(path.join(out,"demande-service.html"),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faire une demande — XWELIO SERVICES</title><link rel="stylesheet" href="styles.css"></head><body><main class="section"><p>Cette page a été regroupée avec le formulaire actuel de XWELIO.</p><a class="button button-orange" href="reservation.html">Continuer vers ma demande</a></main><script>location.replace("reservation.html"+location.search)</script></body></html>');
 for(const file of fs.readdirSync(path.join(root,"site-public")).filter(f=>f==="assets"||/\.(html|css|js)$/.test(f)))copy("site-public/"+file,file);
 // Private pages retain the corrected controls, price and commission management.
 for(const file of ["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"])copy(file);
 copy("scripts/session-compat.js","session-compat.js");
 const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
-const decodeEmail=hex=>{
-  const key=parseInt(hex.slice(0,2),16);
-  return (hex.slice(2).match(/../g)||[]).map(x=>String.fromCharCode(parseInt(x,16)^key)).join("");
-};
 for(const file of walk(out).filter(f=>/\.(html|js)$/.test(f))){
   let text=fs.readFileSync(file,"utf8");
   text=text.replaceAll("xwelioClientToken","xwelio_customer_token");
   if(file.endsWith(".html")){
-    text=text.replaceAll('href="/#services"','href="services.html"')
-      .replaceAll('href="/#professionnels"','href="partenaires.html"')
-      .replaceAll('href="/#fonctionnement"','href="demande-service.html#fonctionnement"');
-    // Decode only Cloudflare's public email obfuscation, never credentials.
-    text=text.replace(/href="\/cdn-cgi\/l\/email-protection#([a-f0-9]+)"/gi,(_,h)=>'href="mailto:'+decodeEmail(h)+'"')
-      .replace(/<span class="__cf_email__" data-cfemail="([a-f0-9]+)">[\s\S]*?<\/span>/gi,(_,h)=>decodeEmail(h))
-      .replace(/<script[^>]*src="\/cdn-cgi\/scripts\/[^"]*email-decode[^"]*"[^>]*><\/script>/gi,"");
     text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script></head>');
-    if(path.basename(file)==="index.html")text=text.replace('</nav>','<a href="demande-service.html">Faire une demande</a></nav>');
+    const adminScripts=path.basename(file)==="admin.html"
+      ? '<script>window.xwelioAdminSetToken=async sessionToken=>{token=sessionToken;try{await load();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");return true}catch(error){token="";throw error}};window.xwelioAdminLogout=async()=>{const activeToken=token;try{if(activeToken)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+activeToken},body:"{}"})}catch{}token="";$("token").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden")};</script><script defer src="admin-email-test.js"></script>'
+      : "";
+    text=text.replace(/<\/body>/i,'<script defer src="site-shell.js"></script>'+adminScripts+"</body>");
   }
   fs.writeFileSync(file,text);
 }

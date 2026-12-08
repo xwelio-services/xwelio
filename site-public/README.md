@@ -18,6 +18,9 @@ L'ancien formulaire de l'accueil du dépôt reste accessible par
 d'espace client restent accessibles ; la clé de session est normalisée au build,
 avec migration unique de l'ancienne clé, sans résurrection après déconnexion.
 
-La sortie Pages est **`.wrangler/site`**, pas la racine du dépôt. Le contrôle
+La sortie Pages est **`.wrangler/site`**, pas la racine du dépôt. L’URL historique
+`demande-service.html` redirige maintenant vers le formulaire XWELIO unifié.
+Toutes les pages publiées reçoivent le même en-tête et pied de page lors du build.
+Le contrôle
 `npm run test:published` vérifie les liens et ressources locales, les scripts,
 le maintien du CSS, puis les parcours publics connectés à un Worker isolé.
