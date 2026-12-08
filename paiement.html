@@ -187,7 +187,7 @@
   const showPaymentSupport=()=>{
    if(!support)return;
    const ref=d.reference||requestId||"demande";
-   support.href="mailto:contact@xwelio.bj?subject="+encodeURIComponent("Vérification paiement XWELIO — "+ref)+"&body="+encodeURIComponent("Bonjour XWELIO SERVICES,\n\nJe demande une vérification du paiement associé à la référence "+ref+".\n\nMerci.");
+   support.href="mailto:contact@xwelio.bj?subject="+encodeURIComponent("Vérification paiement XWELIO SERVICES — "+ref)+"&body="+encodeURIComponent("Bonjour XWELIO SERVICES,\n\nJe demande une vérification du paiement associé à la référence "+ref+".\n\nMerci.");
    support.hidden=false;
   };
  async function refresh(silent=false){

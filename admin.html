@@ -174,9 +174,9 @@
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><h2>Candidatures partenaires</h2><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
 <section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden>
-<h2>Tous les prestataires</h2><p>Partenaires, candidatures, logements et fiches référencées en ligne apparaissent ici, y compris les prestataires sans compte XWELIO.</p>
+<h2>Tous les prestataires</h2><p>Partenaires, candidatures, logements et fiches référencées en ligne apparaissent ici, y compris les prestataires sans compte partenaire XWELIO SERVICES.</p>
 <div class="provider-toolbar"><input class="admin-input" id="providerSearch" type="search" aria-label="Rechercher un prestataire" placeholder="Rechercher un nom, service, téléphone ou ville…">
-<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO</option><option value="application">Candidatures</option><option value="directory">Prestataires référencés en ligne</option><option value="accommodation">Logements</option></select>
+<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO SERVICES</option><option value="application">Candidatures</option><option value="directory">Prestataires référencés en ligne</option><option value="accommodation">Logements</option></select>
 <select class="admin-input" id="providerStatusFilter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="approved">Approuvés</option><option value="suspended">Suspendus</option><option value="pending">En attente</option><option value="under_review">En examen</option><option value="rejected">Refusés</option><option value="published">Publiés</option><option value="unpublished">Masqués</option><option value="available">Disponibles</option><option value="unavailable">Indisponibles</option></select></div>
 <p class="provider-results" id="providerResults" aria-live="polite"></p>
 <table class="admin-table"><thead><tr><th>Profil et contact</th><th>Activité et zone</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="providers"></tbody></table></section>
@@ -274,7 +274,7 @@ async function load(){
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
    $("admSubtitle").textContent="Dernière actualisation à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
 }
-const PROVIDER_SOURCE_LABEL={partner:"Partenaire XWELIO",application:"Candidature",directory:"Prestataire référencé en ligne",accommodation:"Logement"};
+const PROVIDER_SOURCE_LABEL={partner:"Partenaire XWELIO SERVICES",application:"Candidature",directory:"Prestataire référencé en ligne",accommodation:"Logement"};
 function providerStatusKey(x){
  if(x.record_type==="directory")return Number(x.is_published)?"published":"unpublished";
  if(x.record_type==="accommodation")return !Number(x.is_published)?"unpublished":Number(x.is_available)?"available":"unavailable";
@@ -391,7 +391,7 @@ $("exportProviders").addEventListener("click",async()=>{
   const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
   const lines=[columns.map(cell).join(";"),...rows.map(x=>[PROVIDER_SOURCE_LABEL[x.record_type]||x.record_type,x.business_name||x.title||x.full_name,STATUS[providerStatusKey(x)]?.[0]||providerStatusKey(x),x.category,x.specialty,x.city,x.district,x.phone,x.email,x.description].map(cell).join(";"))];
   const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
-  link.href=url;link.download="xwelio-annuaire-prestataires.csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  link.href=url;link.download="xwelio-services-annuaire-prestataires.csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   out.textContent=rows.length+" fiche(s) exportée(s).";
  }catch(error){out.textContent=error.message;out.classList.add("error");}
 });

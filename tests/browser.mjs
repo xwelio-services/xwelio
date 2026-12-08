@@ -129,7 +129,7 @@ try{
   await page.locator("#dashboard:not(.hidden)").waitFor();
   await page.locator("#exportProviders").waitFor();
   const [providerExport]=await Promise.all([page.waitForEvent("download"),page.locator("#exportProviders").click()]);
-  assert.equal(providerExport.suggestedFilename(),"xwelio-annuaire-prestataires.csv");
+  assert.equal(providerExport.suggestedFilename(),"xwelio-services-annuaire-prestataires.csv");
   console.log("PASS browser: full provider directory, dedicated edit page, mobile layout and settings export");
   await ctx.close();
   const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
