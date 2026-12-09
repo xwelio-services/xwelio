@@ -4,7 +4,11 @@
 .adm .site-header{height:auto;min-height:132px;padding:16px 14px 12px;display:flex;flex-direction:column;justify-content:center;gap:7px;border-bottom:1px solid var(--line);background:#fff!important}
 .adm .site-header .brand-centered{position:static!important;left:auto;top:auto;transform:none!important;width:min(255px,65vw);max-height:70px;margin:0 auto}
 .adm .site-header .brand-centered img{max-height:64px}
-.admin-header-title{margin:0;text-align:center;color:var(--navy);font-size:clamp(19px,2.4vw,25px);font-weight:800;letter-spacing:-.02em}
+.admin-routebar{width:min(1240px,100%);display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;margin:0 auto}
+.admin-header-title{grid-column:2;margin:0;text-align:center;color:var(--navy);font-size:clamp(19px,2.4vw,25px);font-weight:800;letter-spacing:-.02em}
+.admin-back{grid-column:1;grid-row:1;width:40px;height:40px;display:inline-grid;place-items:center;border:1px solid #d8e1e8;border-radius:10px;background:#fff;color:var(--navy);font-size:25px;line-height:1;cursor:pointer}
+.admin-back:hover{background:#f7f9fa}
+.admin-back[hidden]{display:none!important}
 .admin-wrap{max-width:1240px;margin:0 auto;padding:0 18px 64px;color:var(--ink)}
 .adm-console{margin:0 -18px 22px;padding:14px 18px;background:#fff;color:var(--ink);border-bottom:1px solid var(--line);box-shadow:0 4px 18px #0b1d3109}
 .adm-console-inner{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
@@ -34,6 +38,7 @@
 .adm-login .note{font-size:12.5px;color:var(--muted);margin-top:14px}
 /* Indicateurs */
 .admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px;position:relative}
+.admin-grid[hidden]{display:none!important}
 .admin-kpi{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);padding:18px;border-radius:14px;font-size:13px;color:var(--muted);font-weight:600;text-align:left;box-shadow:0 6px 20px #0b1d3109;text-decoration:none;min-height:126px;transition:transform .16s,border-color .16s,box-shadow .16s}
 .admin-kpi:hover{border-color:#b8c7d5;transform:translateY(-2px);box-shadow:0 10px 24px #0b1d3114}
 .admin-kpi strong{font-size:26px;display:block;color:var(--navy);line-height:1.1;font-weight:750}
@@ -43,10 +48,6 @@
 .requested-provider b{color:#68788a;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
 .requested-provider span{margin-top:3px;color:var(--navy);font-size:13px;font-weight:750}
 .requested-provider small{margin-top:3px;color:var(--muted);font-size:11px}
-.admin-view-tools{display:flex;justify-content:center;margin:-5px 0 16px}
-.admin-view-tools[hidden]{display:none}
-.admin-back{display:inline-flex;align-items:center;gap:8px;border:1px solid #d8e1e8;border-radius:9px;padding:9px 14px;background:#fff;color:var(--navy);font-size:13px;font-weight:700;text-decoration:none}
-.admin-back:hover{background:#f7f9fa}
 .tab-panel{margin-top:0}
 .tab-panel>h2{margin-bottom:12px}
 .kpi-icon{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#f1f4f8;color:var(--navy);flex:none}
@@ -142,14 +143,13 @@
 </style></head><body class="adm">
 <header class="site-header">
 <div aria-label="XWELIO SERVICES" class="brand-centered" role="img"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></div>
-<h1 class="admin-header-title" id="admTitle">Espace administrateur</h1>
+<div class="admin-routebar"><button class="admin-back" id="adminBack" type="button" aria-label="Retour à la page précédente" title="Retour" hidden>←</button><h1 class="admin-header-title" id="admTitle">Espace administrateur</h1><span aria-hidden="true"></span></div>
 </header>
 <main class="admin-wrap">
 <div class="adm-console"><div class="adm-console-inner"><p id="admSubtitle" hidden></p><div class="adm-actions"><button class="adm-btn gold" id="installApp" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Installer l’application</button><button class="adm-btn ghost hidden" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Actualiser</button><button class="adm-btn ghost hidden" id="lock" type="button" title="Verrouiller sans déconnecter cet appareil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Verrouiller</button></div></div></div>
 
 <section id="login">
-<div class="admin-box adm-login hidden" id="deviceGate"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Accès administrateur</h2><button class="adm-btn" id="deviceConfirm" type="button">Continuer sur cet appareil</button><button class="adm-btn link" id="deviceForget" type="button">Utiliser un autre accès</button><p class="admin-msg error" id="deviceError" role="status"></p></div>
-<div class="admin-box adm-login" id="tokenLogin"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Accès administrateur</h2><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Code d’accès"><button class="adm-btn" id="connect" type="button">Ouvrir l’administration</button><button class="adm-btn light" id="passkeyLogin" type="button" hidden>Se connecter avec Face ID</button><p class="admin-msg error" id="loginError" role="status"></p></div>
+<div class="admin-box adm-login" id="tokenLogin"><div class="lock"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h2>Accès administrateur</h2><button class="adm-btn gold" id="passkeyLogin" type="button" hidden>Se connecter avec Face ID</button><p class="note" id="passkeyHelp" hidden>Sur iPhone, touchez le bouton pour confirmer avec Face ID.</p><input class="admin-input" id="token" type="password" autocomplete="current-password" placeholder="Code d’accès"><button class="adm-btn" id="connect" type="button">Ouvrir l’administration</button><p class="admin-msg error" id="loginError" role="status"></p></div>
 </section>
 
 <section id="dashboard" class="hidden">
@@ -196,11 +196,9 @@
 <div class="admin-box" id="pushPanel"><h2>Notifications sur ce téléphone</h2>
 <div class="set-row"><div><b>État</b><span id="pushState">Vérification…</span></div><div class="adm-actions"><button class="adm-btn gold" id="enablePush" type="button">Activer</button><button class="adm-btn light" id="disablePush" type="button" hidden>Désactiver ici</button><button class="adm-btn light" id="testPush" type="button" hidden>Envoyer un test</button></div></div>
 <p class="admin-msg" id="pushMsg" role="status" aria-live="polite"></p></div>
-<div class="admin-box"><h2>Outils de gestion</h2><div class="adm-actions settings-shortcuts">
-<button class="adm-btn light" type="button" data-go="tabRequests">Demandes clients</button><button class="adm-btn light" type="button" data-go="tabApplications">Candidatures</button><button class="adm-btn light" type="button" data-go="tabProviders">Prestataires</button><button class="adm-btn light" type="button" data-go="tabDirectory">Annuaire public</button><button class="adm-btn light" type="button" data-go="tabCommissions">Commissions</button></div></div>
 <div class="admin-box"><h2>Données des prestataires</h2><button class="adm-btn gold" id="exportProviders" type="button">Exporter l’annuaire en CSV</button><p class="admin-msg" id="exportMsg" role="status" aria-live="polite"></p></div>
-<div class="admin-box"><h2>Cet appareil</h2>
-<div class="set-row"><div><b>Connexion mémorisée</b><span>Votre session est restaurée automatiquement sur cet appareil.</span></div><button class="adm-btn light" id="forgetDevice" type="button">Déconnecter cet appareil</button></div></div>
+<div class="admin-box"><h2>Sécurité de la session</h2>
+<div class="set-row"><div><b>Vérification à chaque ouverture</b><span>La session ne sera plus restaurée automatiquement. Sur cet iPhone, choisissez Face ID à l’écran de connexion.</span></div><button class="adm-btn light" id="logoutSettings" type="button">Verrouiller maintenant</button></div></div>
 <div class="admin-box" id="passkeyPanel"><h2>Connexion avec Face ID</h2><div class="set-row"><div><b>Clé d’accès</b><span id="passkeyState">Vérification…</span></div><button class="adm-btn gold" id="registerPasskey" type="button">Enregistrer sur cet iPhone</button></div><ul id="passkeyList" class="passkey-list"></ul><p class="admin-msg" id="passkeyMessage" role="status" aria-live="polite"></p></div>
 <div id="settingsPanel"></div>
 </section>
@@ -226,13 +224,15 @@ const ADMIN_ROUTES={
  settings:{title:"Réglages",subtitle:"Notifications et sécurité de cet appareil",panel:"tabSettings"}
 };
 const PANEL_ROUTES={tabRequests:"requests",tabApplications:"applications",tabProviders:"providers",tabProviderEditor:"provider-edit",tabDirectory:"directory",tabCommissions:"commissions",tabSettings:"settings"};
-const routeTools=document.createElement("div");routeTools.className="admin-view-tools";routeTools.id="adminViewTools";routeTools.hidden=true;routeTools.innerHTML='<a class="admin-back" href="admin.html">← Retour au tableau de bord</a>';
-document.querySelector(".adm-bar").after(routeTools);
+const initialAdminView=new URLSearchParams(location.search).get("view")||"home";
+if(!history.state?.xwelioAdminView)history.replaceState({...history.state,xwelioAdminView:initialAdminView,xwelioAdminDepth:0},"",location.href);
 $("adminHomeGrid").insertAdjacentHTML("beforeend",'<button class="admin-kpi" type="button" data-go="tabDirectory"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 0 0-5H20"/></svg></span><span>Annuaire<strong id="directoryCount">—</strong><small>Importer et gérer les fiches publiées</small></span></button><button class="admin-kpi" type="button" data-go="tabCommissions"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span><span>Commissions<strong id="commissionCount">—</strong><small>Consulter les règlements partenaires</small></span></button><button class="admin-kpi" type="button" data-go="tabSettings"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2"/></svg></span><span>Réglages<strong>›</strong><small>Notifications et sécurité de cet appareil</small></span></button>');
 function renderAdminRoute(){
  const params=new URLSearchParams(location.search),requested=params.get("view")||"home",routeName=ADMIN_ROUTES[requested]?"":PANEL_ROUTES[requested]||"home",view=ADMIN_ROUTES[requested]?requested:routeName,route=ADMIN_ROUTES[view];
+  const home=view==="home";
   $("admTitle").textContent=route.title;document.title=route.title+" — Administration XWELIO SERVICES";$("admSubtitle").textContent=route.subtitle;$("admSubtitle").hidden=true;document.body.dataset.adminView=view;
- $("adminHomeGrid").hidden=view!=="home";$("todoBox").hidden=view!=="home";routeTools.hidden=view==="home";
+ $("adminBack").hidden=home;$("adminHomeGrid").hidden=!home;$("todoBox").hidden=!home;
+ document.querySelector(".adm-console").classList.toggle("hidden",!home);document.querySelector(".adm-bar").classList.toggle("hidden",!home);document.querySelector(".adm-tabs").classList.toggle("hidden",!home);
   $("notifyBanner").hidden=view!=="home"||$("notifyBanner").hidden;
  document.querySelectorAll(".tab-panel").forEach(panel=>panel.hidden=panel.id!==route.panel);
   if(view==="settings"){refreshPushState();refreshPasskeyPanel();}
@@ -342,8 +342,7 @@ function providerEditorField(x,field){
 }
 function openProviderEditor(x){
  if(!x)return;
- const params=new URLSearchParams({view:"provider-edit",provider_type:x.record_type,provider_id:x.id});
- location.assign("admin.html?"+params.toString());
+ showTab("provider-edit","",{provider_type:x.record_type,provider_id:x.id});
 }
 function renderProviderEditor(){
  const params=new URLSearchParams(location.search),type=params.get("provider_type"),id=params.get("provider_id");
@@ -365,7 +364,7 @@ $("providerEditForm").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,id=form.dataset.id,type=form.dataset.recordType,payload=Object.fromEntries(new FormData(form).entries());
  if(type==="accommodation")payload.price_amount=payload.price_amount===""?null:Number(payload.price_amount);
  const endpoint={partner:"/api/admin/providers/",application:"/api/admin/applications/",directory:"/api/admin/directory/",accommodation:"/api/admin/accommodations/"}[type];
- try{await api(endpoint+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});location.assign("admin.html?view=providers");}
+  try{await api(endpoint+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});await load();showTab("providers");msg("Fiche mise à jour.");}
  catch(error){msg(error.message,true);}
 });
 function renderTodo(requests,apps){
@@ -377,14 +376,16 @@ function renderTodo(requests,apps){
 }
 function labelTables(){document.querySelectorAll(".admin-table").forEach(t=>{const h=[...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(h[i]&&!td.hasAttribute("colspan"))td.dataset.label=h[i];}));});}
 function filterRequests(){const t=($("reqSearch").value||"").toLowerCase();document.querySelectorAll("#requests tr[data-request-id]").forEach(tr=>tr.hidden=Boolean(t)&&!tr.textContent.toLowerCase().includes(t));}
- function showTab(id,focus){const view=PANEL_ROUTES[id]||id,params=new URLSearchParams({view});if(focus)params.set("focus",focus);location.assign("admin.html?"+params.toString());}
+function showTab(id,focus,extraParams={}){const view=PANEL_ROUTES[id]||id,params=new URLSearchParams();if(view!=="home")params.set("view",view);if(focus)params.set("focus",focus);for(const [key,value] of Object.entries(extraParams))if(value)params.set(key,value);const query=params.toString(),url="admin.html"+(query?"?"+query:"");const depth=Number(history.state?.xwelioAdminDepth||0)+1;history.pushState({xwelioAdminView:view,xwelioAdminDepth:depth},"",url);renderAdminRoute();}
+window.addEventListener("popstate",renderAdminRoute);
+$("adminBack").addEventListener("click",()=>{if(Number(history.state?.xwelioAdminDepth||0)>0)history.back();else{history.replaceState({xwelioAdminView:"home",xwelioAdminDepth:0},"","admin.html");renderAdminRoute();}});
 async function loadDirectory(){const d=await api("/api/admin/directory");directoryRows=d.listings||[];$("directoryCount").textContent=directoryRows.length;renderDirectory();}
 function renderDirectory(){setTimeout(labelTables);
  const term=($("dirSearch").value||"").toLowerCase();
  const rows=directoryRows.filter(r=>!term||[r.business_name,r.category,r.city,r.district].join(" ").toLowerCase().includes(term)).slice(0,300);
   $("directory").innerHTML=rows.map(r=>'<tr data-id="'+esc(r.id)+'" data-listing-id="'+esc(r.id)+'"><td><b>'+esc(r.business_name)+'</b><span class="cell-sub">'+esc(r.verification_status||"")+'</span></td><td>'+esc(r.category)+'<span class="cell-sub">'+esc(r.specialty||"")+'</span></td><td>'+esc(r.city)+'<span class="cell-sub">'+esc(r.district||"")+'</span></td><td><div class="price-row"><input class="admin-input listing-email" type="email" value="'+esc(r.email||"")+'" placeholder="e-mail du prestataire" style="max-width:200px;padding:7px"><button class="admin-action light save-email">Enregistrer</button></div></td><td>'+(r.photos?'<span class="badge ok">'+r.photos+' photo(s)</span>':'<span class="badge warn">Aucune</span>')+(r.pending_photo_id?'<br><span class="badge info">Photo proposée</span> <button class="admin-action light view-photo" data-media="'+esc(r.pending_photo_id)+'">Voir</button><button class="admin-action approve-photo" data-media="'+esc(r.pending_photo_id)+'">Publier</button><button class="admin-action reject reject-photo" data-media="'+esc(r.pending_photo_id)+'">Refuser</button>':'')+'<br><label class="admin-action light" style="display:inline-block">Ajouter une photo<input class="listing-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></td><td><button class="admin-action light toggle-publish" data-published="'+(r.is_published?1:0)+'">'+(r.is_published?"Masquer":"Publier")+'</button></td></tr>').join("")||'<tr><td colspan="6">Aucune fiche.</td></tr>';
 }
-document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".adm-tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!==b.dataset.tab);$("todoBox").hidden=b.dataset.tab!=="tabRequests";if(b.dataset.tab==="tabSettings")refreshPushState();}));
+document.querySelectorAll(".adm-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)showTab(g.dataset.go,g.dataset.focus);});
 $("reqSearch").addEventListener("input",filterRequests);
 $("dirSearch").addEventListener("input",renderDirectory);
@@ -442,7 +443,7 @@ async function platformPasskeysAvailable(){
 }
 async function refreshPasskeyLogin(){
  const button=$("passkeyLogin");if(!button)return;
- try{const [status,supported]=await Promise.all([fetch(API+"/api/admin/passkeys/status").then(r=>r.json()),platformPasskeysAvailable()]);button.hidden=!status.available||!supported;}catch{button.hidden=true;}
+ try{const [status,supported]=await Promise.all([fetch(API+"/api/admin/passkeys/status").then(r=>r.json()),platformPasskeysAvailable()]);button.hidden=!status.available||!supported;$("passkeyHelp").hidden=button.hidden;}catch{button.hidden=true;$("passkeyHelp").hidden=true;}
 }
 function webAuthnCredentialPayload(credential,registration){
  const response=credential.response,payload={id:credential.id,rawId:encodeWebAuthnBytes(credential.rawId),type:credential.type,response:{clientDataJSON:encodeWebAuthnBytes(response.clientDataJSON)}};
@@ -462,7 +463,7 @@ async function passkeyLogin(){
   if(!credential)throw Error("Aucune clé d’accès sélectionnée.");
   const verifiedResponse=await fetch(API+"/api/admin/passkeys/login/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:webAuthnCredentialPayload(credential,false)})});
   const verified=await verifiedResponse.json().catch(()=>({}));if(!verifiedResponse.ok)throw Error(verified.error||"La vérification Face ID a échoué.");
-  await signIn(verified.token,true);$("loginError").textContent="";
+  await signIn(verified.token);$("loginError").textContent="";
  }catch(error){$("loginError").textContent=error.message||"La connexion Face ID a été annulée.";}
  finally{button.disabled=false;button.textContent="Se connecter avec Face ID";}
 }
@@ -494,28 +495,25 @@ async function registerPasskey(){
 const DEVICE_KEY="xwelio_admin_device";
 const hasMagicLogin=()=>new URLSearchParams(location.hash.slice(1)).has("admin-login");
 const storedDevice=()=>{try{return localStorage.getItem(DEVICE_KEY)||""}catch{return""}};
-function showSignedIn(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on);["refresh","lock"].forEach(id=>$(id).classList.toggle("hidden",!on));$("installApp").classList.toggle("hidden",on||standalone||Boolean(storedDevice()));if(on)renderAdminRoute();else{$("admTitle").textContent="Espace administrateur";$("admSubtitle").textContent="Demandes, tarifs, prestataires et paiements";}}
-function showGate(){const has=Boolean(storedDevice());$("deviceGate").classList.toggle("hidden",!has);$("tokenLogin").classList.toggle("hidden",has);$("installApp").classList.toggle("hidden",standalone||has);}
-async function rememberDevice(){const r=await api("/api/admin/device",{method:"POST",body:"{}"});if(!r.token)throw Error("Impossible de mémoriser cet appareil. Réessayez.");token=r.token;localStorage.setItem(DEVICE_KEY,r.token);}
-async function signIn(sessionToken,remember){token=sessionToken;await load();if(remember)await rememberDevice();showSignedIn(true);refreshPushState();return true;}
-async function restoreDevice(){const saved=storedDevice();if(!saved){showGate();return;}token=saved;try{await signIn(saved,false);$("deviceError").textContent="";}catch(e){token="";if(/401|accès refusé/i.test(e.message)){try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();$("loginError").textContent="La session a expiré. Reconnectez-vous une fois pour rétablir cet appareil.";}else{showGate();$("deviceError").textContent="Restauration temporairement indisponible. Réessayez sans vous reconnecter.";}}}
-window.xwelioAdminSetToken=async t=>{try{return await signIn(t,true)}catch(e){token="";throw e}};
-window.xwelioAdminLogout=async()=>{const active=token;try{if(active)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+active},body:"{}"})}catch{}try{localStorage.removeItem(DEVICE_KEY)}catch{}token="";$("token").value="";showSignedIn(false);showGate();};
-$("connect").onclick=async()=>{const t=$("token").value.trim();if(!t){$("loginError").textContent="Saisissez le jeton administrateur.";return;}$("connect").disabled=true;try{await signIn(t,true);$("token").value="";$("loginError").textContent="";}catch(e){token="";$("loginError").textContent=e.message;}finally{$("connect").disabled=false;}};
+function showSignedIn(on){$("login").classList.toggle("hidden",on);$("dashboard").classList.toggle("hidden",!on);["refresh","lock"].forEach(id=>$(id).classList.toggle("hidden",!on));$("installApp").classList.toggle("hidden",on||standalone);if(on)renderAdminRoute();else{$("admTitle").textContent="Espace administrateur";$("admSubtitle").textContent="Demandes, tarifs, prestataires et paiements";$("adminBack").hidden=true;}}
+function showGate(){$("tokenLogin").classList.remove("hidden");$("installApp").classList.toggle("hidden",standalone);}
+async function clearLegacyRememberedDevice(){const saved=storedDevice();try{localStorage.removeItem(DEVICE_KEY)}catch{}if(saved){try{await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+saved},body:"{}"});}catch{}}}
+async function signIn(sessionToken){token=sessionToken;await load();showSignedIn(true);refreshPushState();return true;}
+window.xwelioAdminSetToken=async t=>{try{return await signIn(t)}catch(e){token="";throw e}};
+window.xwelioAdminLogout=async()=>{const active=token;token="";try{localStorage.removeItem(DEVICE_KEY)}catch{}$("token").value="";showSignedIn(false);showGate();refreshPasskeyLogin();try{if(active)await fetch(API+"/api/admin/session/logout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+active},body:"{}"})}catch{}};
+$("connect").onclick=async()=>{const t=$("token").value.trim();if(!t){$("loginError").textContent="Saisissez le jeton administrateur.";return;}$("connect").disabled=true;try{await signIn(t);$("token").value="";$("loginError").textContent="";}catch(e){token="";$("loginError").textContent=e.message;}finally{$("connect").disabled=false;}};
  $("passkeyLogin").addEventListener("click",passkeyLogin);
  $("registerPasskey").addEventListener("click",registerPasskey);
  $("passkeyList").addEventListener("click",async e=>{const button=e.target.closest("[data-passkey-delete]");if(!button)return;if(!confirm("Supprimer cette clé d’accès ? Vous pourrez toujours utiliser votre code administrateur."))return;button.disabled=true;try{await api("/api/admin/passkeys/"+encodeURIComponent(button.dataset.passkeyDelete),{method:"DELETE"});$("passkeyMessage").textContent="Clé d’accès supprimée.";await refreshPasskeyPanel();await refreshPasskeyLogin();}catch(error){$("passkeyMessage").textContent=error.message;$("passkeyMessage").classList.add("error");}finally{button.disabled=false;}});
 $("token").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect").click();});
-$("deviceConfirm").onclick=async()=>{$("deviceConfirm").disabled=true;$("deviceError").textContent="";try{await signIn(storedDevice(),false);}catch(e){token="";if(/refus|401/i.test(e.message)){try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();$("loginError").textContent="La connexion de cet appareil a expiré. Reconnectez-vous une fois.";}else $("deviceError").textContent=e.message;}finally{$("deviceConfirm").disabled=false;}};
-$("deviceForget").onclick=()=>{try{localStorage.removeItem(DEVICE_KEY)}catch{}showGate();};
-$("lock").onclick=()=>{token="";showSignedIn(false);showGate();};
+$("lock").onclick=()=>window.xwelioAdminLogout();
 $("refresh").onclick=()=>load().then(()=>msg("Données actualisées.")).catch(e=>msg(e.message,true));
 $("logout").onclick=()=>window.xwelioAdminLogout();
-$("forgetDevice").onclick=()=>{if(confirm("Déconnecter cet appareil ? Il faudra vous reconnecter avec le jeton ou un lien d’e-mail."))window.xwelioAdminLogout();};
- showGate();refreshPasskeyLogin();if(storedDevice()&&!hasMagicLogin())restoreDevice();
+$("logoutSettings").onclick=()=>window.xwelioAdminLogout();
+ showGate();clearLegacyRememberedDevice();refreshPasskeyLogin();
 // Actualisation automatique quand l'application est ouverte.
 setInterval(()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});},60000);
-document.addEventListener("visibilitychange",()=>{if(token&&document.visibilityState==="visible")load().catch(()=>{});});
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&token){window.xwelioAdminLogout();return;}if(token&&document.visibilityState==="visible")load().catch(()=>{});else if(document.visibilityState==="visible")refreshPasskeyLogin();});
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.type==="xwelio-admin-push"&&token)load().catch(()=>{});});
 // Notifications push
 const pushSupported=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;

@@ -65,7 +65,7 @@
   title.id = "adminEmailTestTitle";
   title.textContent = "Vérifier l’envoi des e-mails";
   const description = document.createElement("p");
-  description.textContent = "Envoie un seul message de test à l’adresse de notification configurée dans le Worker. Cette action ne crée aucune demande et ne modifie pas D1.";
+  description.textContent = "Envoie un seul test à la boîte de notification configurée dans le Worker. Cela vérifie l’acceptation par Resend, pas le classement des e-mails clients. Aucune demande ni donnée D1 n’est créée ou modifiée.";
   const button = document.createElement("button");
   button.className = "btn btn-gold";
   button.type = "button";
