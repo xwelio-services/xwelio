@@ -14,6 +14,10 @@ binding = "DB"
 database_name = "xwelio-db"
 database_id = "15c37663-5af8-4f38-9731-5540db69b024"
 
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "8364df4e-f94a-4937-99f8-d9b87bbda5e0"
+
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "xwelio-partner-files"
