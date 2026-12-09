@@ -192,7 +192,7 @@
 
 <div class="admin-box" id="todoBox"><h2>À traiter maintenant</h2><ul class="todo" id="todo"></ul></div>
 
-<section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><input class="admin-input search" id="reqSearch" type="search" placeholder="Rechercher un client, une référence, un service…"><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Prestataire &amp; tarifs</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
+<section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><input class="admin-input search" id="reqSearch" type="search" placeholder="Rechercher un client, une référence, un service…"><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Établissement choisi</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
 
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
@@ -287,10 +287,10 @@ async function load(){
   renderProviders();
   renderDirectory();
  $("requests").innerHTML=requests.map(x=>{
-   const opts=providers.filter(p=>p.record_type==="partner"&&p.status==="approved").map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.provider_id?'selected':'')+'>'+esc(p.business_name||p.full_name)+'</option>').join("");
   const locked=x.fedapay_transaction_id||["creating","paid"].includes(x.payment_status)||["completed","cancelled","rejected"].includes(x.status);
-   const chosen=x.requested_provider_name?'<div class="requested-provider"><b>Choisi par le client</b><span>'+esc(x.requested_provider_name)+'</span></div>':(x.provider_name?'<div class="requested-provider"><b>Prestataire attribué</b><span>'+esc(x.provider_name)+'</span></div>':'');
-   return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><span class="cell-sub">'+esc(x.phone)+'</span><span class="cell-sub">'+esc(x.reference||"")+'</span></td><td>'+esc(x.category)+'<span class="cell-sub">'+esc(x.specialty||"")+'</span></td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td style="max-width:260px;white-space:pre-line">'+esc(x.description||"")+'</td><td>'+badge(STATUS,x.status||"pending")+'<br>'+badge(PAY,x.payment_status||"unpaid")+'</td><td>'+chosen+'<button class="admin-action light show-quotes">Tarifs prestataires</button><div class="quotes" hidden></div><div class="price-row" style="margin-top:6px"><select class="assign-select admin-input" style="max-width:170px;padding:7px"><option value="">Attribuer à…</option>'+opts+'</select><button class="admin-action assign">Attribuer</button></div></td><td><label class="cell-sub" style="display:block">Tarif final à confirmer (FCFA)</label><div class="price-row"><input class="admin-input final-price" type="number" min="1" step="1" placeholder="Montant final" value="'+esc(x.final_payment_amount_xof||"")+'" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer le tarif</button></div><span class="cell-sub">Montant proposé par le client : '+fcfa(x.amount_xof)+'</span></td><td>'+when(x.created_at)+'</td></tr>';
+    const chosen=x.requested_provider_name||x.provider_name||"Aucun établissement choisi";
+    const chosenNote=x.requested_provider_name?'<span class="cell-sub">Choisi par le client</span>':x.provider_name?'<span class="cell-sub">Établissement enregistré</span>':'<span class="cell-sub">Aucune sélection</span>';
+    return '<tr data-request-id="'+esc(x.id)+'"><td><b>'+esc(x.customer_name)+'</b><span class="cell-sub">'+esc(x.phone)+'</span><span class="cell-sub">'+esc(x.reference||"")+'</span></td><td>'+esc(x.category)+'<span class="cell-sub">'+esc(x.specialty||"")+'</span></td><td>'+esc(x.district||"")+' '+esc(x.city||"")+'</td><td style="max-width:260px;white-space:pre-line">'+esc(x.description||"")+'</td><td>'+badge(STATUS,x.status||"pending")+'<br>'+badge(PAY,x.payment_status||"unpaid")+'</td><td><b>'+esc(chosen)+'</b>'+chosenNote+'</td><td><label class="cell-sub" style="display:block">Tarif final à confirmer (FCFA)</label><div class="price-row"><input class="admin-input final-price" type="number" min="1" step="1" placeholder="Montant final" value="'+esc(x.final_payment_amount_xof||"")+'" '+(locked?"disabled":"")+'><button class="admin-action confirm-price" '+(locked?"disabled":"")+'>Confirmer le tarif</button></div><span class="cell-sub">Montant proposé par le client : '+fcfa(x.amount_xof)+'</span></td><td>'+when(x.created_at)+'</td></tr>';
  }).join("")||'<tr><td colspan="8">Aucune demande.</td></tr>';
  $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+fcfa(x.amount_xof)+'</td><td>'+fcfa(x.commission_xof)+'</td><td>'+fcfa(x.provider_amount_xof)+'</td><td>'+(x.status==="due"?'<span class="badge warn">À régler</span> <button class="admin-action commission-paid">Enregistrer le règlement</button>':'<span class="badge ok">Réglée</span>')+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
   $("commissionCount").textContent=(c.commissions||[]).length;
@@ -655,16 +655,11 @@ document.addEventListener("click",async e=>{
    if(!Number.isSafeInteger(amount)||amount<1)throw Error("Saisissez un tarif définitif valide en FCFA.");
    const r=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/confirm-price",{method:"PATCH",body:JSON.stringify({amount_xof:amount})});
    msg(r.customer_email_sent?"Tarif confirmé. Le client a reçu son lien de paiement par e-mail.":"Tarif confirmé. Le client peut payer depuis son espace (e-mail non envoyé).");await load();
-  }else if(e.target.classList.contains("assign")){
-   const sel=row.querySelector(".assign-select");if(!sel?.value)throw Error("Choisissez un prestataire.");
-   await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/assign",{method:"POST",body:JSON.stringify({provider_id:sel.value})});
-   msg("Demande attribuée au prestataire.");await load();
   }else if(e.target.classList.contains("partner-status")){
    const suspended=e.target.dataset.status==="suspended";
    await api("/api/admin/providers/"+encodeURIComponent(e.target.dataset.id)+"/"+(suspended?"reactivate":"suspend"),{method:"PATCH"});
    msg(suspended?"Accès partenaire réactivé.":"Accès partenaire suspendu.");await load();
-  }else if(e.target.classList.contains("show-quotes")){await renderQuotes(row);}
-  else if(e.target.classList.contains("send-quote")){
+  }else if(e.target.classList.contains("send-quote")){
    const v=row.querySelector(".quote-target")?.value;if(!v)throw Error("Choisissez un prestataire.");
    const [kind,id]=[v.slice(0,v.indexOf(":")),v.slice(v.indexOf(":")+1)];
    const r=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.requestId)+"/quotes",{method:"POST",body:JSON.stringify(kind==="partner"?{provider_id:id}:{listing_id:id})});

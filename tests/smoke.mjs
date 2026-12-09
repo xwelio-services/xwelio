@@ -2,7 +2,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 const read = (path) => fs.readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const home=read("index.html"), client=read("espace-client.html"), partner=read("espace-partenaire.html"), publicScript=read("site-public/script.js");
-const application=read("candidature-partenaire.html"), admin=read("admin.html");
+const application=read("candidature-partenaire.html"), admin=read("admin.html"), newRequest=read("site-public/client-new-request.js"), requestPage=read("site-public/nouvelle-demande.html");
 const worker=read("worker.js"), partnerRoutes=read("partner-routes.js"), schema=read("schema.sql"), css=read("styles.css");
 const categoryPage=read("site-public/category-details.js"), serviceCatalog=read("site-public/services-catalog.js"), adminDirectory=read("directory-quotes.js");
 assert(home.includes("/connexion.html?espace=client") && home.includes("/espace-partenaire.html"),"Accès aux espaces client et partenaire manquant sur l’accueil.");
@@ -10,7 +10,9 @@ assert(read("connexion.html").includes("/espace-client.html"),"La connexion clie
 for(const id of ["requestForm","name","phone","service","city","area","details"]) assert(client.includes('id="'+id+'"'),"Champ client manquant : "+id);
 for(const route of ["/api/bookings","/api/providers"]) assert(client.includes(route),"L’espace client n’appelle pas "+route);
 for(const route of ["/api/partners/apply","/api/partners/login","/api/partners/requests"]) assert(partner.includes(route)||application.includes(route),"Route partenaire absente : "+route);
-for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","/assign","providerSearch","provider-edit","exportProviders","disablePush"]) assert(admin.includes(route),"Outil admin absent : "+route);
+for(const route of ["/api/admin/applications","/api/admin/providers","/api/admin/requests","providerSearch","provider-edit","exportProviders","disablePush"]) assert(admin.includes(route),"Outil admin absent : "+route);
+assert(admin.includes("Établissement choisi")&&!admin.includes('class="admin-action assign"')&&!admin.includes('class="assign-select admin-input"')&&!admin.includes('class="admin-action light show-quotes"'),"Les commandes affichent le choix du client sans attribution manuelle ni tarifs concurrents.");
+assert(newRequest.includes("annuaire-public.json")&&newRequest.includes("annuaire-ajouts.json")&&newRequest.includes("providerKind:selectedProvider")&&requestPage.includes('id="clientRequestProviderSearch"'),"Le formulaire de commande doit proposer l’annuaire complet, la recherche et le type de fiche.");
 assert(admin.includes('providers:{title:"Prestataires"')&&admin.includes('value="directory">Prestataires référencés en ligne')&&admin.includes('id="providerBreakdown"')&&admin.includes("Partenaire XWELIO SERVICES"),"L’annuaire complet, ses filtres et l’identité XWELIO SERVICES doivent être visibles.");
 assert(admin.includes('id="adminBack"')&&admin.includes('.admin-grid[hidden]{display:none!important}')&&admin.includes("history.back()")&&!admin.includes("Outils de gestion"),"Les pages admin doivent être séparées, avec une flèche de retour et sans raccourcis répétés.");
 assert(admin.includes("clearLegacyRememberedDevice()")&&admin.includes('signIn(verified.token)')&&!admin.includes("restoreDevice();"),"Les sessions admin ne doivent pas contourner la passkey par une restauration silencieuse.");
@@ -18,6 +20,7 @@ assert(!admin.includes('id="admSubtitle"')&&!admin.includes("<h2>Tous les presta
 assert(publicScript.includes("const SLIDE_MS=5000")&&publicScript.includes("await preload(src)")&&publicScript.includes("FADE_MS=1200"),"Le diaporama doit avancer toutes les cinq secondes après préchargement sans écran vide.");
 assert(categoryPage.includes("let currentCity='all'")&&categoryPage.includes("rows.forEach(p=>fragment.append(card(p)))")&&!categoryPage.includes("rows.slice(0,shown)"),"Les pages catégorie doivent afficher toutes les fiches de toutes les villes sans pagination masquée.");
 assert(serviceCatalog.includes("annuaire-public.json")&&serviceCatalog.includes("card.hidden=count===0")&&admin.includes("assets/annuaire-complet.json")&&admin.includes('id="directoryGroups"')&&read("scripts/build-site.mjs").includes("annuaire-complet.json")&&adminDirectory.includes("FROM directory_listings d ORDER BY d.category,d.business_name")&&!adminDirectory.includes("FROM directory_listings d ORDER BY d.category,d.business_name LIMIT"),"Les catégories publiques vides sont masquées et l’annuaire complet est classé par catégorie dans l’administration.");
+assert(worker.includes('submittedProviderKind==="public_reference"')&&!worker.includes("if(match){providerId=match.id")&&!worker.includes('assignedListing=listing.title||"Logement disponible"'),"A customer-selected public directory listing must be preserved without random assignment.");
 for(const route of ["/api/providers","/api/bookings","/api/admin/requests/","accommodationMatch","/api/admin/push/unsubscribe"]) assert(worker.includes(route),"Le Worker ne gère pas "+route);
 assert(worker.includes("/api/partners/requests/")&&partnerRoutes.includes('from "./worker.js"'),"Le Worker partenaire ne partage pas le gestionnaire courant.");
 assert(application.includes('name="rccm"')&&application.includes('name="files"'),"Le formulaire partenaire doit contenir RCCM et pièces jointes.");

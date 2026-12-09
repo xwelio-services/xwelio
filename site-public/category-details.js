@@ -88,9 +88,8 @@
   };
   const bookingService=service==='loisirs'?(leisureBookingCategories[detail]||category):category;
   const recordType=norm(p.record_type);
-  const backendRecord=['partner','directory','accommodation'].includes(recordType);
-  const backendProviderId=backendRecord?(p.id||''):'';
-  link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(backendProviderId)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue)+'&providerCity='+encodeURIComponent(p.city||'')+'&providerDistrict='+encodeURIComponent(p.district||'');
+  const providerKind=['partner','directory','accommodation'].includes(recordType)?recordType:'public_reference';
+  link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(p.id||'')+'&providerKind='+encodeURIComponent(providerKind)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue)+'&providerCity='+encodeURIComponent(p.city||'')+'&providerDistrict='+encodeURIComponent(p.district||'');
   link.textContent=(['hotels','appartements-meubles','loisirs'].includes(service))?'Réserver':'Faire une demande';
   const isPartner=p.record_type==='partner'||Number(p.is_xwelio_partner)===1;
   let visual=photo;
@@ -288,8 +287,11 @@
  };
  const fetchPublic=async()=>{
   let remote=[], accommodations=[], recensement=[];
-  try{const lr=await fetch('assets/annuaire-public.json',{cache:'no-store'});if(lr.ok){const j=await lr.json();recensement=Array.isArray(j)?j:[];}}
-  catch(e){console.warn('Recensement local indisponible',e);}
+   const localResults=await Promise.all([
+    fetch('assets/annuaire-public.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+    fetch('assets/annuaire-ajouts.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])
+   ]);
+   recensement=localResults.flatMap(rows=>Array.isArray(rows)?rows:[]);
   if(service==='appartements-meubles'){
    try{const ar=await fetch('https://xwelio-api.xwelio-services.workers.dev/api/accommodations',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(ar.ok){const ad=await ar.json();accommodations=Array.isArray(ad.accommodations)?ad.accommodations.map(x=>({...x,business_name:x.title,category:'Appartements meublés',record_type:'accommodation'})):[];}}
    catch(e){console.warn('Logements publiés indisponibles',e);}

@@ -3276,3 +3276,5 @@ body.recap-only-page>.footer{flex:0 0 auto!important;margin-top:0!important}
 .service-category-art svg{width:54px;height:54px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .service-catalog-status{grid-column:1/-1;padding:20px;border:1px solid #e3e0d8;background:#fff;color:#596a73;text-align:center}
 @media(max-width:680px){.service-category-art{height:125px}}
+.client-request-provider-search{display:grid;gap:7px;max-width:460px;margin:12px 0;color:#334155;font-weight:600}
+.client-request-provider-search input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #d5dde4;border-radius:10px;background:#fff;font:inherit;font-weight:400}

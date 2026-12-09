@@ -598,22 +598,33 @@ export default {
       const customer=clean(b.name || b.customer_name,160), phone=clean(b.phone,50), category=clean(b.service || b.category,100), detail=clean(b.serviceDetail || b.specialty,160), cityInput=clean(b.city,100), areaInput=clean(b.area || b.district,200), details=clean(b.details || b.description,2500), when=clean(b.when,100);
       let city=cityInput, area=areaInput;
       const chosenId=clean(b.provider,100);
-      if(chosenId&&(!city||!area)){
+      const submittedProviderKind=clean(b.providerKind,40).toLowerCase();
+      const submittedProviderName=clean(b.providerName||b.provider_name,180);
+      const publicReferenceChoice=submittedProviderKind==="public_reference"||(!chosenId&&!!submittedProviderName);
+      if(chosenId&&(!city||!area)&&!publicReferenceChoice){
         // Établissement déjà choisi : la commune/le quartier sont ceux de la fiche.
         const place=await env.DB.prepare("SELECT city,district FROM providers WHERE id=? AND status='approved'").bind(chosenId).first()
           || await env.DB.prepare("SELECT city,district FROM directory_listings WHERE id=? AND is_published=1").bind(chosenId).first()
           || await env.DB.prepare("SELECT city,NULL AS district FROM accommodations WHERE id=? AND is_published=1").bind(chosenId).first().catch(()=>null);
         if(place){city=city||clean(place.city,100);area=area||clean(place.district,200)||"Adresse de l’établissement choisi";}
       }
+      if(publicReferenceChoice&&!area)area="À confirmer";
+      if(publicReferenceChoice&&!submittedProviderName)return json({error:"Le nom de l’établissement choisi est manquant."},400,origin);
       if(!customer||!phone||!category||!city||!area||!details) return json({error:"Veuillez remplir tous les champs obligatoires."},400,origin);
       const requestedDate=clean(b.requestedDate||b.requested_date||b.restaurantDate||b.eventDate||b.checkIn,40),requestedTime=clean(b.requestedTime||b.requested_time||b.restaurantTime||b.eventTime,20);
       if(!validSchedule(requestedDate,requestedTime))return json({error:"La date ou l’heure souhaitée est invalide."},400,origin);
       const requestId=uid(), ref="XW-"+crypto.randomUUID().slice(0,8).toUpperCase(), paymentAccessToken=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
       let providerId=clean(b.provider,100)||null, assignedName="", assignedListing="", requestedDirectoryName="", requestedDirectoryId="";
       let requestedProviderId=providerId,requestedProviderKind="",requestedProviderName="";
+      if(publicReferenceChoice){
+        requestedProviderKind="public_reference";
+        requestedProviderName=submittedProviderName;
+        requestedDirectoryName=submittedProviderName;
+        providerId=null;
+      }
       const extra=[when?`Moment souhaité : ${when}`:"",b.eventDate?`Date : ${clean(b.eventDate,40)}`:"",b.eventTime?`Heure : ${clean(b.eventTime,20)}`:"",b.guestCount?`Nombre de personnes : ${clean(b.guestCount,8)}`:"",b.bookingMode?`Mode : ${clean(b.bookingMode,40)}`:""].filter(Boolean).join("\n");
       let fullDescription=[details,extra].filter(Boolean).join("\n\n").slice(0,2500);
-      if(providerId && norm(category)!==norm("Appartements meublés")){
+      if(!publicReferenceChoice&&providerId && norm(category)!==norm("Appartements meublés")){
         const p=await env.DB.prepare("SELECT id,business_name,full_name,category,city,provider_type,is_available_for_delivery FROM providers WHERE id=? AND status='approved'").bind(providerId).first();
         if(p){
           if(!directoryCategoryMatch(p,category) || !directoryZoneMatch(p,city)) return json({error:"Le prestataire sélectionné ne correspond pas au service ou à la commune demandée."},409,origin);
@@ -632,7 +643,7 @@ export default {
           requestedDirectoryId=listing.id;
           providerId=null; // une fiche publique n'est pas un partenaire affecté
         }
-      } else if(providerId && norm(category)===norm("Appartements meublés")) {
+      } else if(!publicReferenceChoice&&providerId && norm(category)===norm("Appartements meublés")) {
         const accommodation=await env.DB.prepare("SELECT id,title,city FROM accommodations WHERE id=? AND is_published=1 AND is_available=1").bind(providerId).first();
         if(accommodation){
           assignedListing=accommodation.title||"Logement sélectionné";
@@ -649,14 +660,6 @@ export default {
           requestedProviderName=directoryListing.business_name;
           providerId=null;
         }
-      } else if(!providerId && norm(category)!==norm("Appartements meublés")){
-        const match=delivery(category)
-          ? await env.DB.prepare(`SELECT id,business_name,full_name FROM providers WHERE status='approved' AND provider_type='courier' AND is_available_for_delivery=1 AND lower(category)=lower(?) AND lower(city)=lower(?) ORDER BY created_at LIMIT 1`).bind(category,city).first()
-          : await env.DB.prepare(`SELECT id,business_name,full_name FROM providers WHERE status='approved' AND coalesce(provider_type,'professional')<>'courier' AND lower(category)=lower(?) AND lower(city)=lower(?) ORDER BY created_at LIMIT 1`).bind(category,city).first();
-        if(match){providerId=match.id;assignedName=match.business_name||match.full_name||"";}
-      } else if(!providerId && norm(category)===norm("Appartements meublés")){
-        const listing=await env.DB.prepare("SELECT id,title FROM accommodations WHERE is_published=1 AND is_available=1 AND lower(city)=lower(?) ORDER BY created_at LIMIT 1").bind(city).first();
-        if(listing)assignedListing=listing.title||"Logement disponible";
       }
       if(requestedDirectoryName){
         fullDescription=(fullDescription+"\n\nProfessionnel référencé demandé : "+requestedDirectoryName+". Disponibilité à confirmer par XWELIO SERVICES.").slice(0,2500);
@@ -681,7 +684,7 @@ export default {
           await sendTransactionalEmail(env,clientSession?.email||clean(b.email,180),"Votre demande XWELIO SERVICES "+ref,customerHtml);
         }catch(error){console.error("Booking access notification failed",error);}
       }
-      const quotesSent=providerId?0:await autoSendQuotes(env,quoteHelpers,requestId,requestedDirectoryId||null);
+      const quotesSent=requestedProviderKind==="directory"&&requestedDirectoryId?await autoSendQuotes(env,quoteHelpers,requestId,requestedDirectoryId):0;
       let adminLoginLink="";
       if(env.ADMIN_TOKEN&&env.RESEND_API_KEY&&env.RESEND_FROM){
         try{adminLoginLink=await createAdminMagicLink(env,requestId);}
@@ -690,10 +693,10 @@ export default {
       const adminAccess=adminLoginLink
         ? `<p><a href="${adminLoginLink}">Ouvrir l’espace administrateur XWELIO SERVICES</a></p><p>Ce lien personnel ne fonctionne qu’une fois et expire dans 15 minutes. Une confirmation sera demandée après son ouverture.</p>`
         : `<p><a href="https://xwelio.bj/admin.html">Ouvrir l’espace administrateur XWELIO SERVICES</a> (connexion requise).</p>`;
-      const quoteNote=quotesSent?`<p><b>Demande de tarif envoyée automatiquement à ${quotesSent} prestataire(s).</b> Les réponses apparaîtront dans l’espace administrateur.</p>`:`<p><b>Aucun prestataire avec courriel n’a été contacté automatiquement.</b> Envoyez la demande depuis l’espace administrateur.</p>`;
+      const quoteNote=requestedProviderKind==="directory"&&quotesSent?`<p><b>Demande de tarif envoyée à l’établissement choisi par le client.</b></p>`:requestedProviderName?"":quotesSent?`<p><b>Demande de tarif envoyée automatiquement à ${quotesSent} prestataire(s).</b> Les réponses apparaîtront dans l’espace administrateur.</p>`:`<p><b>Aucun prestataire avec courriel n’a été contacté automatiquement.</b> La demande reste en attente de traitement.</p>`;
       const mail=await sendMail(env,`Nouvelle demande client ${ref}`,
-        `<h2>Nouvelle demande XWELIO SERVICES</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO SERVICES (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Prestataire :</b> ${esc(assignedName||assignedListing||"À attribuer")}</p><p><b>Statut :</b> ${esc(assignedName && !providerId ? "Fiche référencée — disponibilité à confirmer" : "Demande à traiter")}</p>${quoteNote}${adminAccess}`);
-      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:assignedName||"Attribution en attente",assignedListing,requestedProvider:requestedProviderName||"",requestedProviderKind:requestedProviderKind||"",assignmentStatus:providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO SERVICES confirmera la disponibilité du professionnel."},201,origin);
+         `<h2>Nouvelle demande XWELIO SERVICES</h2><p><b>Référence :</b> ${esc(ref)}</p><p><b>Client :</b> ${esc(customer)}</p><p><b>Téléphone :</b> ${esc(phone)}</p><p><b>Service :</b> ${esc(category)}</p><p><b>Montant proposé :</b> ${amountXof===null?"À convenir":amountXof.toLocaleString("fr-FR")+" FCFA"}</p><p><b>Commission XWELIO SERVICES (15 %) :</b> ${commissionXof===null?"À calculer après confirmation du montant":commissionXof.toLocaleString("fr-FR")+" FCFA, due après prestation terminée"}</p><p><b>Prestation :</b> ${esc(detail)}</p><p><b>Commune :</b> ${esc(city)}</p><p><b>Quartier :</b> ${esc(area)}</p><p><b>Détails :</b><br>${esc(fullDescription)}</p><p><b>Établissement choisi par le client :</b> ${esc(requestedProviderName||assignedName||assignedListing||"Aucun établissement choisi")}</p><p><b>Statut :</b> ${esc(requestedProviderName?"Choisi par le client — disponibilité à confirmer":"Demande à traiter")}</p>${quoteNote}${adminAccess}`);
+      return json({success:true,id:requestId,reference:ref,payment_access_token:paymentAccessToken,assignedProvider:requestedProviderName||assignedName||assignedListing||"Aucun établissement choisi",assignedListing,requestedProvider:requestedProviderName||"",requestedProviderKind:requestedProviderKind||"",assignmentStatus:requestedProviderName?"selected":providerId?"assigned":(assignedName?"confirmation_required":"pending"),email_sent:mail.sent,message:"Demande enregistrée. XWELIO SERVICES confirmera la disponibilité du professionnel."},201,origin);
     }
 
     if(path==="/api/payments/create" && request.method==="POST"){

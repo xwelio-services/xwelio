@@ -65,8 +65,11 @@
   }
  }
   async function load(){
-   const localResult=await Promise.allSettled([fetch('assets/annuaire-public.json',{cache:'no-store'}).then(r=>r.ok?r.json():[])]);
-   const local=localResult[0].status==='fulfilled'&&Array.isArray(localResult[0].value)?localResult[0].value:[];
+    const localResult=await Promise.allSettled([
+     fetch('assets/annuaire-public.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]),
+     fetch('assets/annuaire-ajouts.json',{cache:'no-store'}).then(r=>r.ok?r.json():[])
+    ]);
+    const local=localResult.flatMap(result=>result.status==='fulfilled'&&Array.isArray(result.value)?result.value:[]);
    if(local.length)render(merge(local),false);
    const remoteResult=await Promise.allSettled([fetch(API,{cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():{providers:[]})]);
    const remote=remoteResult[0].status==='fulfilled'&&Array.isArray(remoteResult[0].value.providers)?remoteResult[0].value.providers:[];
