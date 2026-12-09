@@ -6,12 +6,13 @@
  const service=map[raw]||raw;
  const detail=params.get('detail')||'';
  const provider=params.get('provider')||'';
+  const providerKind=params.get('providerKind')||'';
  const providerName=params.get('providerName')||'';
  const providerAddress=params.get('providerAddress')||'';
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=value||'';};
  const serviceEl=document.getElementById('serviceSelect');
  if(serviceEl){serviceEl.value=service;serviceEl.required=true;}
- set('serviceDetail',detail);set('providerId',provider);set('providerName',providerName);set('providerAddress',providerAddress);
+  set('serviceDetail',detail);set('providerId',provider);set('providerKind',providerKind);set('providerName',providerName);set('providerAddress',providerAddress);
  const label=document.getElementById('prefilledServiceLabel');if(label)label.textContent=[service,detail].filter(Boolean).join(' — ')||'Service non identifié';
  const providerLabel=document.getElementById('prefilledProviderLabel');if(providerLabel)providerLabel.textContent=providerName?'Établissement sélectionné : '+providerName:'';
  // Établissement déjà choisi : sa localisation est reprise automatiquement,

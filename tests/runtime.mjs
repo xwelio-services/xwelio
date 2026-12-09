@@ -62,6 +62,9 @@ await test("guest booking is persisted and returns payment access", async () => 
   const r = await call("/api/bookings", { method: "POST", body: booking });
   assert.equal(r.status, 201, JSON.stringify(r.data)); guest = r.data;
   assert.ok(guest.payment_access_token);
+  assert.equal(guest.assignedProvider,"Aucun établissement choisi");
+  assert.equal(guest.assignmentStatus,"pending");
+  assert.equal(sql.prepare("SELECT provider_id FROM service_requests WHERE id=?").get(guest.id).provider_id,null,"An order without a client choice must not be auto-assigned.");
 });
 await test("client registration and login execute against migrated schema", async () => {
   const r = await call("/api/clients/register", { method: "POST", body: { full_name: "Client Test", email: "client@example.invalid", phone: "0197340000", password: "Example-test-password-42" } });
@@ -113,6 +116,21 @@ await test("client-selected providers persist on the request and admin can confi
   assert.equal(publicChoice.status,"pending");
   const adminList=await call("/api/admin/requests",{token:env.ADMIN_TOKEN});
   assert.equal(adminList.data.requests.find(x=>x.id===directory.data.id).requested_provider_name,"Test Nettoyage");
+  const staticChoice=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,service:"Appartements meublés",category:"Appartements meublés",serviceDetail:"Appartement meublé",provider:"public-reference-stalidor-prestige-cotonou",providerKind:"public_reference",providerName:"STALIDOR PRESTIGE",city:"Cotonou",area:""}});
+  assert.equal(staticChoice.status,201,JSON.stringify(staticChoice.data));
+  const savedStaticChoice=sql.prepare("SELECT provider_id,requested_provider_id,requested_provider_kind,requested_provider_name,status,district FROM service_requests WHERE id=?").get(staticChoice.data.id);
+  assert.equal(savedStaticChoice.provider_id,null,"A public reference must not be treated as a partner account.");
+  assert.equal(savedStaticChoice.requested_provider_id,"public-reference-stalidor-prestige-cotonou");
+  assert.equal(savedStaticChoice.requested_provider_kind,"public_reference");
+  assert.equal(savedStaticChoice.requested_provider_name,"STALIDOR PRESTIGE");
+  assert.equal(savedStaticChoice.status,"pending");
+  assert.equal(savedStaticChoice.district,"À confirmer");
+  assert.equal(staticChoice.data.assignedProvider,"STALIDOR PRESTIGE");
+  assert.equal(staticChoice.data.assignmentStatus,"selected");
+  sql.exec("INSERT INTO providers(id,full_name,business_name,phone,category,specialty,city,status) VALUES('auto-match-target','Pro Test','Ne pas affecter automatiquement','0197340002','Nettoyage','Nettoyage à domicile','Cotonou','approved')");
+  const unchosen=await call("/api/bookings",{method:"POST",body:{...booking,provider:"",providerName:""}});
+  assert.equal(unchosen.status,201,JSON.stringify(unchosen.data));
+  assert.equal(sql.prepare("SELECT provider_id FROM service_requests WHERE id=?").get(unchosen.data.id).provider_id,null,"An available provider must not replace the customer's choice.");
 });
 await test("authenticated booking belongs to the client", async () => {
   assert.ok(client);
@@ -223,6 +241,10 @@ await test("official directory import, private provider quote, photo review and 
  const card=pub.data.providers.find(p=>p.id===listing.id);
  assert.ok(card,"Imported listing appears automatically in its category");
  assert.ok(!("phone" in card)&&!("email" in card),"Phone and e-mail stay private");
+  const beforeUnchosen=messages.length;
+  const unchosen=await call("/api/bookings",{method:"POST",body:{...booking,email:"client-quote@example.invalid"}});
+  assert.equal(unchosen.status,201,JSON.stringify(unchosen.data));
+  assert.equal(messages.slice(beforeUnchosen).some(message=>message.to?.includes("hotel-test@example.invalid")),false,"An order without a client choice must not contact unrelated directory entries.");
  const before=messages.length;
  const order=await call("/api/bookings",{method:"POST",body:{...booking,provider:listing.id,email:"client-quote@example.invalid"}});
  assert.equal(order.status,201,JSON.stringify(order.data));

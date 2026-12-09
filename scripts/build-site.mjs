@@ -40,9 +40,10 @@ const curatedRows=extractArray("const publicListings =").map((row,index)=>({
 }));
 const officialHotels=extractArray("const officialHotelListings =");
 const publicReferences=JSON.parse(fs.readFileSync(path.join(out,"assets/annuaire-public.json"),"utf8"));
+const addedReferences=JSON.parse(fs.readFileSync(path.join(out,"assets/annuaire-ajouts.json"),"utf8"));
 const normalizeDirectory=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const completeDirectory=new Map();
-for(const row of [...publicReferences,...curatedRows,...officialHotels]){
+for(const row of [...publicReferences,...addedReferences,...curatedRows,...officialHotels]){
   const name=row.business_name||row.title||row.full_name,key=normalizeDirectory(name)+"|"+normalizeDirectory(row.city);
   if(name&&!completeDirectory.has(key))completeDirectory.set(key,row);
 }
