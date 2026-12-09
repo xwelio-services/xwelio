@@ -196,7 +196,7 @@ try{
   await phone.goto(base+"/index.html");
   await phone.waitForFunction(()=>{const img=document.querySelector(".heritage-slideshow .heritage-slide.is-active img");return Boolean(img&&img.complete&&img.naturalWidth>0);});
   const slideshow=await phone.evaluate(()=>({background:getComputedStyle(document.querySelector(".heritage-slideshow")).backgroundColor,width:document.querySelector(".heritage-slideshow .heritage-slide.is-active img").naturalWidth}));
-  assert.notEqual(slideshow.background,"rgb(16, 41, 67)","The slideshow must not expose the navy-blue loading background");
+  assert.equal(slideshow.background,"rgb(233, 237, 239)","The slideshow must use the neutral loading background even when a more specific legacy rule exists");
   assert.ok(slideshow.width>0,"The active slideshow photo is loaded");
   await phone.locator(".menu-toggle").click();
   assert.equal(await phone.locator(".menu-toggle").getAttribute("aria-expanded"),"true");
