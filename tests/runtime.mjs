@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import worker from "../worker.js";
 import { database } from "./database.mjs";
+import { base64UrlToBytes, bytesToBase64Url } from "../webauthn.js";
 let count = 0;
 const failures = [];
 async function test(name, run) {
@@ -22,6 +23,8 @@ if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0009_directory_quotes_media.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0010_payment_link_token.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0012_requested_providers.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0013_payment_attempts.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0014_admin_passkeys.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
@@ -33,6 +36,25 @@ async function call(path, { method = "GET", body, token, raw } = {}) {
   }), env);
   const data = await r.json();
   return { status: r.status, data, headers: r.headers };
+}
+function cborHead(major,length){
+  if(length<24)return Uint8Array.of((major<<5)|length);
+  if(length<256)return Uint8Array.of((major<<5)|24,length);
+  if(length<65536)return Uint8Array.of((major<<5)|25,length>>8,length&255);
+  throw new Error("Test CBOR value too long");
+}
+function cborEncode(value){
+  if(value instanceof Uint8Array)return concatBytes(cborHead(2,value.length),value);
+  if(typeof value==="string"){const bytes=new TextEncoder().encode(value);return concatBytes(cborHead(3,bytes.length),bytes);}
+  if(typeof value==="number")return value>=0?cborHead(0,value):cborHead(1,-1-value);
+  if(value instanceof Map){const items=[cborHead(5,value.size)];for(const [key,item] of value){items.push(cborEncode(key),cborEncode(item));}return concatBytes(...items);}
+  if(Array.isArray(value))return concatBytes(cborHead(4,value.length),...value.map(cborEncode));
+  throw new Error("Unsupported test CBOR value");
+}
+function concatBytes(...parts){const size=parts.reduce((n,p)=>n+p.length,0),out=new Uint8Array(size);let offset=0;for(const part of parts){out.set(part,offset);offset+=part.length;}return out;}
+function derEncodeEcdsa(raw){
+  const integer=value=>{let bytes=[...value];while(bytes.length>1&&bytes[0]===0&&(bytes[1]&0x80)===0)bytes.shift();if(bytes[0]&0x80)bytes.unshift(0);return[2,bytes.length,...bytes];};
+  const body=[...integer(raw.slice(0,32)),...integer(raw.slice(32,64))];return Uint8Array.from([0x30,body.length,...body]);
 }
 const booking = { name: "Client Test", phone: "0197340000", service: "Nettoyage", city: "Cotonou", area: "Test", details: "Test isolé", amount_xof: 10000 };
 let guest, client;
@@ -104,6 +126,44 @@ await test("authenticated booking belongs to the client", async () => {
 });
 await test("admin API refuses unauthenticated access", async () => {
   assert.equal((await call("/api/admin/requests")).status, 401);
+});
+await test("admin passkeys enforce origin, user verification, one-use challenges and sessions",async()=>{
+  const generated=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const jwk=await crypto.subtle.exportKey("jwk",generated.publicKey),credentialId=bytesToBase64Url(Uint8Array.from([14,25,36,47,58,69,70,81,92,103,114,125]));
+  const registration=await call("/api/admin/passkeys/register/options",{method:"POST",token:env.ADMIN_TOKEN,body:{}});
+  assert.equal(registration.status,200,JSON.stringify(registration.data));
+  const rpHash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("xwelio.bj")));
+  const cose=new Map([[1,2],[3,-7],[-1,1],[-2,base64UrlToBytes(jwk.x)],[-3,base64UrlToBytes(jwk.y)]]);
+  const coseBytes=cborEncode(cose),credentialBytes=base64UrlToBytes(credentialId),attAuthData=concatBytes(rpHash,Uint8Array.of(0x45,0,0,0,0),new Uint8Array(16),Uint8Array.of(credentialBytes.length>>8,credentialBytes.length&255),credentialBytes,coseBytes);
+  const regClient=bytesToBase64Url(new TextEncoder().encode(JSON.stringify({type:"webauthn.create",challenge:registration.data.publicKey.challenge,origin:"https://xwelio.bj",crossOrigin:false})));
+  const attestationObject=bytesToBase64Url(cborEncode(new Map([["fmt","none"],["authData",attAuthData],["attStmt",new Map()]])));
+  const saved=await call("/api/admin/passkeys/register/verify",{method:"POST",token:env.ADMIN_TOKEN,body:{label:"iPhone — Face ID",credential:{id:credentialId,rawId:credentialId,type:"public-key",response:{clientDataJSON:regClient,attestationObject}}}});
+  assert.equal(saved.status,201,JSON.stringify(saved.data));
+  const passkeyAvailability=await call("/api/admin/passkeys/status");
+  assert.equal(passkeyAvailability.data.available,true,JSON.stringify(passkeyAvailability));
+
+  async function makeAssertion(challenge,origin="https://xwelio.bj"){
+    const authData=concatBytes(rpHash,Uint8Array.of(0x05,0,0,0,1));
+    const clientData=new TextEncoder().encode(JSON.stringify({type:"webauthn.get",challenge,origin,crossOrigin:false}));
+    const clientHash=new Uint8Array(await crypto.subtle.digest("SHA-256",clientData)),signed=concatBytes(authData,clientHash);
+    const signature=new Uint8Array(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},generated.privateKey,signed));
+    return{clientDataJSON:bytesToBase64Url(clientData),authenticatorData:bytesToBase64Url(authData),signature:bytesToBase64Url(derEncodeEcdsa(signature))};
+  }
+  const invalidOptions=await call("/api/admin/passkeys/login/options",{method:"POST",body:{}});
+  const invalidAssertion=await makeAssertion(invalidOptions.data.publicKey.challenge,"https://attacker.invalid");
+  const invalid=await call("/api/admin/passkeys/login/verify",{method:"POST",body:{credential:{id:credentialId,rawId:credentialId,type:"public-key",response:invalidAssertion}}});
+  assert.equal(invalid.status,401,"A credential assertion from another origin is rejected");
+  const loginOptions=await call("/api/admin/passkeys/login/options",{method:"POST",body:{}});
+  const assertion=await makeAssertion(loginOptions.data.publicKey.challenge);
+  const login=await call("/api/admin/passkeys/login/verify",{method:"POST",body:{credential:{id:credentialId,rawId:credentialId,type:"public-key",response:assertion}}});
+  assert.equal(login.status,200,JSON.stringify(login.data));
+  assert.equal((await call("/api/admin/providers",{token:login.data.token})).status,200,"The passkey-created session opens the administration");
+  const repeated=await call("/api/admin/passkeys/login/verify",{method:"POST",body:{credential:{id:credentialId,rawId:credentialId,type:"public-key",response:assertion}}});
+  assert.equal(repeated.status,401,"A WebAuthn challenge cannot be reused");
+  const listed=await call("/api/admin/passkeys",{token:env.ADMIN_TOKEN});
+  assert.equal(listed.data.passkeys.length,1);
+  assert.equal((await call("/api/admin/passkeys/"+listed.data.passkeys[0].id,{method:"DELETE"})).status,401);
+  assert.equal((await call("/api/admin/passkeys/"+listed.data.passkeys[0].id,{method:"DELETE",token:env.ADMIN_TOKEN})).status,200);
 });
 await test("invalid amounts cannot become a different amount", async () => {
   for (const amount of ["-100", "100.50", "abc100"]) {
@@ -300,8 +360,8 @@ await test("every transactional email has readable text, working action links an
  const price=await call("/api/admin/requests/"+requested.data.id+"/confirm-price",{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:14500}});
  assert.equal(price.status,200);assert.equal(price.data.customer_email_sent,true);
  const priceMail=messages.findLast(m=>m.subject.startsWith("Votre tarif XWELIO SERVICES est confirmé"));
- const linkToken=priceMail.html.match(/paiement\.html\?request_id=[^&"]+&amp;access_token=([a-f0-9]{64})|paiement\.html\?request_id=[^&"]+&access_token=([a-f0-9]{64})/);
- assert.ok(linkToken,"The price email contains a personal payment link");
+  const linkToken=priceMail.html.match(/demande-confirmee\.html\?request_id=[^&"]+&amp;access_token=([a-f0-9]{64})|demande-confirmee\.html\?request_id=[^&"]+&access_token=([a-f0-9]{64})/);
+  assert.ok(linkToken,"The price email contains a personal status link before payment");
  const viaLink=await call("/api/payments/status?request_id="+requested.data.id,{token:linkToken[1]||linkToken[2]});
  assert.equal(viaLink.status,200,"The e-mailed payment link opens the payment page without login");
  assert.equal((await call("/api/clients/password-reset/request",{method:"POST",body:{email:"emailpayload@example.invalid"}})).status,200);
@@ -364,7 +424,7 @@ await test("FedaPay sandbox checkout preserves Benin prefix and verifies real pr
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:15000}});
-  let transactions=0;
+  let transactions=0,status="pending";
   globalThis.fetch=async(url,options={})=>{
     assert.ok(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions"));
     if(String(url).endsWith("/token"))return Response.json({token:"test-checkout-token",url:"https://sandbox-checkout.fedapay.com/test"});
@@ -373,16 +433,44 @@ await test("FedaPay sandbox checkout preserves Benin prefix and verifies real pr
       assert.equal(data.customer.phone_number.number,"+2290197340000");
       return Response.json({"v1/transaction":{id:12345}});
     }
-    return Response.json({"v1/transaction":{id:12345,amount:15000,currency:{iso:"XOF"},status:"approved"}});
+    return Response.json({"v1/transaction":{id:12345,amount:15000,currency:{iso:"XOF"},status}});
   };
   const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
   assert.equal(checkout.status,200,JSON.stringify(checkout.data));
   assert.equal(checkout.data.payment_url,"https://sandbox-checkout.fedapay.com/test");
   assert.equal((await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:20000}})).status,409);
+  status="pending";
   const resumed=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
   assert.equal(resumed.status,200);assert.equal(transactions,1);
-  const status=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
-  assert.equal(status.status,200);assert.equal(status.data.payment_status,"paid");
+  status="approved";
+  const statusRes=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(statusRes.status,200);assert.equal(statusRes.data.payment_status,"paid");
+});
+await test("declined payment can be retried and pending payment never creates a duplicate transaction",async()=>{
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  let created=0,pushes=0;const statuses=new Map();
+  globalThis.fetch=async(url,options={})=>{
+    url=String(url);
+    if(url.endsWith("/token"))return Response.json({token:"retry-token-"+created,url:"https://sandbox-checkout.fedapay.com/retry"});
+    if(url.endsWith("/mtn_open")){pushes++;return Response.json({message:"ok"});}
+    if(options.method==="POST"&&url.endsWith("/transactions")){created++;const id="retry-"+created;statuses.set(id,"pending");return Response.json({"v1/transaction":{id}});}
+    if(options.method!=="POST"&&url.includes("/transactions/")){
+      const id=url.split("/").at(-1);return Response.json({"v1/transaction":{id,amount:12000,currency:{iso:"XOF"},status:statuses.get(id)||"pending"}});
+    }
+    throw Error("Unexpected FedaPay call "+url);
+  };
+  const first=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  assert.equal(first.status,200);assert.equal(created,1);assert.equal(pushes,1);
+  statuses.set("retry-1","declined");
+  const checked=await call(`/api/payments/status?request_id=${r.data.id}`,{token:r.data.payment_access_token});
+  assert.equal(checked.data.payment_status,"declined");
+  const second=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  assert.equal(second.status,200,JSON.stringify(second.data));assert.equal(created,2);assert.equal(pushes,2);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM payment_attempts WHERE service_request_id=?").get(r.data.id).n,2);
+  const resend=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  assert.equal(resend.status,200);assert.equal(created,2,"A pending attempt is reused, not duplicated");assert.equal(pushes,3);
 });
 await test("FedaPay creation rejection explains provider reason without leaving a 4xx lock",async()=>{
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";

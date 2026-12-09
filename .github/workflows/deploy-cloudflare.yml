@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       confirm_admin_migration:
-        description: "Confirm D1 migrations for admin login, directory, payment links and push notifications"
+        description: "Confirm D1 migrations for admin login, providers, payment attempts, push notifications and Face ID passkeys"
         type: boolean
         required: true
         default: false
@@ -74,6 +74,10 @@ jobs:
           else
             npx wrangler d1 execute xwelio-db --remote --file migrations/0012_requested_providers.sql --yes
           fi
+      - name: Apply additive payment-attempt and admin-passkey tables
+        run: |
+          npx wrangler d1 execute xwelio-db --remote --file migrations/0013_payment_attempts.sql --yes
+          npx wrangler d1 execute xwelio-db --remote --file migrations/0014_admin_passkeys.sql --yes
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch
