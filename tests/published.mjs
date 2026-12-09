@@ -72,6 +72,7 @@ const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
 let fedapayCreates=0;
+let adminPaymentStatus="pending";
 globalThis.fetch=async(url,options={})=>{
  if(String(url)==="https://api.resend.com/emails"){
   outboundEmails.push(JSON.parse(options.body));
@@ -87,7 +88,10 @@ globalThis.fetch=async(url,options={})=>{
    return Response.json({"v1/transaction":{id:"browser-fake-transaction"}});
   }
   if(String(url).endsWith("/transactions/browser-fake-transaction")){
-   return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency:{iso:"XOF"},status:"approved"}});
+    return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency_id:952,status:"approved"}});
+   }
+   if(String(url).endsWith("/transactions/admin-check-transaction")){
+    return Response.json({"v1/transaction":{id:"admin-check-transaction",amount:18000,currency_id:952,status:adminPaymentStatus}});
   }
  }
  throw Error("Unexpected external request in the isolated browser test: "+url);
@@ -110,6 +114,7 @@ const base="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.XWELIO_CHROMIUM_PATH?{executablePath:process.env.XWELIO_CHROMIUM_PATH}:{}),args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 const errors=[];
 let adminTestMailCalls=0;
+const adminLogoutResponses=[];
 async function context(viewport){
  const ctx=await browser.newContext({viewport});ctx.setDefaultTimeout(20000);ctx.setDefaultNavigationTimeout(60000);
  await ctx.route("**/*",async route=>{
@@ -122,7 +127,8 @@ async function context(viewport){
     if(url.pathname==="/api/providers"&&url.searchParams.get("category")==="Nettoyage"&&url.searchParams.get("city")==="Cotonou"){
      await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({providers:[{id:"client-selected-test",business_name:"Prestataire Démo",category:"Nettoyage",specialty:"Nettoyage à domicile",city:"Cotonou",district:"Fidjrossè",availability:"Disponible",record_type:"partner"}]})});return;
     }
-   const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
+    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:r.headers(),body:r.postDataBuffer()||undefined}),env);
+    if(url.pathname==="/api/admin/session/logout")adminLogoutResponses.push({status:response.status,primaryToken:r.headers()["authorization"]==="Bearer "+env.ADMIN_TOKEN});
    await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),"Access-Control-Allow-Origin":base},body:Buffer.from(await response.arrayBuffer())});return;
   }
    if(url.hostname==="sandbox-checkout.fedapay.com"){
@@ -289,7 +295,10 @@ try{
  assert.equal(media.size,1);
  assert.ok(adminPushCalls>pushCountBeforeApplication,"A new multipart partner application triggers an admin push notification");
  console.log("PASS published browser: actual partner application form, attachment storage and confirmation page");
- await phone.goto(base+"/admin.html");
+  const adminDetails=["Mode de location * : 24h","Date d'arrivée : 2026-12-10","Date de départ * : 2026-12-27","Nombre de personnes * : 3","Petite description (facultatif) : Trois chambres salon.","","Établissement demandé : STALIDOR PRESTIGE","Adresse de l’établissement : Cotonou","","Moment souhaité : 2026-12-10","Mode : 24h","","Professionnel référencé demandé : STALIDOR PRESTIGE. Disponibilité à confirmer par XWELIO SERVICES."].join("\n");
+  sql.prepare("UPDATE service_requests SET category='Appartements meublés',specialty='Appartements Meublés',city='Cotonou',district='Cotonou',description=?,requested_provider_name='STALIDOR PRESTIGE',status='pending',payment_status='pending',final_payment_amount_xof=18000,fedapay_transaction_id='admin-check-transaction',payment_method='mtn' WHERE id=?").run(adminDetails,request.id);
+  sql.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").run("admin-payment-attempt",request.id,"admin-check-transaction",18000,"mtn");
+  await phone.goto(base+"/admin.html");
   assert.equal(await phone.locator("header .main-nav").count(),0,"The admin has no public-site navigation");
   assert.equal(await phone.locator("footer").count(),0,"The admin has no public-site footer");
  await phone.locator("#token").fill(env.ADMIN_TOKEN);await phone.locator("#connect").click();
@@ -299,6 +308,23 @@ try{
    assert.equal((await phone.locator("#tabRequests th").nth(5).innerText()).trim(),"Établissement choisi");
    assert.equal(await phone.locator("#requests .assign").count(),0,"The admin cannot manually assign a different provider.");
    assert.equal(await phone.locator("#requests .show-quotes").count(),0,"The request list only shows the establishment chosen by the customer.");
+    const adminRequestRow=phone.locator(`#requests tr[data-request-id="${request.id}"]`);
+    await adminRequestRow.waitFor();
+    assert.equal((await adminRequestRow.locator("td").nth(1).innerText()).trim(),"Appartements meublés","Equivalent category and specialty titles are not repeated");
+    assert.equal((await adminRequestRow.locator("td").nth(2).innerText()).trim(),"Cotonou","The same city/district is shown once");
+    const cleanDetails=await adminRequestRow.locator("td").nth(3).innerText();
+    assert.equal((cleanDetails.match(/24h/g)||[]).length,1,"Duplicate field values are shown once");
+    assert.equal((cleanDetails.match(/2026-12-10/g)||[]).length,1,"Duplicate dates are shown once");
+    assert.doesNotMatch(cleanDetails,/Établissement demandé|Professionnel référencé demandé/,"System-generated provider instructions are not repeated in customer details");
+    assert.equal((await adminRequestRow.locator("td").nth(5).innerText()).match(/STALIDOR PRESTIGE/g)?.length,1,"The customer-selected establishment is shown once");
+    await adminRequestRow.locator(".verify-payment").click();
+    await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("toujours en attente"));
+    assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(request.id).payment_status,"pending","An unapproved payment is never marked paid");
+    adminPaymentStatus="approved";
+    await adminRequestRow.locator(".verify-payment").click();
+    await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("Paiement confirmé par FedaPay"));
+    assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(request.id).payment_status,"paid","A verified approved payment updates the admin request");
+    assert.equal(await adminRequestRow.locator(".verify-payment").count(),0,"The payment verification action disappears after confirmed settlement");
    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
   await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(await phone.locator("#admTitle").innerText(),"Réglages");
@@ -351,7 +377,8 @@ try{
   await magicPage.locator("#installApp").waitFor({state:"hidden"});
   await magicPage.locator("#logout").click();
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});
-  assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions WHERE revoked_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the email session in D1");
+   assert.ok(adminLogoutResponses.some(result=>result.status===200&&!result.primaryToken),"Admin email-session logout reaches the authenticated revoke endpoint");
+   assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions ORDER BY rowid DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the newest email session in D1");
    await magicPage.reload();
    await magicPage.locator("#tokenLogin").waitFor({state:"visible"});
    assert.equal(await magicPage.locator("#dashboard").isVisible(),false,"Reloading the admin requires a fresh authentication");

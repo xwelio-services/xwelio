@@ -386,8 +386,8 @@ await test("every transactional email has readable text, working action links an
  const price=await call("/api/admin/requests/"+requested.data.id+"/confirm-price",{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:14500}});
  assert.equal(price.status,200);assert.equal(price.data.customer_email_sent,true);
  const priceMail=messages.findLast(m=>m.subject.startsWith("Votre tarif XWELIO SERVICES est confirmé"));
-  const linkToken=priceMail.html.match(/demande-confirmee\.html\?request_id=[^&"]+&amp;access_token=([a-f0-9]{64})|demande-confirmee\.html\?request_id=[^&"]+&access_token=([a-f0-9]{64})/);
-  assert.ok(linkToken,"The price email contains a personal status link before payment");
+   const linkToken=priceMail.html.match(/paiement\.html\?request_id=[^&"]+&amp;access_token=([a-f0-9]{64})|paiement\.html\?request_id=[^&"]+&access_token=([a-f0-9]{64})/);
+   assert.ok(linkToken,"The confirmed-price email links directly to secure payment");
  const viaLink=await call("/api/payments/status?request_id="+requested.data.id,{token:linkToken[1]||linkToken[2]});
  assert.equal(viaLink.status,200,"The e-mailed payment link opens the payment page without login");
  assert.equal((await call("/api/clients/password-reset/request",{method:"POST",body:{email:"emailpayload@example.invalid"}})).status,200);
@@ -445,7 +445,7 @@ await test("notification failure never rolls back an already persisted registrat
   const result=await call("/api/clients/register",{method:"POST",body:{full_name:"Second Test",email:"second@example.invalid",phone:"0197340000",password:"Test-password-45678"}});
   assert.equal(result.status,201);assert.equal(result.data.welcome_email_sent,false);
 });
-await test("FedaPay sandbox checkout preserves Benin prefix and verifies real provider result",async()=>{
+await test("FedaPay sandbox checkout uses the Benin phone format and numeric XOF currency",async()=>{
   delete env.RESEND_API_KEY;
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
@@ -456,10 +456,11 @@ await test("FedaPay sandbox checkout preserves Benin prefix and verifies real pr
     if(String(url).endsWith("/token"))return Response.json({token:"test-checkout-token",url:"https://sandbox-checkout.fedapay.com/test"});
     if(options.method==="POST"){
       transactions++;const data=JSON.parse(options.body);assert.equal(data.amount,15000);
-      assert.equal(data.customer.phone_number.number,"+2290197340000");
+      assert.equal(data.customer.phone_number.number,"0197340000");
+      assert.equal(data.customer.phone_number.country,"BJ");
       return Response.json({"v1/transaction":{id:12345}});
     }
-    return Response.json({"v1/transaction":{id:12345,amount:15000,currency:{iso:"XOF"},status}});
+    return Response.json({"v1/transaction":{id:12345,amount:15000,currency_id:952,status}});
   };
   const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
   assert.equal(checkout.status,200,JSON.stringify(checkout.data));
@@ -480,10 +481,10 @@ await test("declined payment can be retried and pending payment never creates a 
   globalThis.fetch=async(url,options={})=>{
     url=String(url);
     if(url.endsWith("/token"))return Response.json({token:"retry-token-"+created,url:"https://sandbox-checkout.fedapay.com/retry"});
-    if(url.endsWith("/mtn_open")){pushes++;return Response.json({message:"ok"});}
+    if(url.endsWith("/mtn")){pushes++;return Response.json({message:"ok"});}
     if(options.method==="POST"&&url.endsWith("/transactions")){created++;const id="retry-"+created;statuses.set(id,"pending");return Response.json({"v1/transaction":{id}});}
     if(options.method!=="POST"&&url.includes("/transactions/")){
-      const id=url.split("/").at(-1);return Response.json({"v1/transaction":{id,amount:12000,currency:{iso:"XOF"},status:statuses.get(id)||"pending"}});
+      const id=url.split("/").at(-1);return Response.json({"v1/transaction":{id,amount:12000,currency_id:952,status:statuses.get(id)||"pending"}});
     }
     throw Error("Unexpected FedaPay call "+url);
   };
@@ -492,10 +493,10 @@ await test("declined payment can be retried and pending payment never creates a 
   statuses.set("retry-1","declined");
   const checked=await call(`/api/payments/status?request_id=${r.data.id}`,{token:r.data.payment_access_token});
   assert.equal(checked.data.payment_status,"declined");
-  const second=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  const second=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(second.status,200,JSON.stringify(second.data));assert.equal(created,2);assert.equal(pushes,2);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM payment_attempts WHERE service_request_id=?").get(r.data.id).n,2);
-  const resend=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  const resend=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(resend.status,200);assert.equal(created,2,"A pending attempt is reused, not duplicated");assert.equal(pushes,3);
 });
 await test("FedaPay creation rejection explains provider reason without leaving a 4xx lock",async()=>{
@@ -521,15 +522,15 @@ await test("Mobile Money payment is requested from the XWELIO SERVICES page with
   globalThis.fetch=async(url,options={})=>{
     url=String(url);
     if(url.endsWith("/token"))return Response.json({token:"push-token",url:"https://sandbox-checkout.fedapay.com/x"});
-    if(url.endsWith("/mtn_open")){pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
-    if(options.method==="POST")return Response.json({"v1/transaction":{id:777}});
-    return Response.json({"v1/transaction":{id:777,amount:12000,currency:{iso:"XOF"},status:"pending"}});
+    if(url.endsWith("/mtn")){pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
+    if(options.method==="POST"){const body=JSON.parse(options.body);assert.equal(body.mode,"mtn");assert.equal(body.customer.phone_number.number,"0197340000");return Response.json({"v1/transaction":{id:777}});}
+    return Response.json({"v1/transaction":{id:777,amount:12000,currency_id:952,status:"pending"}});
   };
   const bad=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"orange",phone:"0197340000"}});
   assert.equal(bad.status,400);
-  const res=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"+2290197340001"}});
+  const res=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"+2290197340001"}});
   assert.equal(res.status,200,JSON.stringify(res.data));assert.equal(res.data.mode,"mobile_push");
-  assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"+2290197340001");
+  assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"0197340001");assert.equal(pushed.phone_number.country,"BJ");
   assert.ok(!res.data.payment_url,"No external page is needed for Mobile Money");
 });
 await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
@@ -537,7 +538,10 @@ await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:17000}});
   sql.prepare("UPDATE service_requests SET fedapay_transaction_id='test-other',payment_status='pending' WHERE id=?").run(r.data.id);
   globalThis.fetch=async()=>Response.json({"v1/transaction":{id:"test-other",amount:1,currency:{iso:"XOF"},status:"approved"}});
-  assert.equal((await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token})).status,409);
+  const mismatch=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(mismatch.status,409);
+  assert.equal(mismatch.data.reference,r.data.reference,"A payment mismatch shows the human request reference, not the internal UUID");
+  assert.equal(mismatch.data.final_amount_xof,17000);
   assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"pending");
 });
 await test("published profile saves address without changing account ownership or email",async()=>{

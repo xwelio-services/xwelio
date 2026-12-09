@@ -151,4 +151,7 @@ ne jamais modifier un tarif lié à une transaction déjà créée.
 
 Le rapprochement est déclenché par la page de paiement, via l’API serveur
 FedaPay. Il n’existe pas de webhook de règlement autonome dans cette version :
-un retour abandonné doit être rapproché en ouvrant le suivi de la demande.
+un retour abandonné doit être rapproché en ouvrant le suivi de la demande ou en
+utilisant « Vérifier le paiement » dans l’espace administrateur. Seul un statut
+FedaPay approuvé, avec identifiant, montant et devise conformes, marque la demande
+comme payée et déclenche la notification administrateur.
