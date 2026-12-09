@@ -117,7 +117,7 @@
 <form class="pay-form" id="payForm" hidden novalidate>
 <fieldset class="method-list">
 <legend>Moyen de paiement</legend>
-<div class="method"><input type="radio" name="method" id="methodMtn" value="mtn_open" checked><label for="methodMtn"><span class="op-badge op-mtn" aria-hidden="true">MTN</span>MTN MoMo<small>Mobile Money</small></label></div>
+<div class="method"><input type="radio" name="method" id="methodMtn" value="mtn" checked><label for="methodMtn"><span class="op-badge op-mtn" aria-hidden="true">MTN</span>MTN MoMo<small>Mobile Money</small></label></div>
 <div class="method"><input type="radio" name="method" id="methodMoov" value="moov"><label for="methodMoov"><span class="op-badge op-moov" aria-hidden="true">MOOV</span>Moov Money<small>Mobile Money</small></label></div>
 <div class="method"><input type="radio" name="method" id="methodCard" value="card"><label for="methodCard"><span class="op-badge op-card" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Carte bancaire<small>Visa · Mastercard</small></label></div>
 </fieldset>
@@ -171,7 +171,7 @@
  if(!requestId){show("Demande introuvable","Ouvrez le lien de paiement reçu par e-mail ou depuis votre espace client.","err");check.hidden=true;return;}
  const normalizePhone=v=>{let p=String(v||"").replace(/[^0-9+]/g,"");if(p.startsWith("00229"))p=p.slice(5);else if(p.startsWith("+229"))p=p.slice(4);else if(p.startsWith("229")&&p.length===13)p=p.slice(3);return p;};
  if(phoneInput&&d.phone)phoneInput.value=normalizePhone(d.phone).replace(/(\d{2})(?=\d)/g,"$1 ").trim();
- const method=()=>form.querySelector('input[name="method"]:checked')?.value||"mtn_open";
+  const method=()=>form.querySelector('input[name="method"]:checked')?.value||"mtn";
  const syncMethod=()=>{const card=method()==="card";$("phoneField").hidden=card;$("cardNote").hidden=!card;};
  form.addEventListener("change",syncMethod);syncMethod();
  let pollTimer=null,pollUntil=0,checkoutWindow=null,amountXof=0,lastStatus="";
@@ -187,7 +187,7 @@
  async function refresh(silent=false){
   try{
    const r=await fetch(API+"/api/payments/status?request_id="+encodeURIComponent(requestId),{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});
-    const j=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(j.error||"Erreur de vérification");error.status=r.status;error.code=j.code;throw error;}
+     const j=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(j.error||"Erreur de vérification");error.status=r.status;error.code=j.code;error.payload=j;throw error;}
    lastStatus=j.payment_status;
      if(j.reference&&!d.reference){d.reference=j.reference;$("paymentReference").textContent=j.reference;}
    amountXof=Number(j.final_amount_xof)||0;
@@ -211,6 +211,8 @@
    else{steps("price");show("En attente de confirmation","XWELIO SERVICES vérifie la disponibilité avec le prestataire et vous communique le tarif définitif. Aucun paiement n’est demandé avant cette confirmation.","info");}
    }catch(e){
     if(e.status===409){
+      if(e.payload?.reference){d.reference=e.payload.reference;$("paymentReference").textContent=e.payload.reference;}
+      if(Number(e.payload?.final_amount_xof)>0){amountXof=Number(e.payload.final_amount_xof);$("payAmount").textContent=fcfa(amountXof);$("payAmountCard").hidden=false;}
      stopPolling();form.hidden=true;showPaymentSupport();show("Paiement à vérifier","Le statut ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérifier cette transaction.","err");
     }else if(e.status===502||e.status===503){
      showPaymentSupport();if(!silent)show("Vérification momentanément indisponible","Le paiement n’est pas confirmé. N’effectuez pas un second paiement avant la vérification ; réessayez plus tard ou contactez le support.","warn");
