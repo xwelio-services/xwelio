@@ -536,6 +536,24 @@ await test("Mobile Money payment is requested from the XWELIO SERVICES page with
   assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"0197340001");assert.equal(pushed.phone_number.country,"BJ");
   assert.ok(!res.data.payment_url,"No external page is needed for Mobile Money");
 });
+await test("Moov selection reaches the Moov push endpoint and is stored as Moov",async()=>{
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  let createdMode="",pushEndpoint="",pushBody=null;
+  globalThis.fetch=async(url,options={})=>{
+    url=String(url);
+    if(url.endsWith("/token"))return Response.json({token:"moov-push-token",url:"https://sandbox-checkout.fedapay.com/moov"});
+    if(url.endsWith("/moov")){pushEndpoint="/moov";pushBody=JSON.parse(options.body);return Response.json({message:"ok"});}
+    if(options.method==="POST"){const body=JSON.parse(options.body);createdMode=body.mode;return Response.json({"v1/transaction":{id:"moov-transaction"}});}
+    return Response.json({"v1/transaction":{id:"moov-transaction",amount:12000,currency_id:17,status:"pending"}});
+  };
+  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"moov",phone:"+2290197340001"}});
+  assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.mode,"mobile_push");
+  assert.equal(createdMode,"moov");assert.equal(pushEndpoint,"/moov");
+  assert.equal(pushBody.phone_number.number,"0197340001");assert.equal(pushBody.phone_number.country,"BJ");
+  assert.equal(sql.prepare("SELECT payment_method FROM service_requests WHERE id=?").get(r.data.id).payment_method,"moov");
+});
 await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   const r=await call("/api/bookings",{method:"POST",body:booking});
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:17000}});
