@@ -116,6 +116,7 @@ try{
     INSERT INTO accommodations(id,title,city,is_available,is_published)
     VALUES('browser-accommodation','Logement Démo','Cotonou',1,0);`);
   await page.goto(base+"/admin.html?view=providers",{waitUntil:"domcontentloaded"});
+  await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
   for(const id of ["browser-provider","browser-pending-app","browser-directory","browser-accommodation"])
     await page.locator(`#providers tr[data-id="${id}"]`).waitFor();
@@ -133,6 +134,7 @@ try{
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,"Provider directory fits the iPhone viewport");
   await page.goto(base+"/admin.html?view=settings",{waitUntil:"domcontentloaded"});
+  await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
   await page.locator("#exportProviders").waitFor();
   const [providerExport]=await Promise.all([page.waitForEvent("download"),page.locator("#exportProviders").click()]);
