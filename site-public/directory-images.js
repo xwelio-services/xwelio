@@ -8,11 +8,8 @@
  };
  const uniqueLabels=values=>{
   const seen=new Set();
-  return values.map(value=>String(value||"").trim()).filter(value=>{
-   const key=labelKey(value);
-   if(!key||seen.has(key))return false;
-   seen.add(key);return true;
-  });
+  const entries=values.map(value=>({value:String(value||"").trim(),key:labelKey(value)})).filter(entry=>{if(!entry.key||seen.has(entry.key))return false;seen.add(entry.key);return true;});
+  return entries.filter((entry,index)=>!entries.some((other,otherIndex)=>otherIndex!==index&&other.key.length>entry.key.length&&(" "+other.key+" ").includes(" "+entry.key+" "))).map(entry=>entry.value);
  };
  const photos={
   "appartements meubles":"assets/slides/hotel-plage-benin.jpg",
