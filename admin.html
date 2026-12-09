@@ -175,18 +175,21 @@
 <section id="dashboard" class="hidden">
 <div class="admin-grid" id="adminHomeGrid">
 <button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg></span><span>Demandes à traiter<strong id="requestCount">0</strong></span></button>
-<button class="admin-kpi" type="button" data-go="tabRequests"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Paiements reçus<strong id="paidCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabPayments"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Paiements reçus<strong id="paidCount">0</strong></span></button>
 <button class="admin-kpi" type="button" data-go="tabApplications"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><span>Candidatures en attente<strong id="pendingCount">0</strong></span></button>
-<button class="admin-kpi" type="button" data-go="tabProviders"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Prestataires référencés<strong id="providerCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabProviders"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Partenaires XWELIO<strong id="providerCount">0</strong></span></button>
+<button class="admin-kpi" type="button" data-go="tabAccommodations"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V8m18 12V8M3 15h18M6 15v5m12-5v5M3 11a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3v3M12 12a3 3 0 0 1 3-3h4a2 2 0 0 1 2 2"/></svg></span><span>Logements<strong id="accommodationCount">0</strong></span></button>
 </div>
 <div class="notify-banner" id="notifyBanner" hidden><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> <b>Recevez chaque nouvelle demande sur ce téléphone.</b></span><button class="adm-btn gold" id="enablePushBanner" type="button">Activer les notifications</button></div>
 <div class="adm-bar"><p class="admin-msg" id="message" role="status" aria-live="polite"></p><button class="adm-btn light" id="logout" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Déconnexion</button></div>
 
 <nav class="adm-tabs" role="tablist" aria-label="Sections de l’administration">
 <button role="tab" aria-selected="true" data-tab="tabRequests"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg>Demandes <span class="count" id="cRequests">0</span></button>
+<button role="tab" aria-selected="false" data-tab="tabPayments"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Paiements reçus <span class="count" id="cPayments">0</span></button>
 <button role="tab" aria-selected="false" data-tab="tabApplications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>Candidatures <span class="count" id="cApps">0</span></button>
 <button role="tab" aria-selected="false" data-tab="tabProviders"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Prestataires</button>
 <button role="tab" aria-selected="false" data-tab="tabDirectory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>Annuaire</button>
+<button role="tab" aria-selected="false" data-tab="tabAccommodations"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V8m18 12V8M3 15h18M6 15v5m12-5v5M3 11a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3v3M12 12a3 3 0 0 1 3-3h4a2 2 0 0 1 2 2"/></svg>Logements</button>
 <button role="tab" aria-selected="false" data-tab="tabCommissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>Commissions</button>
 <button role="tab" aria-selected="false" data-tab="tabSettings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Réglages</button>
 </nav>
@@ -195,15 +198,17 @@
 
 <section class="tab-panel admin-box" id="tabRequests" role="tabpanel"><input class="admin-input search" id="reqSearch" type="search" placeholder="Rechercher un client, une référence, un service…"><table class="admin-table"><thead><tr><th>Client</th><th>Service</th><th>Lieu</th><th>Détails</th><th>Statut</th><th>Établissement choisi</th><th>Tarif client</th><th>Date</th></tr></thead><tbody id="requests"></tbody></table></section>
 
+<section class="tab-panel admin-box" id="tabPayments" role="tabpanel" hidden><table class="admin-table"><thead><tr><th>Référence</th><th>Client</th><th>Établissement</th><th>Moyen</th><th>Montant reçu</th><th>Commission calculée</th><th>Suivi de commande</th><th>Validation</th></tr></thead><tbody id="paymentsReceived"></tbody></table></section>
+
 <section class="tab-panel admin-box" id="tabApplications" role="tabpanel" hidden><table class="admin-table"><thead><tr><th>Profil</th><th>Catégorie</th><th>Spécialité</th><th>Zone</th><th>Présentation</th><th>Décision</th></tr></thead><tbody id="applications"></tbody></table></section>
 
 <section class="tab-panel admin-box" id="tabProviders" role="tabpanel" hidden>
-<p class="provider-breakdown" id="providerBreakdown" aria-live="polite"></p>
 <div class="provider-toolbar"><input class="admin-input" id="providerSearch" type="search" aria-label="Rechercher un prestataire" placeholder="Rechercher un nom, service, téléphone ou ville…">
-<select class="admin-input" id="providerSourceFilter" aria-label="Filtrer par type"><option value="">Tous les types</option><option value="partner">Partenaires XWELIO SERVICES</option><option value="application">Candidatures</option><option value="directory">Prestataires référencés en ligne</option><option value="accommodation">Logements</option></select>
-<select class="admin-input" id="providerStatusFilter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="approved">Approuvés</option><option value="suspended">Suspendus</option><option value="pending">En attente</option><option value="under_review">En examen</option><option value="rejected">Refusés</option><option value="published">Publiés</option><option value="unpublished">Masqués</option><option value="available">Disponibles</option><option value="unavailable">Indisponibles</option></select></div>
+<select class="admin-input" id="providerStatusFilter" aria-label="Filtrer les partenaires"><option value="">Tous les statuts</option><option value="approved">Approuvés</option><option value="suspended">Suspendus</option><option value="pending">En attente</option><option value="rejected">Refusés</option></select></div>
 <p class="provider-results" id="providerResults" aria-live="polite"></p>
 <table class="admin-table"><thead><tr><th>Profil et contact</th><th>Activité et zone</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="providers"></tbody></table></section>
+
+<section class="tab-panel admin-box" id="tabAccommodations" role="tabpanel" hidden><div class="provider-toolbar"><input class="admin-input" id="accommodationSearch" type="search" aria-label="Rechercher un logement" placeholder="Rechercher un logement ou une ville…"><select class="admin-input" id="accommodationStatusFilter" aria-label="Filtrer les logements"><option value="">Tous les statuts</option><option value="available">Disponibles et publiés</option><option value="unavailable">Indisponibles</option><option value="unpublished">Masqués</option></select></div><p class="provider-results" id="accommodationResults" aria-live="polite"></p><table class="admin-table"><thead><tr><th>Logement</th><th>Catégorie et zone</th><th>Disponibilité</th><th>Actions</th></tr></thead><tbody id="accommodations"></tbody></table></section>
 
 <section class="tab-panel" id="tabDirectory" role="tabpanel" hidden>
 <div class="admin-box"><h2>Importer une liste officielle</h2><div class="dir-tools"><div><p>CSV : nom, catégorie et ville obligatoires. E-mail et téléphone restent privés.</p><input type="file" id="csvFile" accept=".csv,text/csv"></div><div><textarea id="csvText" placeholder="nom;categorie;ville;quartier;email;registre&#10;Hôtel Exemple;Hôtels;Cotonou;Haie Vive;contact@exemple.bj;ANPT"></textarea><button class="adm-btn" id="csvImport" type="button" style="margin-top:8px">Importer</button></div></div></div>
@@ -224,7 +229,7 @@
 </section>
 <section class="tab-panel admin-box" id="tabProviderEditor" role="tabpanel" hidden>
 <form id="providerEditForm"><div class="provider-edit-grid" id="providerEditorFields"></div>
-<div class="provider-editor-actions"><button class="adm-btn light" type="button" data-go="tabProviders">Annuler</button><button class="adm-btn gold" type="submit">Enregistrer</button></div></form>
+<div class="provider-editor-actions"><button class="adm-btn light" type="button" data-role="provider-edit-cancel" data-go="tabProviders">Annuler</button><button class="adm-btn gold" type="submit">Enregistrer</button></div></form>
 </section>
 </section></main>
 <script>
@@ -235,14 +240,16 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ADMIN_ROUTES={
  home:{title:"Espace administrateur",panel:""},
  requests:{title:"Demandes clients",panel:"tabRequests"},
+ payments:{title:"Paiements reçus",panel:"tabPayments"},
  applications:{title:"Candidatures partenaires",panel:"tabApplications"},
- providers:{title:"Prestataires",panel:"tabProviders"},
+  providers:{title:"Partenaires XWELIO SERVICES",panel:"tabProviders"},
  "provider-edit":{title:"Modifier un prestataire",panel:"tabProviderEditor"},
  directory:{title:"Annuaire",panel:"tabDirectory"},
+  accommodations:{title:"Logements",panel:"tabAccommodations"},
  commissions:{title:"Commissions · 15 %",panel:"tabCommissions"},
  settings:{title:"Réglages",panel:"tabSettings"}
 };
-const PANEL_ROUTES={tabRequests:"requests",tabApplications:"applications",tabProviders:"providers",tabProviderEditor:"provider-edit",tabDirectory:"directory",tabCommissions:"commissions",tabSettings:"settings"};
+ const PANEL_ROUTES={tabRequests:"requests",tabPayments:"payments",tabApplications:"applications",tabProviders:"providers",tabProviderEditor:"provider-edit",tabDirectory:"directory",tabAccommodations:"accommodations",tabCommissions:"commissions",tabSettings:"settings"};
 const initialAdminView=new URLSearchParams(location.search).get("view")||"home";
 if(!history.state?.xwelioAdminView)history.replaceState({...history.state,xwelioAdminView:initialAdminView,xwelioAdminDepth:0},"",location.href);
  $("adminHomeGrid").insertAdjacentHTML("beforeend",'<button class="admin-kpi" type="button" data-go="tabDirectory"><span class="kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 0 0-5H20"/></svg></span><span>Annuaire<strong id="directoryCount">—</strong></span></button><button class="admin-kpi" type="button" data-go="tabCommissions"><span class="kpi-icon gold"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span><span>Commissions<strong id="commissionCount">—</strong></span></button><button class="admin-kpi" type="button" data-go="tabSettings"><span class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2"/></svg></span><span>Réglages<strong>›</strong></span></button>');
@@ -289,20 +296,39 @@ const badge=(map,v)=>{const [t,c]=map[v]||[v||"—",""];return '<span class="bad
  };
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),"Authorization":"Bearer "+token,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Erreur API HTTP "+r.status);return d;}
 function msg(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
-let directoryRows=[],providerRows=[];
+let directoryRows=[],providerRows=[],allProviderRows=[],accommodationRows=[];
 async function load(){
   const [a,p,q,c]=await Promise.all([api("/api/admin/applications"),api("/api/admin/providers"),api("/api/admin/requests"),api("/api/admin/commissions")]);
  const apps=a.applications||[],providers=p.providers||[],requests=q.requests||[];
-  providerRows=providers;
-  const providerCounts={partner:0,application:0,directory:0,accommodation:0};
-  providers.forEach(x=>{if(Object.hasOwn(providerCounts,x.record_type))providerCounts[x.record_type]++;});
-  $("providerBreakdown").textContent=`${providerCounts.partner} partenaire(s) XWELIO SERVICES · ${providerCounts.application} candidature(s) · ${providerCounts.directory} fiche(s) d’annuaire · ${providerCounts.accommodation} logement(s)`;
+  allProviderRows=providers;
+  providerRows=providers.filter(x=>x.record_type==="partner");
+  accommodationRows=providers.filter(x=>x.record_type==="accommodation");
  const pendingApps=apps.filter(x=>["pending","under_review"].includes(x.status)).length;
  $("pendingCount").textContent=pendingApps;$("cApps").textContent=pendingApps;
-  $("providerCount").textContent=providers.length;
+  $("providerCount").textContent=providerRows.length;
+  $("accommodationCount").textContent=accommodationRows.length;
  const open=requests.filter(x=>!["completed","cancelled","rejected"].includes(x.status)&&x.payment_status!=="paid").length;
  $("requestCount").textContent=open;$("cRequests").textContent=open;
- $("paidCount").textContent=requests.filter(x=>x.payment_status==="paid").length;
+  const paidRequests=requests.filter(x=>x.payment_status==="paid");
+  $("paidCount").textContent=paidRequests.length;$("cPayments").textContent=paidRequests.length;
+  $("paymentsReceived").innerHTML=paidRequests.map(x=>{
+   const amount=Number(x.final_payment_amount_xof||x.amount_xof)||0;
+   const commission=Number.isSafeInteger(Number(x.commission_xof))?Number(x.commission_xof):Math.round(amount*.15);
+   const method=({mtn:"MTN MoMo",mtn_open:"MTN MoMo",moov:"Moov Money",card:"Carte bancaire"})[x.payment_method]||"—";
+   const provider=x.requested_provider_name||x.provider_name||"—";
+    const states={
+     awaiting_provider:["À transmettre","warn","Transmettre au prestataire","sent_to_provider",x.fulfillment_sent_at],
+     sent_to_provider:["Transmise au prestataire","info","Marquer prise en charge","accepted_by_provider",x.fulfillment_sent_at],
+     accepted_by_provider:["Prise en charge","info","Confirmer et enregistrer","confirmed_by_provider",x.fulfillment_accepted_at],
+     confirmed_by_provider:["Confirmée et enregistrée","ok","","",x.fulfillment_confirmed_at]
+    };
+    const [label,tone,action,next,date]=states[x.fulfillment_status]||states.awaiting_provider;
+    const dateLabel=date?'<span class="cell-sub">'+esc(when(date))+'</span>':"";
+    const canTransmit=Boolean(x.requested_provider_name||x.provider_name);
+    const actionHtml=action?'<button class="admin-action light fulfillment-step" type="button" data-next="'+esc(next)+'" '+(x.fulfillment_status==="awaiting_provider"&&!canTransmit?'disabled title="Choisissez un prestataire avant de transmettre."':"")+'>'+esc(action)+'</button>':"";
+    const tracking='<span class="badge '+tone+'">'+esc(label)+'</span>'+dateLabel+(actionHtml?'<br>'+actionHtml:"");
+    return '<tr data-payment-request-id="'+esc(x.id)+'"><td><b>'+esc(x.reference||x.id)+'</b></td><td>'+esc(x.customer_name||"—")+'</td><td>'+esc(provider)+'</td><td>'+esc(method)+'</td><td><b>'+fcfa(amount)+'</b></td><td><b>'+fcfa(commission)+'</b></td><td>'+tracking+'</td><td><span class="badge ok">Confirmé</span></td></tr>';
+   }).join("")||'<tr><td colspan="8">Aucun paiement confirmé.</td></tr>';
  $("applications").innerHTML=apps.map(x=>{
   let files=[];try{files=JSON.parse(x.media_json||"[]")}catch{}
   const documents=files.map((f,i)=>'<button class="admin-action light file" data-index="'+i+'">'+esc(f.name||("Fichier "+(i+1)))+'</button>').join("")||'<span class="cell-sub">Aucun fichier</span>';
@@ -310,6 +336,7 @@ async function load(){
   return '<tr data-id="'+esc(x.id)+'"><td><b>'+esc(x.business_name||x.full_name)+'</b><span class="cell-sub">Contact : '+esc(x.full_name)+'</span><span class="cell-sub">'+esc(x.phone)+' · '+esc(x.email||"")+'</span><span class="cell-sub">Adresse : '+esc(x.business_address||"—")+'</span><span class="cell-sub">RCCM : '+esc(x.rccm||"—")+' · IFU : '+esc(x.ifu||"—")+'</span></td><td>'+esc(x.category)+'</td><td>'+esc(x.specialty)+'</td><td>'+esc(x.district||"")+' '+esc(x.city)+'</td><td>'+esc(x.description||"")+'</td><td>'+documents+'<br>'+decision+'</td></tr>';
  }).join("")||'<tr><td colspan="6">Aucune candidature.</td></tr>';
   renderProviders();
+   renderAccommodations();
   renderDirectory();
  $("requests").innerHTML=requests.map(x=>{
   const locked=x.fedapay_transaction_id||["creating","paid"].includes(x.payment_status)||["completed","cancelled","rejected"].includes(x.status);
@@ -326,7 +353,7 @@ async function load(){
  $("commissions").innerHTML=(c.commissions||[]).map(x=>'<tr data-commission-id="'+esc(x.id)+'"><td>'+esc(x.reference||x.request_id)+'</td><td>'+esc(x.business_name||x.full_name)+'</td><td>'+fcfa(x.amount_xof)+'</td><td>'+fcfa(x.commission_xof)+'</td><td>'+fcfa(x.provider_amount_xof)+'</td><td>'+(x.status==="due"?'<span class="badge warn">À régler</span> <button class="admin-action commission-paid">Enregistrer le règlement</button>':'<span class="badge ok">Réglée</span>')+'</td></tr>').join("")||'<tr><td colspan="6">Aucune commission enregistrée.</td></tr>';
   $("commissionCount").textContent=(c.commissions||[]).length;
    await loadDirectory().catch(()=>{});
-   renderProviders();
+   renderProviders();renderAccommodations();
   renderTodo(requests,apps);labelTables();filterRequests();
   document.querySelectorAll(".adm-tabs .count").forEach(c=>c.toggleAttribute("data-zero",c.textContent==="0"));
   if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
@@ -359,10 +386,10 @@ function providerActionHtml(x){
  return edit;
 }
 function renderProviders(){
- const term=($("providerSearch").value||"").trim().toLowerCase(),source=$("providerSourceFilter").value,status=$("providerStatusFilter").value;
+ const term=($("providerSearch").value||"").trim().toLowerCase(),status=$("providerStatusFilter").value;
  const rows=providerRows.filter(x=>{
   const text=[x.business_name,x.full_name,x.phone,x.email,x.category,x.specialty,x.city,x.district,x.description,x.verification_status].join(" ").toLowerCase();
-  return (!term||text.includes(term))&&(!source||x.record_type===source)&&(!status||providerStatusKey(x)===status);
+  return (!term||text.includes(term))&&(!status||providerStatusKey(x)===status);
  }).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
  $("providerResults").textContent=rows.length+" fiche(s) affichée(s) sur "+providerRows.length+".";
  $("providers").innerHTML=rows.map(x=>{
@@ -375,6 +402,21 @@ function renderProviders(){
   const extraRow=x.record_type==="directory"?' data-listing-id="'+esc(x.id)+'"':x.record_type==="accommodation"?' data-accommodation-id="'+esc(x.id)+'"':"";
   return '<tr data-id="'+esc(x.id)+'" data-record-type="'+esc(x.record_type)+'"'+extraRow+'><td><b>'+esc(name)+'</b><span class="cell-sub">'+esc(kind)+'</span><span class="cell-sub">'+contact+'</span>'+details+'</td><td><b>'+esc(x.category||"—")+'</b><span class="cell-sub">'+esc(x.specialty||"")+'</span><span class="cell-sub">'+zone+'</span></td><td>'+badge(STATUS,status)+extra+'</td><td>'+providerActionHtml(x)+'</td></tr>';
  }).join("")||'<tr><td colspan="4">Aucun prestataire pour ces filtres.</td></tr>';
+ labelTables();
+}
+function renderAccommodations(){
+ const term=($("accommodationSearch").value||"").trim().toLowerCase(),status=$("accommodationStatusFilter").value;
+ const rows=accommodationRows.filter(x=>{
+  const text=[x.title,x.city,x.district,x.description].join(" ").toLowerCase();
+  return (!term||text.includes(term))&&(!status||providerStatusKey(x)===status);
+ }).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ $("accommodationResults").textContent=rows.length+" logement(s) affiché(s) sur "+accommodationRows.length+".";
+ $("accommodations").innerHTML=rows.map(x=>{
+  const zone=[x.district,x.city].filter(Boolean).map(esc).join(" · ")||"Zone non renseignée";
+  const state=providerStatusKey(x),statusLabel=Number(x.is_published)?(Number(x.is_available)?"Disponible et publié":"Indisponible"):"Masqué";
+  const price=Number(x.price_amount)>0?'<span class="cell-sub">'+fcfa(x.price_amount)+' / '+esc(({day:"jour",week:"semaine",month:"mois"})[x.price_period]||x.price_period||"mois")+'</span>':"";
+  return '<tr data-id="'+esc(x.id)+'" data-record-type="accommodation" data-accommodation-id="'+esc(x.id)+'"><td><b>'+esc(x.title||"Logement sans nom")+'</b>'+price+'</td><td><b>Appartements meublés</b><span class="cell-sub">'+zone+'</span></td><td>'+badge(STATUS,state)+'<span class="cell-sub">'+statusLabel+'</span></td><td>'+providerActionHtml(x)+'</td></tr>';
+ }).join("")||'<tr><td colspan="4">Aucun logement enregistré.</td></tr>';
  labelTables();
 }
 const PROVIDER_EDIT_FIELDS={
@@ -395,7 +437,7 @@ function openProviderEditor(x){
 }
 function renderProviderEditor(){
  const params=new URLSearchParams(location.search),type=params.get("provider_type"),id=params.get("provider_id");
- const x=providerRows.find(p=>p.record_type===type&&p.id===id);
+  const x=allProviderRows.find(p=>p.record_type===type&&p.id===id);
  if(!x){
    $("providerEditorFields").innerHTML='<p class="admin-msg error">Fiche introuvable.</p>';
   $("providerEditForm").querySelector('[type="submit"]').disabled=true;
@@ -403,13 +445,15 @@ function renderProviderEditor(){
  }
  $("providerEditForm").querySelector('[type="submit"]').disabled=false;
  $("providerEditForm").dataset.id=x.id;$("providerEditForm").dataset.recordType=x.record_type;
+  const cancel=$("providerEditForm").querySelector('[data-role="provider-edit-cancel"]');
+  if(cancel)cancel.dataset.go=type==="accommodation"?"tabAccommodations":"tabProviders";
  $("providerEditorFields").innerHTML=(PROVIDER_EDIT_FIELDS[x.record_type]||[]).map(f=>providerEditorField(x,f)).join("");
 }
 $("providerEditForm").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,id=form.dataset.id,type=form.dataset.recordType,payload=Object.fromEntries(new FormData(form).entries());
  if(type==="accommodation")payload.price_amount=payload.price_amount===""?null:Number(payload.price_amount);
  const endpoint={partner:"/api/admin/providers/",application:"/api/admin/applications/",directory:"/api/admin/directory/",accommodation:"/api/admin/accommodations/"}[type];
-  try{await api(endpoint+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});await load();showTab("providers");msg("Fiche mise à jour.");}
+   try{await api(endpoint+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});await load();showTab(type==="accommodation"?"accommodations":"providers");msg("Fiche mise à jour.");}
  catch(error){msg(error.message,true);}
 });
 function renderTodo(requests,apps){
@@ -441,7 +485,7 @@ function directoryCatalogRecords(){
  publicReferenceRows.forEach(row=>add({...row,record_type:row.record_type||"public_reference"},0));
  directoryRows.forEach(row=>add({...row,record_type:"directory"},2));
  const directoryMeta=new Map(directoryRows.map(row=>[String(row.id),row]));
- providerRows.filter(row=>row.record_type!=="application").forEach(row=>add({...row,...(directoryMeta.get(String(row.id))||{}),...row},3));
+  allProviderRows.filter(row=>row.record_type!=="application").forEach(row=>add({...row,...(directoryMeta.get(String(row.id))||{}),...row},3));
  return [...merged.values()].map(item=>item.row).sort((a,b)=>String(a.category||"Sans catégorie").localeCompare(String(b.category||"Sans catégorie"),"fr")||String(a.business_name||a.title||a.full_name||"").localeCompare(String(b.business_name||b.title||b.full_name||""),"fr"));
 }
 function renderDirectoryCatalogRows(rows){
@@ -488,15 +532,16 @@ document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g
 $("reqSearch").addEventListener("input",filterRequests);
 $("dirSearch").addEventListener("input",renderDirectory);
 $("providerSearch").addEventListener("input",renderProviders);
-$("providerSourceFilter").addEventListener("change",renderProviders);
 $("providerStatusFilter").addEventListener("change",renderProviders);
+$("accommodationSearch").addEventListener("input",renderAccommodations);
+$("accommodationStatusFilter").addEventListener("change",renderAccommodations);
 $("exportProviders").addEventListener("click",async()=>{
  const out=$("exportMsg");out.classList.remove("error");
- try{
-  const data=await api("/api/admin/providers"),rows=data.providers||[];
-  const columns=["Type","Nom","Statut","Catégorie","Prestation","Ville","Quartier","Téléphone","E-mail","Présentation"];
+  try{
+   const data=await api("/api/admin/providers"),rows=(data.providers||[]).filter(x=>x.record_type==="partner");
+   const columns=["Nom","Statut","Catégorie","Prestation","Ville","Quartier","Téléphone","E-mail","Présentation"];
   const cell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
-  const lines=[columns.map(cell).join(";"),...rows.map(x=>[PROVIDER_SOURCE_LABEL[x.record_type]||x.record_type,x.business_name||x.title||x.full_name,STATUS[providerStatusKey(x)]?.[0]||providerStatusKey(x),x.category,x.specialty,x.city,x.district,x.phone,x.email,x.description].map(cell).join(";"))];
+   const lines=[columns.map(cell).join(";"),...rows.map(x=>[x.business_name||x.full_name,STATUS[providerStatusKey(x)]?.[0]||providerStatusKey(x),x.category,x.specialty,x.city,x.district,x.phone,x.email,x.description].map(cell).join(";"))];
   const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="xwelio-services-annuaire-prestataires.csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   out.textContent=rows.length+" fiche(s) exportée(s).";
@@ -654,11 +699,17 @@ $("disablePush").onclick=async()=>{
  await refreshPushState();
 };
 $("testPush").onclick=async()=>{const out=$("pushMsg");out.classList.remove("error");try{const sub=await currentSub();await api("/api/admin/push/test",{method:"POST",body:JSON.stringify({endpoint:sub&&sub.endpoint})});out.textContent="Notification de test envoyée.";}catch(e){out.textContent=e.message;out.classList.add("error");}};
-document.addEventListener("click",async e=>{
- const row=e.target.closest("tr[data-id],tr[data-request-id]");if(!row)return;
+ document.addEventListener("click",async e=>{
+  const row=e.target.closest("tr[data-id],tr[data-request-id],tr[data-payment-request-id]");if(!row)return;
  try{
-   if(e.target.classList.contains("edit-provider")){
-    const record=providerRows.find(x=>x.id===row.dataset.id&&x.record_type===row.dataset.recordType);openProviderEditor(record);
+    if(e.target.classList.contains("fulfillment-step")){
+     e.target.disabled=true;
+     const result=await api("/api/admin/requests/"+encodeURIComponent(row.dataset.paymentRequestId)+"/fulfillment",{method:"POST",body:JSON.stringify({status:e.target.dataset.next})});
+     await load();
+     const labels={sent_to_provider:"Commande transmise au prestataire.",accepted_by_provider:"Commande prise en charge.",confirmed_by_provider:"Commande confirmée et enregistrée par le prestataire."};
+     msg(labels[result.fulfillment_status]||"Suivi de commande mis à jour.");
+    }else if(e.target.classList.contains("edit-provider")){
+    const record=allProviderRows.find(x=>x.id===row.dataset.id&&x.record_type===row.dataset.recordType);openProviderEditor(record);
    }else if(e.target.classList.contains("resend-activation")){
     const result=await api("/api/admin/applications/"+encodeURIComponent(e.target.dataset.applicationId)+"/approve",{method:"POST",body:"{}"});
     await load();msg(result.activation_email_sent?"Lien d’activation renvoyé.":"Le lien n’a pas pu être envoyé. Vérifiez la configuration e-mail.",!result.activation_email_sent);

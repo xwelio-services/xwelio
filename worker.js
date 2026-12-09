@@ -26,7 +26,7 @@ function emailPlainText(html){
   .replace(/<[^>]*>/g,""))
   .replace(/[ \t]+\n/g,"\n").replace(/\n[ \t]+/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
 }
-async function sendTransactionalEmail(env,to,subject,html){
+async function sendTransactionalEmail(env,to,subject,html,idempotencyKey){
  if(!env.RESEND_API_KEY||!env.RESEND_FROM)return {sent:false,reason:"email_not_configured"};
  // Authentication and inbox placement are decided by Resend/mailbox providers,
  // not spoofable headers. Every existing email gets the same MIME/brand policy.
@@ -39,7 +39,7 @@ async function sendTransactionalEmail(env,to,subject,html){
   attachments:[{filename:"xwelio-logo.png",content:EMAIL_LOGO_PNG_BASE64,content_type:"image/png",content_id:"xwelio-logo"}]
  };
  try{
-  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json",...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{})},body:JSON.stringify(payload)});
   if(!response.ok){console.error("Resend email rejected",response.status);return {sent:false,reason:"email_provider_error"};}
   // Accepted by the sending service, not proof of inbox delivery.
   return {sent:true};
@@ -301,7 +301,7 @@ async function handlePartnerRoute(request,env,url,origin){
  if(path==="/api/clients/requests"&&method==="GET"){
   const c=await clientFor(request,DB);
   if(!c)return json({error:"Session client invalide."},401,origin);
-    const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,CASE WHEN s.fedapay_transaction_id IS NULL THEN 0 ELSE 1 END AS payment_started,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
+     const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.fulfillment_status,s.fulfillment_sent_at,s.fulfillment_accepted_at,s.fulfillment_confirmed_at,s.fulfillment_updated_at,CASE WHEN s.fedapay_transaction_id IS NULL THEN 0 ELSE 1 END AS payment_started,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
@@ -472,6 +472,48 @@ async function createPaymentLink(env,requestId){
 function paymentReadyEmail(name,reference,amount,link){
  return "<h2 style=\"margin:0 0 14px;color:#102b46;font-size:22px\">Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(name||"")+",</p><p>XWELIO SERVICES a confirmé la disponibilité et le tarif de votre prestation.</p><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0;border:1px solid #e8edf1;border-radius:12px\"><tr><td style=\"padding:14px 16px;color:#526276\">Référence</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46\">"+esc(reference)+"</td></tr><tr><td style=\"padding:14px 16px;color:#526276;border-top:1px solid #e8edf1\">Montant à régler</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46;font-size:18px;border-top:1px solid #e8edf1\">"+Number(amount).toLocaleString("fr-FR")+" FCFA</td></tr></table><p style=\"text-align:center;margin:26px 0\"><a href=\""+link+"\" style=\"display:inline-block;background:#102b46;color:#ffffff;text-decoration:none;font-weight:bold;padding:15px 30px;border-radius:10px\">Payer ma prestation</a></p><p style=\"font-size:13px;color:#526276\">Paiement par MTN MoMo, Moov Money ou carte bancaire, directement sur le site XWELIO SERVICES. Ce lien est personnel : ne le transférez pas.</p>";
 }
+function paymentConfirmationEmail(row){
+ const method=({mtn:"MTN MoMo",mtn_open:"MTN MoMo",mtn_ci:"MTN MoMo",moov:"Moov Money",moov_tg:"Moov Money",card:"Carte bancaire",visa:"Carte bancaire",mastercard:"Carte bancaire",bank_card:"Carte bancaire"})[String(row.payment_method||"").toLowerCase()]||"Paiement confirmé";
+ const category=clean(row.category,120),specialty=clean(row.specialty,120);
+ const service=category&&specialty&&norm(category)!==norm(specialty)?category+" — "+specialty:specialty||category||"Prestation";
+ const rows=[["Référence",row.reference||row.id],["Prestation",service]];
+ const establishment=clean(row.requested_provider_name||row.provider_name,180);
+ if(establishment)rows.push(["Établissement choisi",establishment]);
+ rows.push(["Moyen de paiement",method],["Montant réglé",Number(row.final_payment_amount_xof).toLocaleString("fr-FR")+" FCFA"]);
+ const details=rows.map(([label,value],index)=>`<tr><td style="padding:12px 14px;${index?"border-top:1px solid #e8edf1;":""}color:#526276">${esc(label)}</td><td align="right" style="padding:12px 14px;${index?"border-top:1px solid #e8edf1;":""}font-weight:bold;color:#102b46">${esc(value)}</td></tr>`).join("");
+ return "<h2 style=\"margin:0 0 14px;color:#102b46;font-size:22px\">Votre paiement est confirmé</h2><p>Bonjour "+esc(row.customer_name||"")+",</p><p>Nous confirmons la réception de votre paiement. Voici le détail de votre règlement :</p><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0;border:1px solid #e8edf1;border-radius:12px\">"+details+"</table><p>Votre demande est en cours de traitement par XWELIO SERVICES.</p>";
+}
+async function sendCustomerPaymentConfirmation(env,requestId){
+ let row;
+ try{
+   row=await env.DB.prepare("SELECT s.id,s.reference,s.customer_name,s.customer_email,s.final_payment_amount_xof,s.payment_status,s.payment_confirmation_email_status,s.payment_method,s.category,s.specialty,s.requested_provider_name,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.id=?").bind(requestId).first();
+ }catch{return {sent:false,reason:"email_status_unavailable"};}
+ if(!row||row.payment_status!=="paid")return {sent:false,reason:"payment_not_confirmed"};
+ if(!row.customer_email){
+  await env.DB.prepare("UPDATE service_requests SET payment_confirmation_email_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_confirmation_email_status='pending'").bind(requestId).run().catch(()=>{});
+  return {sent:false,reason:"customer_email_missing"};
+ }
+ let claim;
+ try{
+  claim=await env.DB.prepare(`UPDATE service_requests
+   SET payment_confirmation_email_status='sending',payment_confirmation_email_attempted_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
+   WHERE id=? AND payment_status='paid' AND (
+    COALESCE(payment_confirmation_email_status,'pending') IN ('pending','failed')
+    OR (payment_confirmation_email_status='sending' AND payment_confirmation_email_attempted_at<datetime('now','-10 minutes'))
+   )`).bind(requestId).run();
+ }catch{return {sent:false,reason:"email_status_unavailable"};}
+ if(!claim.meta?.changes)return {sent:row.payment_confirmation_email_status==="sent",skipped:true};
+ let result={sent:false,reason:"email_not_sent"};
+ try{
+   const html=brandSystemEmail(paymentConfirmationEmail(row));
+   result=await sendTransactionalEmail(env,row.customer_email,"Paiement XWELIO SERVICES confirmé — "+(row.reference||row.id),html,await sha("payment-confirmation:"+requestId));
+ }catch{console.error("Customer payment confirmation failed");}
+ try{
+  await env.DB.prepare("UPDATE service_requests SET payment_confirmation_email_status=?,payment_confirmation_email_sent_at=CASE WHEN ?=1 THEN CURRENT_TIMESTAMP ELSE payment_confirmation_email_sent_at END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_confirmation_email_status='sending'").bind(result.sent?"sent":"failed",result.sent?1:0,requestId).run();
+ }catch{console.error("Customer payment confirmation status could not be saved");}
+ if(!result.sent)console.error("Customer payment confirmation was not accepted",result.reason||"unknown");
+ return result;
+}
 function fedaPayCurrencyMatchesXof(tx){
  const currencyValue=typeof tx.currency==="string"?tx.currency:(tx.currency?.iso||tx.currency?.code||tx.currency_iso||tx.currency_code||"");
  const currencyIso=String(currencyValue||"").trim().toUpperCase();
@@ -482,10 +524,20 @@ function fedaPayCurrencyMatchesXof(tx){
  const providerCurrencyId=Number(tx.currency_id??tx.currency?.id);
  return Number.isSafeInteger(providerCurrencyId)&&providerCurrencyId>0;
 }
+function fedaPayPaymentMethod(mode){
+ const value=String(mode||"").trim().toLowerCase();
+ if(["mtn","mtn_open","mtn_ci"].includes(value))return "mtn";
+ if(["moov","moov_tg"].includes(value))return "moov";
+ if(["card","visa","mastercard","bank_card"].includes(value))return "card";
+ return null;
+}
 async function reconcileFedaPayPayment(env,row){
  const latestAttempt=await env.DB.prepare("SELECT transaction_id,amount_xof,payment_method,provider_status FROM payment_attempts WHERE service_request_id=? ORDER BY rowid DESC LIMIT 1").bind(row.id).first();
  const transactionId=latestAttempt?.transaction_id||row.fedapay_transaction_id;
- if(row.payment_status==="paid")return {ok:true,payment_status:"paid"};
+ if(row.payment_status==="paid"){
+  if(row.payment_confirmation_email_status==="failed")await sendCustomerPaymentConfirmation(env,row.id);
+  return {ok:true,payment_status:"paid"};
+ }
  if(!transactionId)return {ok:true,payment_status:row.payment_status||"unpaid"};
  if(!env.FEDAPAY_SECRET_KEY)return {ok:false,status:503,error:"Vérification FedaPay non configurée."};
  if(env.FEDAPAY_ENV&&!["sandbox","live"].includes(env.FEDAPAY_ENV))return {ok:false,status:503,error:"Environnement FedaPay invalide."};
@@ -508,15 +560,18 @@ async function reconcileFedaPayPayment(env,row){
  if(String(tx.id)!==String(transactionId)||!Number.isSafeInteger(expectedAmount)||expectedAmount<1||providerAmount!==expectedAmount||attemptAmount!==expectedAmount||!currencyMatches){
   return {ok:false,status:409,code:"PAYMENT_REVIEW_REQUIRED",error:"Le paiement ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérifier cette transaction.",provider_amount_xof:Number.isSafeInteger(providerAmount)?providerAmount:null,provider_currency_id:Number.isSafeInteger(providerCurrencyId)?providerCurrencyId:null,provider_status:providerStatus||null};
  }
- const paymentMethod=latestAttempt?.payment_method||row.payment_method||null;
- await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(providerStatus==="approved"?"paid":providerStatus||"pending",transactionId).run();
+  const paymentMethod=fedaPayPaymentMethod(tx.mode)||latestAttempt?.payment_method||row.payment_method||null;
+  await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,payment_method=COALESCE(?,payment_method),updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(providerStatus==="approved"?"paid":providerStatus||"pending",paymentMethod,transactionId).run();
  if(providerStatus==="approved"){
-  const changed=await env.DB.prepare("UPDATE service_requests SET payment_status='paid',payment_method=COALESCE(payment_method,?),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(paymentMethod,row.id).run();
-  if(changed.meta?.changes)await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),expectedAmount.toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+    const changed=await env.DB.prepare("UPDATE service_requests SET payment_status='paid',payment_method=COALESCE(?,payment_method),commission_xof=COALESCE(commission_xof,CAST(ROUND(final_payment_amount_xof*0.15) AS INTEGER)),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(paymentMethod,row.id).run();
+   if(changed.meta?.changes){
+    await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),expectedAmount.toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+    await sendCustomerPaymentConfirmation(env,row.id);
+   }
  }else if(["declined","canceled","cancelled","refunded","failed","expired"].includes(providerStatus)){
-  await env.DB.prepare("UPDATE service_requests SET payment_status=?,payment_method=COALESCE(payment_method,?),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(providerStatus,paymentMethod,row.id).run();
+   await env.DB.prepare("UPDATE service_requests SET payment_status=?,payment_method=COALESCE(?,payment_method),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(providerStatus,paymentMethod,row.id).run();
  }else{
-  await env.DB.prepare("UPDATE service_requests SET payment_status=?,payment_method=COALESCE(payment_method,?),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(providerStatus||"pending",paymentMethod,row.id).run();
+   await env.DB.prepare("UPDATE service_requests SET payment_status=?,payment_method=COALESCE(?,payment_method),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(providerStatus||"pending",paymentMethod,row.id).run();
  }
  return {ok:true,payment_status:providerStatus==="approved"?"paid":providerStatus||"pending",provider_status:providerStatus||"pending"};
 }
@@ -761,10 +816,15 @@ export default {
         authorized=Boolean(client && row.customer_id && client.id===row.customer_id);
       }
       if(!authorized)return json({error:"Accès refusé. Ouvrez le lien de paiement depuis votre confirmation de demande."},401,origin);
-      if(row.payment_status==="paid") return json({error:"Cette demande est déjà réglée."},409,origin);
+      if(row.payment_status==="paid"){
+        if(row.payment_confirmation_email_status==="failed")await sendCustomerPaymentConfirmation(env,requestId);
+        return json({error:"Cette demande est déjà réglée."},409,origin);
+      }
       const submittedMode=clean(b?.mode,20);
-      const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode;
-      if(requestedMode&&!["mtn","moov"].includes(requestedMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
+      const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode||"card";
+      if(!["mtn","moov","card"].includes(requestedMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
+      const fedapayMode=requestedMode==="mtn"||requestedMode==="moov"?requestedMode:null;
+      if(requestedMode==="card"&&!env.FEDAPAY_PUBLIC_KEY)return json({error:"Le formulaire sécurisé par carte n’est pas configuré. Choisissez MTN MoMo ou Moov Money."},503,origin);
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Le paiement en ligne n'est pas encore configuré."},503,origin);
       if(env.FEDAPAY_ENV && !["sandbox","live"].includes(env.FEDAPAY_ENV))return json({error:"Environnement FedaPay invalide."},503,origin);
       const fedapayBase=env.FEDAPAY_ENV==="sandbox"?"https://sandbox-api.fedapay.com/v1":"https://api.fedapay.com/v1";
@@ -785,9 +845,13 @@ export default {
           return json({error:"Le paiement précédent ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérification.",code:"PAYMENT_REVIEW_REQUIRED",reference:row.reference,final_amount_xof:amount},409,origin);
         }
         if(previousStatus==="approved"){
-          await env.DB.prepare("UPDATE payment_attempts SET provider_status='paid',updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(transactionId).run();
-          const changed=await env.DB.prepare("UPDATE service_requests SET payment_status='paid',payment_method=COALESCE(payment_method,?),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(latestAttempt?.payment_method||row.payment_method||requestedMode||"card",requestId).run();
-          if(changed.meta?.changes)await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),amount.toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+          const actualMethod=fedaPayPaymentMethod(previous.mode)||latestAttempt?.payment_method||row.payment_method||requestedMode;
+          await env.DB.prepare("UPDATE payment_attempts SET provider_status='paid',payment_method=COALESCE(?,payment_method),updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(actualMethod,transactionId).run();
+          const changed=await env.DB.prepare("UPDATE service_requests SET payment_status='paid',payment_method=COALESCE(?,payment_method),commission_xof=COALESCE(commission_xof,CAST(ROUND(final_payment_amount_xof*0.15) AS INTEGER)),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(actualMethod,requestId).run();
+          if(changed.meta?.changes){
+           await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),amount.toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+           await sendCustomerPaymentConfirmation(env,requestId);
+          }
           return json({error:"Cette demande est déjà réglée.",code:"PAYMENT_ALREADY_PAID"},409,origin);
         }
         if(terminalStatuses.includes(previousStatus)){
@@ -795,6 +859,8 @@ export default {
           await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(previousStatus,requestId).run();
           transactionId=null;
         }else{
+          const previousMethod=fedaPayPaymentMethod(previous.mode)||fedaPayPaymentMethod(latestAttempt?.payment_method)||latestAttempt?.payment_method||null;
+          if(previousMethod&&previousMethod!==requestedMode)return json({error:"Une tentative "+({mtn:"MTN MoMo",moov:"Moov Money",card:"carte bancaire"}[previousMethod]||"de paiement")+" est encore en cours. Vérifiez son statut avant de changer de moyen pour éviter un double débit.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},409,origin);
           await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(previousStatus||"pending",transactionId).run();
         }
       }else if(row.payment_status==="creating"){
@@ -807,7 +873,7 @@ export default {
         else if(phone.startsWith("229"))phone="+"+phone;
         else if(!phone.startsWith("+"))phone="+229"+phone;
         if(!/^\+22901\d{8}$/.test(phone))return json({error:"Le numéro de téléphone béninois doit comporter 01 suivi de 8 chiffres."},400,origin);
-        const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,email:row.customer_email||undefined,phone_number:{number:phone.replace(/^\+229/,""),country:"BJ"}},...(requestedMode?{mode:requestedMode}:{})};
+        const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,phone_number:{number:phone.replace(/^\+229/,""),country:"BJ"}},...(fedapayMode?{mode:fedapayMode}:{})};
         const lock=await env.DB.prepare("UPDATE service_requests SET payment_status='creating',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status IN ('ready','declined','canceled','cancelled','refunded','failed','expired')").bind(requestId).run();
         if(!lock.meta?.changes)return json({error:"Une transaction peut encore être en cours. Actualisez son statut avant de réessayer."},409,origin);
         const created=await fetch(fedapayBase+"/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
@@ -830,16 +896,19 @@ export default {
         const tx=createdData["v1/transaction"]||createdData.transaction||createdData;
         transactionId=String(tx.id||"");
         if(!transactionId)return json({error:"FedaPay n'a pas retourné d'identifiant de transaction."},502,origin);
-         await env.DB.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").bind(uid(),requestId,transactionId,amount,requestedMode||"card").run();
-         await env.DB.prepare("UPDATE service_requests SET fedapay_transaction_id=?,payment_status='pending',payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(transactionId,requestedMode||"card",requestId).run();
+          await env.DB.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").bind(uid(),requestId,transactionId,amount,requestedMode).run();
+          await env.DB.prepare("UPDATE service_requests SET fedapay_transaction_id=?,payment_status='pending',payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(transactionId,requestedMode,requestId).run();
       }
+       if(requestedMode==="card"){
+        return json({success:true,mode:"embedded_checkout",transaction_id:transactionId,checkout_public_key:env.FEDAPAY_PUBLIC_KEY,checkout_environment:env.FEDAPAY_ENV==="sandbox"?"sandbox":"live",amount_xof:amount},200,origin);
+       }
       const tokenResponse=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId)+"/token",{method:"POST",headers});
       const tokenData=await tokenResponse.json().catch(()=>({}));
       if(!tokenResponse.ok){console.error("FedaPay token",tokenResponse.status,tokenData);return json({error:tokenData?.message||"Impossible de préparer le lien de paiement."},502,origin);}
       const token=tokenData["v1/token"]||(typeof tokenData.token==="object"?tokenData.token:tokenData);
       const paymentUrl=token.url||token.payment_url;
-      const mobileMode=requestedMode;
-      if(mobileMode){
+       const mobileMode=requestedMode;
+       if(mobileMode){
         // Paiement sans redirection : FedaPay envoie la demande de validation
         // Mobile Money sur le téléphone du client, qui reste sur xwelio.bj.
         if(!["mtn","moov"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
@@ -855,8 +924,7 @@ export default {
         await env.DB.prepare("UPDATE service_requests SET payment_method=?,payment_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(mobileMode,requestId).run();
         return json({success:true,mode:"mobile_push",transaction_id:transactionId,amount_xof:amount,message:"Validez le paiement sur votre téléphone ("+payPhone.slice(0,7)+"••••"+payPhone.slice(-2)+")."},200,origin);
       }
-      if(!paymentUrl)return json({error:"FedaPay n'a pas retourné de lien de paiement."},502,origin);
-      return json({success:true,payment_url:paymentUrl,transaction_id:transactionId,amount_xof:amount},200,origin);
+       return json({error:"Moyen de paiement non pris en charge."},400,origin);
     }
     if(path==="/api/payments/status" && request.method==="GET"){
       const requestId=clean(url.searchParams.get("request_id"),100);
@@ -872,7 +940,10 @@ export default {
       }
       if(!authorized)return json({error:"Accès refusé. Ouvrez le lien de paiement depuis votre confirmation de demande."},401,origin);
       const summary={reference:row.reference,final_amount_xof:row.final_payment_amount_xof,payment_configured:Boolean(env.FEDAPAY_SECRET_KEY)};
-      if(row.payment_status==="paid") return json({success:true,...summary,payment_status:"paid"},200,origin);
+       if(row.payment_status==="paid"){
+        if(row.payment_confirmation_email_status==="failed")await sendCustomerPaymentConfirmation(env,row.id);
+        return json({success:true,...summary,payment_status:"paid"},200,origin);
+       }
        const verified=await reconcileFedaPayPayment(env,row);
        if(!verified.ok)return json({error:verified.error,code:verified.code,reference:row.reference,final_amount_xof:row.final_payment_amount_xof,payment_status:row.payment_status},verified.status,origin);
        return json({success:true,...summary,payment_status:verified.payment_status},200,origin);
@@ -1035,6 +1106,26 @@ export default {
         const verified=await reconcileFedaPayPayment(env,row);
         if(!verified.ok)return json({error:verified.error,code:verified.code,reference:row.reference,final_amount_xof:row.final_payment_amount_xof,provider_amount_xof:verified.provider_amount_xof,provider_currency_id:verified.provider_currency_id,provider_status:verified.provider_status},verified.status,origin);
         return json({success:true,reference:row.reference,final_amount_xof:row.final_payment_amount_xof,payment_status:verified.payment_status,provider_status:verified.provider_status||verified.payment_status},200,origin);
+      }
+      const fulfillmentMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/fulfillment$/);
+      if(fulfillmentMatch&&request.method==="POST"){
+        const requestId=decodeURIComponent(fulfillmentMatch[1]),body=await readBody(request),nextStatus=clean(body?.status,40);
+        const row=await env.DB.prepare("SELECT id,reference,payment_status,status,fulfillment_status,provider_id,requested_provider_name FROM service_requests WHERE id=?").bind(requestId).first();
+        if(!row)return json({error:"Commande introuvable."},404,origin);
+        if(row.payment_status!=="paid")return json({error:"Le suivi du prestataire est disponible uniquement après confirmation du paiement."},409,origin);
+        if(["cancelled","rejected"].includes(row.status))return json({error:"Cette commande est clôturée et ne peut plus avancer dans le suivi."},409,origin);
+        const next={
+          awaiting_provider:{status:"sent_to_provider",column:"fulfillment_sent_at"},
+          sent_to_provider:{status:"accepted_by_provider",column:"fulfillment_accepted_at"},
+          accepted_by_provider:{status:"confirmed_by_provider",column:"fulfillment_confirmed_at"}
+        }[row.fulfillment_status||"awaiting_provider"];
+        if(!next)return json({error:"Le suivi est déjà confirmé et enregistré."},409,origin);
+        if(nextStatus===row.fulfillment_status)return json({success:true,fulfillment_status:row.fulfillment_status,idempotent:true},200,origin);
+        if(nextStatus!==next.status)return json({error:"Respectez l’ordre des étapes : transmettre, prise en charge, confirmation et enregistrement."},409,origin);
+        if(nextStatus==="sent_to_provider"&&!row.provider_id&&!row.requested_provider_name)return json({error:"Choisissez ou attribuez un prestataire avant de transmettre cette commande."},409,origin);
+        const changed=await env.DB.prepare(`UPDATE service_requests SET fulfillment_status=?,${next.column}=COALESCE(${next.column},CURRENT_TIMESTAMP),fulfillment_updated_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='paid' AND COALESCE(fulfillment_status,'awaiting_provider')=?`).bind(nextStatus,requestId,row.fulfillment_status||"awaiting_provider").run();
+        if(!changed.meta?.changes)return json({error:"Le suivi vient d’être modifié. Actualisez la commande."},409,origin);
+        return json({success:true,reference:row.reference,fulfillment_status:nextStatus},200,origin);
       }
       const priceMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/confirm-price$/);
       if(priceMatch && request.method==="PATCH"){

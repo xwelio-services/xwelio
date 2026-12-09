@@ -23,6 +23,9 @@ Variables Worker :
 - `FEDAPAY_ENV` : `sandbox` pour les essais, `live` pour le réel.
   L’absence de variable conserve l’API réelle historique ; aucun basculement
   automatique ni lecture du contenu de la clé n’est effectué.
+- `FEDAPAY_PUBLIC_KEY` : clé publique pour le formulaire Checkout.js intégré.
+  La carte reste indisponible tant que cette variable et l’autorisation du domaine
+  `xwelio.bj` ne sont pas configurées dans FedaPay.
 - `RESEND_FROM` : identité d’expédition autorisée par Resend. Indispensable
   pour envoyer les confirmations et les activations.
 - `RESEND_REPLY_TO` : adresse de réponse de l’entreprise.
@@ -30,12 +33,13 @@ Variables Worker :
   prochaine publication approuvée ; cela ne modifie pas le Worker déjà en ligne.
 - `NOTIFY_EMAIL` : facultatif ; destinataire administratif.
 
-La clé publique FedaPay n’est pas nécessaire au parcours par redirection hébergée.
-Ne jamais mettre de clé dans le navigateur, le dépôt ou les fichiers publiés.
-Un secret défini sur Pages ne configure pas le Worker.
-Le paiement hébergé FedaPay s’ouvre dans un onglet distinct; XWELIO reste ouvert
-et vérifie ensuite le statut auprès de FedaPay. La validation reste une action
-explicite du client.
+Le Checkout.js sécurisé s’affiche dans la page XWELIO sans ouvrir d’onglet externe.
+La clé publique peut être transmise au navigateur par le Worker; `FEDAPAY_SECRET_KEY`
+reste exclusivement côté Worker. Ne jamais inscrire la clé secrète dans le navigateur,
+le dépôt ou les fichiers publiés. Un secret défini sur Pages ne configure pas le Worker.
+Le client confirme explicitement le paiement dans le formulaire sécurisé; le Worker
+vérifie ensuite le statut réel auprès de FedaPay. Si la clé publique manque, aucune
+transaction carte n’est créée.
 
 ## Vérifier le schéma sans toucher aux données
 
@@ -112,13 +116,21 @@ Il ne change pas la stack ni les ressources Cloudflare.
 Pour la publication approuvée depuis GitHub, le workflow manuel
 `.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige deux
 cases de confirmation non cochées par défaut : publication et migration D1.
-Il teste les parcours, applique uniquement `0008_admin_email_login.sql` à D1
-avant de publier le Worker, puis publie Pages. Il ne lance pas les migrations
-historiques. Le secret du dépôt `CLOUDFLARE_API_TOKEN` doit avoir les droits
+Il teste les parcours, applique les migrations additives prévues (dont les
+colonnes de reçu `0015` et le suivi de commande `0016`) avant de publier le
+Worker, puis publie Pages. Les migrations `0015` et `0016` vérifient leurs
+colonnes avant application pour éviter de rejouer un `ALTER TABLE` déjà effectué.
+Le secret du dépôt `CLOUDFLARE_API_TOKEN` doit avoir les droits
 Workers Scripts Write, Pages Write et D1 Write sur le compte XWELIO. Ne partagez
 jamais le jeton dans le chat. Lancez ensuite Actions → Publish XWELIO to
 Cloudflare → Run workflow, branche `main`, et cochez explicitement les deux
 confirmations.
+
+Après règlement confirmé, l’onglet « Paiements reçus » ne présente que les
+commandes réellement payées. Le suivi administratif avance dans l’ordre :
+transmise au prestataire, prise en charge, puis confirmée et enregistrée.
+Le même état est visible dans l’espace client, avec son bouton « Suivre ma
+commande » et une actualisation manuelle.
 
 Ne pas diffuser le frontend avant la migration et l’API correspondantes.
 Conserver la version Worker et le déploiement Pages précédents pour revenir

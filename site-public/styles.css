@@ -2839,6 +2839,10 @@ img:hover{transform:none!important;scale:1!important}
 .customer-order-summary strong,.customer-order-price strong{color:#173b56;font-size:14px}
 .customer-order-summary span{color:#647687;font-size:12px;line-height:1.45}
 .customer-order-price strong{font-size:17px}
+.customer-order-tracking{display:grid;gap:4px;max-width:520px;margin:12px auto;padding:12px 14px;border:1px solid #cfe3d6;border-radius:10px;background:#f1f8f3;text-align:left}
+.customer-order-tracking small{color:#526b5e;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.customer-order-tracking strong{color:#075337;font-size:14px}
+.customer-order-tracking span{color:#647687;font-size:12px}
 .directory-results-count{grid-column:1/-1;margin:0 0 6px;color:#647585;font-size:13px;font-weight:700;}
 @media(max-width:700px){.auth-shell{padding-top:28px!important}.role-panel,.auth-panel{padding:21px!important}.auth-options{grid-template-columns:1fr!important}.main-nav{left:12px!important;width:min(320px,calc(100vw - 24px))!important}.menu-toggle::before{background:linear-gradient(to bottom,#17334d 0,#17334d 1.5px,transparent 1.5px,transparent 5px,#17334d 5px,#17334d 6.5px,transparent 6.5px,transparent 10.5px,#17334d 10.5px,#17334d 12px)!important;}}
 .directory-description{margin:7px 0;color:#526575;font-size:13px;line-height:1.55}.directory-phone{margin:7px 0;font-size:13px;font-weight:700;color:#17334d}.directory-phone a{color:#17334d;text-decoration:underline;text-underline-offset:2px}

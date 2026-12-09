@@ -9,6 +9,11 @@
  async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,...opts.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Une erreur est survenue.");return d;}
  function say(t,err=false){const el=$("requestDetailMessage");el.textContent=t;el.style.color=err?"#a32626":"#087f83";}
  function summary(){return `<strong>${esc(item.reference||item.id)}</strong><div style="margin-top:7px">${esc(item.category||"Demande de service")}${item.specialty?" — "+esc(item.specialty):""}</div><div style="margin-top:5px;color:#647789;font-size:13px">${esc(item.city||"")}${item.district?" — "+esc(item.district):""}</div>`;}
+  function fulfillmentTimeline(){
+   const order={awaiting_provider:0,sent_to_provider:1,accepted_by_provider:2,confirmed_by_provider:3},current=order[String(item.fulfillment_status||"awaiting_provider")]??0;
+   const steps=[["Paiement confirmé",null],["Transmise au prestataire",item.fulfillment_sent_at],["Prise en charge",item.fulfillment_accepted_at],["Confirmée et enregistrée",item.fulfillment_confirmed_at]];
+   return `<section class="fulfillment-tracking" aria-label="Suivi de la commande"><h2>Suivi de ma commande</h2><ol>${steps.map(([label,date],index)=>`<li class="${index<=current?"done":"pending"}"><span class="fulfillment-mark" aria-hidden="true">${index<=current?"✓":index+1}</span><div><strong>${label}</strong>${date?`<small>${esc(beninDateTime(date))}</small>`:""}</div></li>`).join("")}</ol><button type="button" id="refreshOrderTracking" class="request-secondary">Actualiser le suivi</button></section>`;
+  }
   function render(){
    const status=String(item.status||"pending").toLowerCase();
    const paymentStatus=String(item.payment_status||"unpaid").toLowerCase();
@@ -26,11 +31,13 @@
     ["Heure souhaitée",localTime(item.requested_time)],
     ["Description",item.description||"Non renseignée"],
     ["Envoyée le",beninDateTime(item.created_at)],
-    ...(item.provider_name?[["Prestataire",item.provider_name]]:[]),
+     ...((item.requested_provider_name||item.provider_name)?[["Prestataire",item.requested_provider_name||item.provider_name]]:[]),
     ...(hasAmount?[["Tarif confirmé",new Intl.NumberFormat("fr-FR").format(amount)+" FCFA"]]:[]),
     ["Paiement",paymentLabels[paymentStatus]||"À confirmer"]
    ];
-   $("requestDetailContent").innerHTML=`<div class="request-ref">${esc(item.reference||item.id)}</div><span class="request-status ${statusClass}">${esc(labels[status]||item.status||"En attente")}</span><h2>${esc(item.category||"Demande de service")}${item.specialty?" — "+esc(item.specialty):""}</h2><div class="request-data">${requestRows.map(([label,value])=>`<div class="request-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div>${editable?`<form id="editRequestForm"><label>Description<textarea name="description" rows="4" required>${esc(item.description||"")}</textarea></label><label>Date souhaitée<input type="date" name="requested_date" value="${esc(item.requested_date||"")}" required></label><label>Heure souhaitée<select name="requested_time" required><option value="">Choisir une heure</option>${Array.from({length:36},(_,i)=>{const m=360+i*30,h=String(Math.floor(m/60)).padStart(2,"0"),mm=String(m%60).padStart(2,"0"),v=h+":"+mm;return `<option value="${v}" ${String(item.requested_time||"").slice(0,5)===v?"selected":""}>${v}</option>`}).join("")}</select></label><div class="request-detail-actions"><button class="request-primary" type="submit">Enregistrer les modifications</button></div></form>`:cancelled?`<p class="request-intro">Cette demande est annulée.</p>`:`<p class="request-intro">Pour toute question sur cette demande, contactez notre support.</p>`}`;
+     const normalizeService=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+     const detailTitle=item.specialty&&normalizeService(item.specialty)!==normalizeService(item.category)?` — ${esc(item.specialty)}`:"";
+     $("requestDetailContent").innerHTML=`<div class="request-ref">${esc(item.reference||item.id)}</div><span class="request-status ${statusClass}">${esc(labels[status]||item.status||"En attente")}</span><h2>${esc(item.category||"Demande de service")}${detailTitle}</h2><div class="request-data">${requestRows.map(([label,value])=>`<div class="request-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div>${paymentStatus==="paid"?fulfillmentTimeline():""}${editable?`<form id="editRequestForm"><label>Description<textarea name="description" rows="4" required>${esc(item.description||"")}</textarea></label><label>Date souhaitée<input type="date" name="requested_date" value="${esc(item.requested_date||"")}" required></label><label>Heure souhaitée<select name="requested_time" required><option value="">Choisir une heure</option>${Array.from({length:36},(_,i)=>{const m=360+i*30,h=String(Math.floor(m/60)).padStart(2,"0"),mm=String(m%60).padStart(2,"0"),v=h+":"+mm;return `<option value="${v}" ${String(item.requested_time||"").slice(0,5)===v?"selected":""}>${v}</option>`}).join("")}</select></label><div class="request-detail-actions"><button class="request-primary" type="submit">Enregistrer les modifications</button></div></form>`:cancelled?`<p class="request-intro">Cette demande est annulée.</p>`:`<p class="request-intro">Pour toute question sur cette demande, contactez notre support.</p>`}`;
    const actions=[];
     const returnTo=location.pathname+location.search+location.hash;
     const paymentUrl=`/paiement.html?request_id=${encodeURIComponent(item.id)}&return_to=${encodeURIComponent(returnTo)}`;
@@ -41,6 +48,12 @@
    if(canCancel)actions.push('<button class="request-danger" type="button" id="cancelRequest">Annuler ma demande</button>');
    actions.push('<button class="request-secondary" type="button" id="contactSupportDetail">Contacter le support</button>');
    $("requestDetailActions").innerHTML=actions.join("");
+    $("refreshOrderTracking")?.addEventListener("click",async e=>{
+     const button=e.currentTarget;button.disabled=true;button.textContent="Actualisation…";
+     try{const data=await api("/api/clients/requests");const updated=(data.requests||[]).find(row=>String(row.id)===String(item.id));if(!updated)throw new Error("Commande introuvable dans votre espace.");item=updated;render();say("Le suivi de votre commande est à jour.");}
+     catch(error){say(error.message,true);}
+     finally{const current=$("refreshOrderTracking");if(current){current.disabled=false;current.textContent="Actualiser le suivi";}}
+    });
    $("cancelRequest")?.addEventListener("click",()=>showView("cancel"));
    $("contactSupportDetail")?.addEventListener("click",openSupport);
    $("editRequestForm")?.addEventListener("submit",async e=>{

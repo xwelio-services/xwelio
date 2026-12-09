@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       confirm_admin_migration:
-        description: "Confirm D1 migrations for admin login, providers, payment attempts, push notifications and Face ID passkeys"
+        description: "Confirm additive D1 migrations for payment receipts and order tracking"
         type: boolean
         required: true
         default: false
@@ -74,10 +74,20 @@ jobs:
           else
             npx wrangler d1 execute xwelio-db --remote --file migrations/0012_requested_providers.sql --yes
           fi
-      - name: Apply additive payment-attempt and admin-passkey tables
+      - name: Apply additive payment-attempt, passkey, receipt and order-tracking migrations
         run: |
           npx wrangler d1 execute xwelio-db --remote --file migrations/0013_payment_attempts.sql --yes
           npx wrangler d1 execute xwelio-db --remote --file migrations/0014_admin_passkeys.sql --yes
+          if npx wrangler d1 execute xwelio-db --remote --json --command "SELECT name FROM pragma_table_info('service_requests') WHERE name='payment_confirmation_email_status'" | grep -q payment_confirmation_email_status; then
+            echo "payment receipt columns already present"
+          else
+            npx wrangler d1 execute xwelio-db --remote --file migrations/0015_payment_confirmation_email.sql --yes
+          fi
+          if npx wrangler d1 execute xwelio-db --remote --json --command "SELECT name FROM pragma_table_info('service_requests') WHERE name='fulfillment_status'" | grep -q fulfillment_status; then
+            echo "fulfillment tracking columns already present"
+          else
+            npx wrangler d1 execute xwelio-db --remote --file migrations/0016_order_fulfillment_tracking.sql --yes
+          fi
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch
