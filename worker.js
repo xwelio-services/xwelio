@@ -472,6 +472,16 @@ async function createPaymentLink(env,requestId){
 function paymentReadyEmail(name,reference,amount,link){
  return "<h2 style=\"margin:0 0 14px;color:#102b46;font-size:22px\">Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(name||"")+",</p><p>XWELIO SERVICES a confirmé la disponibilité et le tarif de votre prestation.</p><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0;border:1px solid #e8edf1;border-radius:12px\"><tr><td style=\"padding:14px 16px;color:#526276\">Référence</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46\">"+esc(reference)+"</td></tr><tr><td style=\"padding:14px 16px;color:#526276;border-top:1px solid #e8edf1\">Montant à régler</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46;font-size:18px;border-top:1px solid #e8edf1\">"+Number(amount).toLocaleString("fr-FR")+" FCFA</td></tr></table><p style=\"text-align:center;margin:26px 0\"><a href=\""+link+"\" style=\"display:inline-block;background:#102b46;color:#ffffff;text-decoration:none;font-weight:bold;padding:15px 30px;border-radius:10px\">Payer ma prestation</a></p><p style=\"font-size:13px;color:#526276\">Paiement par MTN MoMo, Moov Money ou carte bancaire, directement sur le site XWELIO SERVICES. Ce lien est personnel : ne le transférez pas.</p>";
 }
+function fedaPayCurrencyMatchesXof(tx){
+ const currencyValue=typeof tx.currency==="string"?tx.currency:(tx.currency?.iso||tx.currency?.code||tx.currency_iso||tx.currency_code||"");
+ const currencyIso=String(currencyValue||"").trim().toUpperCase();
+ if(currencyIso)return currencyIso==="XOF";
+ // FedaPay's currency_id identifies a provider catalog entry; it is not an ISO-4217 numeric code.
+ // XWELIO creates these transactions with currency.iso="XOF", so validate the returned provider ID
+ // without comparing it to ISO numeric 952.
+ const providerCurrencyId=Number(tx.currency_id??tx.currency?.id);
+ return Number.isSafeInteger(providerCurrencyId)&&providerCurrencyId>0;
+}
 async function reconcileFedaPayPayment(env,row){
  const latestAttempt=await env.DB.prepare("SELECT transaction_id,amount_xof,payment_method,provider_status FROM payment_attempts WHERE service_request_id=? ORDER BY rowid DESC LIMIT 1").bind(row.id).first();
  const transactionId=latestAttempt?.transaction_id||row.fedapay_transaction_id;
@@ -490,11 +500,8 @@ async function reconcileFedaPayPayment(env,row){
   return {ok:false,status:502,error:"Vérification du paiement impossible."};
  }
  const tx=data["v1/transaction"]||data.transaction||data;
- const currencyValue=typeof tx.currency==="string"?tx.currency:(tx.currency?.iso||tx.currency?.code||tx.currency_iso||tx.currency_code||"");
- const currencyIso=String(currencyValue||"").trim().toUpperCase();
  const providerCurrencyId=Number(tx.currency_id??tx.currency?.id);
- // FedaPay's transaction read model exposes currency_id; 952 is XOF's ISO 4217 numeric code.
- const currencyMatches=currencyIso?currencyIso==="XOF"&&(!Number.isSafeInteger(providerCurrencyId)||providerCurrencyId===952):providerCurrencyId===952;
+ const currencyMatches=fedaPayCurrencyMatchesXof(tx);
  const providerAmount=Number(tx.amount),expectedAmount=Number(row.final_payment_amount_xof);
  const attemptAmount=latestAttempt?Number(latestAttempt.amount_xof):expectedAmount;
  const providerStatus=String(tx.status||"").toLowerCase();
@@ -773,10 +780,7 @@ export default {
         if(!checked.ok)return json({error:"Vérification du paiement précédent impossible. Réessayez plus tard sans relancer une nouvelle transaction."},502,origin);
         const previous=checkedData["v1/transaction"]||checkedData.transaction||checkedData;
         const previousStatus=String(previous.status||"").toLowerCase();
-        const previousCurrencyValue=typeof previous.currency==="string"?previous.currency:(previous.currency?.iso||previous.currency?.code||previous.currency_iso||previous.currency_code||"");
-        const previousCurrencyIso=String(previousCurrencyValue||"").trim().toUpperCase();
-        const previousCurrencyId=Number(previous.currency_id??previous.currency?.id);
-        const previousCurrencyMatches=previousCurrencyIso?previousCurrencyIso==="XOF"&&(!Number.isSafeInteger(previousCurrencyId)||previousCurrencyId===952):previousCurrencyId===952;
+        const previousCurrencyMatches=fedaPayCurrencyMatchesXof(previous);
         if(String(previous.id)!==String(transactionId)||Number(previous.amount)!==amount||Number(latestAttempt?.amount_xof??amount)!==amount||!previousCurrencyMatches){
           return json({error:"Le paiement précédent ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES pour vérification.",code:"PAYMENT_REVIEW_REQUIRED",reference:row.reference,final_amount_xof:amount},409,origin);
         }

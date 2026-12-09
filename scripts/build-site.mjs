@@ -56,7 +56,7 @@ for(const file of walk(out).filter(f=>/\.(html|js)$/.test(f))){
   let text=fs.readFileSync(file,"utf8");
   text=text.replaceAll("xwelioClientToken","xwelio_customer_token");
   if(file.endsWith(".html")){
-    text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script></head>');
+    text=text.replace("</head>",'<meta name="referrer" content="no-referrer"><script src="session-compat.js"></script><script src="directory-images.js"></script></head>');
     const adminScripts=path.basename(file)==="admin.html"
       ? '<script defer src="admin-email-test.js"></script>'
       : "";
