@@ -197,7 +197,7 @@ const renderProviderCard=(p)=>{
  photo.src=photoUrl||fallbackPhoto;photo.alt=photoUrl?"Photo de "+businessName:"Illustration locale pour la catégorie "+(p.category||"services");photo.loading="lazy";photo.decoding="async";
  photo.onerror=()=>{if(photoUrl){photo.onerror=null;photo.src=fallbackPhoto;photo.alt="Illustration locale pour la catégorie "+(p.category||"services");return;}photo.onerror=null;photo.src="assets/no-establishment-photo.svg";photo.alt="";};
  const name=document.createElement("h3");name.textContent=businessName;
- const trade=document.createElement("p");trade.className="directory-trade";trade.textContent=(window.xwelioDirectoryUniqueLabels?window.xwelioDirectoryUniqueLabels([p.specialty,p.category]):[p.specialty,p.category].filter(Boolean)).join(" · ");
+ const trade=document.createElement("p");trade.className="directory-trade";trade.textContent=(window.xwelioDirectoryUniqueLabels?window.xwelioDirectoryUniqueLabels([p.specialty||p.category]):[p.specialty||p.category].filter(Boolean)).join(" · ");
  const description=document.createElement("p");description.className="directory-description";description.textContent=window.xwelioDirectoryDescription?window.xwelioDirectoryDescription(p):String(p.description||"");
  const address=document.createElement("p");address.className="directory-zone";const addressText=(window.xwelioDirectoryUniqueText?window.xwelioDirectoryUniqueText([p.address,p.business_address,p.district,p.city]):[p.address,p.business_address,p.district,p.city].filter(Boolean)).join(", ");address.textContent=addressText;
  const reserve=document.createElement("a");reserve.className="button button-orange directory-booking-button";
