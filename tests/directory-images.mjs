@@ -17,6 +17,7 @@ assert.equal(api.xwelioDirectoryImage({category:"Commerce"}),"assets/slides/cent
 assert.equal(api.xwelioDirectoryImage({category:"Inconnu"}),"assets/slides/cotonou-centre-ville.jpg");
 assert.equal(api.xwelioDirectoryImage({category:"Commerce",photo_url:"/uploads/verified.jpg"}),"/uploads/verified.jpg");
 assert.deepEqual(Array.from(api.xwelioDirectoryUniqueLabels(["Restaurant","Restaurants"])),["Restaurant"]);
+assert.deepEqual(Array.from(api.xwelioDirectoryUniqueLabels(["Nettoyage professionnel et désinfection","Nettoyage"])),["Nettoyage professionnel et désinfection"]);
 assert.deepEqual(Array.from(api.xwelioDirectoryUniqueText(["Cotonou","Cotonou"])),["Cotonou"]);
 assert.equal(api.xwelioDirectoryDescription({specialty:"Restaurant",category:"Restaurants",city:"Cotonou",district:"Houeyiho",description:"Restaurant à Cotonou — Houeyiho"}),"");
 assert.equal(api.xwelioDirectoryDescription({description:"Cuisine béninoise, terrasse et plats du jour"}),"Cuisine béninoise, terrasse et plats du jour");
