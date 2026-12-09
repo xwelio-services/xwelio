@@ -823,7 +823,8 @@ export default {
       const submittedMode=clean(b?.mode,20);
       const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode||"card";
       if(!["mtn","moov","card"].includes(requestedMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
-      const fedapayMode=requestedMode==="mtn"||requestedMode==="moov"?requestedMode:null;
+      // FedaPay uses mtn_open for MTN Benin; keep "mtn" as the internal XWELIO key.
+      const fedapayMode=requestedMode==="mtn"?"mtn_open":requestedMode==="moov"?"moov":null;
       if(requestedMode==="card"&&!env.FEDAPAY_PUBLIC_KEY)return json({error:"Le formulaire sécurisé par carte n’est pas configuré. Choisissez MTN MoMo ou Moov Money."},503,origin);
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Le paiement en ligne n'est pas encore configuré."},503,origin);
       if(env.FEDAPAY_ENV && !["sandbox","live"].includes(env.FEDAPAY_ENV))return json({error:"Environnement FedaPay invalide."},503,origin);
@@ -907,11 +908,11 @@ export default {
       if(!tokenResponse.ok){console.error("FedaPay token",tokenResponse.status,tokenData);return json({error:tokenData?.message||"Impossible de préparer le lien de paiement."},502,origin);}
       const token=tokenData["v1/token"]||(typeof tokenData.token==="object"?tokenData.token:tokenData);
       const paymentUrl=token.url||token.payment_url;
-       const mobileMode=requestedMode;
+       const mobileMode=requestedMode==="mtn"?"mtn_open":requestedMode;
        if(mobileMode){
         // Paiement sans redirection : FedaPay envoie la demande de validation
         // Mobile Money sur le téléphone du client, qui reste sur xwelio.bj.
-        if(!["mtn","moov"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
+        if(!["mtn_open","moov"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
         let payPhone=String(b?.phone||row.phone||"").replace(/[^0-9+]/g,"");
         if(payPhone.startsWith("00229"))payPhone="+"+payPhone.slice(2);else if(payPhone.startsWith("229"))payPhone="+"+payPhone;else if(!payPhone.startsWith("+"))payPhone="+229"+payPhone;
         if(!/^\+22901\d{8}$/.test(payPhone))return json({error:"Saisissez un numéro Mobile Money béninois : 01 suivi de 8 chiffres."},400,origin);
