@@ -355,6 +355,10 @@ await test("admin provider directory aggregates all record types and supports sa
 await test("every transactional email has readable text, working action links and consistent branding",async()=>{
  const registered=await call("/api/clients/register",{method:"POST",body:{full_name:"Client & Courriel",email:"emailpayload@example.invalid",phone:"0197340000",password:"Email-payload-test-42"}});
  assert.equal(registered.status,201);assert.equal(registered.data.welcome_email_sent,true);
+  const welcomeMail=messages.findLast(m=>m.subject==="Bienvenue chez XWELIO SERVICES");
+  assert.ok(welcomeMail);assert.match(welcomeMail.html,/<h1[^>]*>Votre compte est prêt<\/h1>/);
+  assert.match(welcomeMail.html,/<img src="cid:xwelio-logo" alt=""/);
+  assert.match(welcomeMail.text,/^Votre compte est prêt\nBonjour /,"The welcome preview no longer repeats the brand name before the greeting");
  const requested=await call("/api/bookings",{method:"POST",body:{...booking,email:"emailpayload@example.invalid"}});
  assert.equal(requested.status,201);
  const price=await call("/api/admin/requests/"+requested.data.id+"/confirm-price",{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:14500}});

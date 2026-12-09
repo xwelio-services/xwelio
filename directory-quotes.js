@@ -154,7 +154,7 @@ export async function handleDirectoryQuotes(request, env, url, origin, h) {
     const rows = (await env.DB.prepare(`SELECT d.id,d.business_name,d.category,d.specialty,d.city,d.district,d.email,d.phone,d.source_url,d.verification_status,d.is_published,
       (SELECT count(*) FROM directory_media m WHERE m.listing_id=d.id AND m.status='approved') AS photos,
       (SELECT m.id FROM directory_media m WHERE m.listing_id=d.id AND m.status='pending' ORDER BY m.created_at DESC LIMIT 1) AS pending_photo_id
-      FROM directory_listings d ORDER BY d.category,d.business_name LIMIT 3000`).all()).results || [];
+       FROM directory_listings d ORDER BY d.category,d.business_name`).all()).results || [];
     return json({ listings: rows });
   }
   if (path === "/api/admin/directory/import" && method === "POST") {

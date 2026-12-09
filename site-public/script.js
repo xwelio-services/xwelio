@@ -385,11 +385,11 @@ document.querySelectorAll("img.local-first-image[data-photo]").forEach(img=>{
 
 
 // XWELIO SERVICES — diaporama d'accueil.
-// Chaque photo reste affichée SLIDE_MS (5 minutes). La suivante est entièrement
+// Chaque photo reste affichée 5 secondes. La suivante est entièrement
 // téléchargée et décodée avant d'apparaître en fondu PAR-DESSUS l'actuelle :
 // aucun écran vide ni saut. Une photo qui ne charge pas est simplement ignorée.
 (()=>{
- const SLIDE_MS=5*60*1000, FADE_MS=1200, KEY='xwelio_slide_state_v2';
+ const SLIDE_MS=5000, FADE_MS=1200, KEY='xwelio_slide_state_v2';
  const box=document.querySelector('.heritage-slideshow');
  if(!box)return;
  const slides=[...box.querySelectorAll('.heritage-slide')];

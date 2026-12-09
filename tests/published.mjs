@@ -47,6 +47,9 @@ for(const file of files.filter(f=>/\.(?:js|html)$/.test(f))){
 }
 assert.deepEqual(broken,[],"Published local navigation/assets must not disappear");
 assert.ok(!files.some(f=>/worker\.js|schema\.sql|\.dev\.vars|wrangler\.toml|deployed-schema/.test(f)),"Never publish backend/config/schema files");
+const adminDirectoryRows=JSON.parse(fs.readFileSync(path.join(root,"assets/annuaire-complet.json"),"utf8"));
+assert.ok(adminDirectoryRows.length>=5489&&adminDirectoryRows.some(row=>row.id==="public-cotonou-1")&&adminDirectoryRows.some(row=>row.id==="hotel-azalai-cotonou"),"The published admin directory must include the complete public catalogue and curated website listings.");
+assert.ok(fs.readFileSync(path.join(root,"admin.html"),"utf8").includes("assets/annuaire-complet.json"),"The admin directory must load the full published catalogue.");
 assert.equal(fs.readFileSync(path.join(root,"styles.css"),"utf8"),fs.readFileSync("site-public/styles.css","utf8"));
 const homeHtml=fs.readFileSync(path.join(root,"index.html"),"utf8");
 assert.ok(homeHtml.includes("heritage-slideshow"),"Keep the actual published homepage");
@@ -197,6 +200,10 @@ try{
  const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
   await phone.goto(base+"/index.html");
   await phone.waitForFunction(()=>{const img=document.querySelector(".heritage-slideshow .heritage-slide.is-active img");return Boolean(img&&img.complete&&img.naturalWidth>0);});
+   const firstSlide=await phone.locator(".heritage-slideshow .heritage-slide.is-active img").getAttribute("src");
+   await phone.waitForFunction((previous)=>{const img=document.querySelector(".heritage-slideshow .heritage-slide.is-active img");return Boolean(img&&img.getAttribute("src")!==previous&&img.complete&&img.naturalWidth>0);},firstSlide,{timeout:12000});
+   const transitionFrames=await phone.evaluate(async()=>{const slides=[...document.querySelectorAll(".heritage-slideshow .heritage-slide")],states=[];for(let i=0;i<24;i++){await new Promise(requestAnimationFrame);states.push(slides.some(s=>{const img=s.querySelector("img"),style=getComputedStyle(s);return style.visibility==="visible"&&Number(style.opacity)>0&&img?.naturalWidth>0;}));}return states;});
+   assert.ok(transitionFrames.every(Boolean),"At every sampled frame, a loaded slideshow image remains visible during transition");
   const slideshow=await phone.evaluate(()=>({background:getComputedStyle(document.querySelector(".heritage-slideshow")).backgroundColor,width:document.querySelector(".heritage-slideshow .heritage-slide.is-active img").naturalWidth}));
   assert.equal(slideshow.background,"rgb(233, 237, 239)","The slideshow must use the neutral loading background even when a more specific legacy rule exists");
   assert.ok(slideshow.width>0,"The active slideshow photo is loaded");
@@ -276,7 +283,7 @@ try{
   assert.equal(await phone.locator("#admTitle").innerText(),"Espace administrateur");
   await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(await phone.locator("#admTitle").innerText(),"Réglages");
-   assert.equal(await phone.locator("#admSubtitle").isVisible(),false,"Admin route subtitles stay hidden");
+    assert.equal(await phone.locator("#admSubtitle").count(),0,"Admin routes have no redundant subtitle");
   assert.equal(await phone.locator("#tabSettings").isVisible(),true);
   assert.equal(await phone.locator("#tabRequests").isVisible(),false,"A dedicated admin route must not show other tool pages");
    assert.equal(await phone.locator("#adminHomeGrid").isVisible(),false,"A function page must not repeat the home dashboard shortcuts");
@@ -288,6 +295,19 @@ try{
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
   await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
   assert.equal(await phone.locator("#adminHomeGrid").isVisible(),true,"The back arrow returns to the previous admin page");
+  assert.equal(await phone.locator("#adminHomeGrid small").count(),0,"Dashboard cards have no unnecessary descriptions");
+  await phone.locator('#adminHomeGrid [data-go="tabProviders"]').click();await phone.waitForURL("**/admin.html?view=providers");
+  assert.equal(await phone.locator("#admTitle").innerText(),"Prestataires");
+  assert.equal(await phone.locator("#tabProviders h2").count(),0,"The prestataires title is not repeated inside the page");
+  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+  await phone.locator('#adminHomeGrid [data-go="tabDirectory"]').click();await phone.waitForURL("**/admin.html?view=directory");
+  await phone.waitForFunction(()=>Number(document.querySelector("#directoryCatalogCount")?.textContent.match(/^\s*([\d\s]+)/)?.[1]?.replace(/\s/g,""))>=5489);
+  assert.ok(await phone.locator("#directoryGroups .directory-category-group").count()>0,"The admin directory is grouped by non-empty categories");
+  const firstDirectoryGroup=phone.locator("#directoryGroups .directory-category-group").first();
+  await firstDirectoryGroup.locator("summary").click();
+  await firstDirectoryGroup.locator(".directory-catalog-table").waitFor({state:"attached"});
+  assert.ok(await phone.locator("#directoryGroups .directory-catalog-table tbody tr").count()>0,"Opening an admin category shows its provider records");
+  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
  await phone.locator('#adminHomeGrid [data-go="tabApplications"]').click();await phone.waitForURL("**/admin.html?view=applications");
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
@@ -321,6 +341,10 @@ try{
    assert.equal(await magicPage.locator("#dashboard").isVisible(),false,"Locking the app returns to the passkey sign-in screen");
   await magicPage.close();
    console.log("PASS published browser: admin routes hide dashboard controls, return to the previous page and require sign-in after reload");
+  await phone.goto(base+"/services.html");
+  await phone.waitForFunction(()=>document.querySelector(".service-grid")?.classList.contains("catalog-ready"));
+  const visibleCategories=await phone.locator(".service-card[data-service]:not([hidden])").evaluateAll(cards=>cards.map(card=>Number(card.dataset.providerCount||0)));
+  assert.ok(visibleCategories.length>0&&visibleCategories.every(count=>count>0),"The services catalogue must hide every category with no matching provider.");
   await phone.goto(base+"/recherche.html?service=nettoyage&detail=nettoyage");
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
