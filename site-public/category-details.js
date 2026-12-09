@@ -65,19 +65,16 @@
   const el=document.createElement('article');el.className='directory-card directory-provider-card';
   const businessName=p.business_name||p.title||p.full_name||'Établissement';
   const officialPhoto=(p.photo_url||p.image_url||p.logo_url||'');
+  const fallbackPhoto=window.xwelioDirectoryImage?window.xwelioDirectoryImage(p):'assets/slides/cotonou-centre-ville.jpg';
   const photo=document.createElement('img');photo.className='directory-provider-photo';
-  photo.src=officialPhoto||'assets/no-establishment-photo.svg';
-  photo.alt=officialPhoto?('Photo publiée pour '+businessName):('Photo réelle non fournie pour '+businessName);
-  const photoStatus=document.createElement('p');photoStatus.className='directory-photo-status';
-  photoStatus.textContent=officialPhoto?'Photo publiée par la fiche':'Photo non fournie par l’établissement';
-  photo.loading='lazy';photo.decoding='async';photo.onerror=()=>{photo.onerror=null;photo.src='assets/no-establishment-photo.svg';photoStatus.textContent='Photo réelle indisponible — à vérifier';};
+  photo.src=officialPhoto||fallbackPhoto;
+  photo.alt=officialPhoto?('Photo publiée pour '+businessName):('Illustration locale pour la catégorie '+(p.category||category));
+  photo.loading='lazy';photo.decoding='async';photo.onerror=()=>{if(officialPhoto){photo.onerror=null;photo.src=fallbackPhoto;photo.alt='Illustration locale pour la catégorie '+(p.category||category);return;}photo.onerror=null;photo.src='assets/no-establishment-photo.svg';photo.alt='';};
   const name=document.createElement('h3');name.textContent=businessName;
-  const trade=document.createElement('p');trade.className='directory-trade';trade.textContent=[p.specialty,p.category].filter(Boolean).join(' · ')||detail||category;
-  const profileStatus=document.createElement('p');profileStatus.className='directory-status';
-  profileStatus.textContent=p.profile_status||(p.record_type==='partner'?'Partenaire XWELIO SERVICES vérifié':'Référence publique — inscription nationale et disponibilité à confirmer');
+  const trade=document.createElement('p');trade.className='directory-trade';trade.textContent=(window.xwelioDirectoryUniqueLabels?window.xwelioDirectoryUniqueLabels([p.specialty,p.category]):[p.specialty,p.category].filter(Boolean)).join(' · ')||detail||category;
   const description=document.createElement('p');description.className='directory-description';
-  description.textContent=p.description||([p.specialty||detail||category,p.city].filter(Boolean).join(' — '));
-  const addressValue=[p.address,p.business_address,p.district,p.city].filter(Boolean).join(', ');
+  description.textContent=window.xwelioDirectoryDescription?window.xwelioDirectoryDescription(p):String(p.description||'');
+  const addressValue=(window.xwelioDirectoryUniqueText?window.xwelioDirectoryUniqueText([p.address,p.business_address,p.district,p.city]):[p.address,p.business_address,p.district,p.city].filter(Boolean)).join(', ');
   const address=document.createElement('p');address.className='directory-zone';
   if(addressValue){const pin=document.createElement('span');pin.setAttribute('aria-hidden','true');pin.className='xw-icon';pin.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';address.append(pin,document.createTextNode(addressValue));}
   const link=document.createElement('a');link.className='button button-orange directory-booking-button';
@@ -91,12 +88,11 @@
   const providerKind=['partner','directory','accommodation'].includes(recordType)?recordType:'public_reference';
   link.href='reservation.html?service='+encodeURIComponent(bookingService)+'&detail='+encodeURIComponent(detail||p.specialty||'')+'&provider='+encodeURIComponent(p.id||'')+'&providerKind='+encodeURIComponent(providerKind)+'&providerName='+encodeURIComponent(businessName)+'&providerAddress='+encodeURIComponent(addressValue)+'&providerCity='+encodeURIComponent(p.city||'')+'&providerDistrict='+encodeURIComponent(p.district||'');
   link.textContent=(['hotels','appartements-meubles','loisirs'].includes(service))?'Réserver':'Faire une demande';
-  const isPartner=p.record_type==='partner'||Number(p.is_xwelio_partner)===1;
   let visual=photo;
-  if(!officialPhoto){el.classList.add('directory-card-compact');visual=document.createElement('span');visual.className='directory-monogram';visual.setAttribute('aria-hidden','true');visual.textContent=businessName.replace(/^(hôtel|hotel|restaurant|maquis|bar|pension|auberge|motel|salon|boutique|ets\.?|établissements?)\s+/i,'').replace(/[^\p{L}\p{N}]/gu,'').slice(0,2).toUpperCase()||'XS';}
-  el.append(visual,name,trade);
-  if(isPartner)el.append(profileStatus);
-  el.append(description);
+   if(!officialPhoto)el.classList.add('directory-card-compact');
+   el.append(visual,name);
+   if(trade.textContent)el.append(trade);
+   if(description.textContent)el.append(description);
   if(addressValue)el.append(address);
   el.append(link);
   return el;

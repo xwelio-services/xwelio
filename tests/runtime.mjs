@@ -445,7 +445,7 @@ await test("notification failure never rolls back an already persisted registrat
   const result=await call("/api/clients/register",{method:"POST",body:{full_name:"Second Test",email:"second@example.invalid",phone:"0197340000",password:"Test-password-45678"}});
   assert.equal(result.status,201);assert.equal(result.data.welcome_email_sent,false);
 });
-await test("FedaPay sandbox checkout uses the Benin phone format and numeric XOF currency",async()=>{
+await test("FedaPay sandbox checkout accepts its provider currency ID for XOF",async()=>{
   delete env.RESEND_API_KEY;
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
@@ -460,7 +460,7 @@ await test("FedaPay sandbox checkout uses the Benin phone format and numeric XOF
       assert.equal(data.customer.phone_number.country,"BJ");
       return Response.json({"v1/transaction":{id:12345}});
     }
-    return Response.json({"v1/transaction":{id:12345,amount:15000,currency_id:952,status}});
+    return Response.json({"v1/transaction":{id:12345,amount:15000,currency_id:17,status}});
   };
   const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
   assert.equal(checkout.status,200,JSON.stringify(checkout.data));
@@ -477,14 +477,14 @@ await test("declined payment can be retried and pending payment never creates a 
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
-  let created=0,pushes=0;const statuses=new Map();
+  let created=0,pushes=0,invalidCurrency=false;const statuses=new Map();
   globalThis.fetch=async(url,options={})=>{
     url=String(url);
     if(url.endsWith("/token"))return Response.json({token:"retry-token-"+created,url:"https://sandbox-checkout.fedapay.com/retry"});
     if(url.endsWith("/mtn")){pushes++;return Response.json({message:"ok"});}
     if(options.method==="POST"&&url.endsWith("/transactions")){created++;const id="retry-"+created;statuses.set(id,"pending");return Response.json({"v1/transaction":{id}});}
     if(options.method!=="POST"&&url.includes("/transactions/")){
-      const id=url.split("/").at(-1);return Response.json({"v1/transaction":{id,amount:12000,currency_id:952,status:statuses.get(id)||"pending"}});
+      const id=url.split("/").at(-1);return Response.json({"v1/transaction":{id,amount:12000,currency_id:17,...(invalidCurrency?{currency:{iso:"USD"}}:{}),status:statuses.get(id)||"pending"}});
     }
     throw Error("Unexpected FedaPay call "+url);
   };
@@ -498,6 +498,9 @@ await test("declined payment can be retried and pending payment never creates a 
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM payment_attempts WHERE service_request_id=?").get(r.data.id).n,2);
   const resend=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(resend.status,200);assert.equal(created,2,"A pending attempt is reused, not duplicated");assert.equal(pushes,3);
+  invalidCurrency=true;
+  const wrongCurrency=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
+  assert.equal(wrongCurrency.status,409);assert.equal(wrongCurrency.data.code,"PAYMENT_REVIEW_REQUIRED");assert.equal(created,2);assert.equal(pushes,3);
 });
 await test("FedaPay creation rejection explains provider reason without leaving a 4xx lock",async()=>{
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
@@ -524,7 +527,7 @@ await test("Mobile Money payment is requested from the XWELIO SERVICES page with
     if(url.endsWith("/token"))return Response.json({token:"push-token",url:"https://sandbox-checkout.fedapay.com/x"});
     if(url.endsWith("/mtn")){pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
     if(options.method==="POST"){const body=JSON.parse(options.body);assert.equal(body.mode,"mtn");assert.equal(body.customer.phone_number.number,"0197340000");return Response.json({"v1/transaction":{id:777}});}
-    return Response.json({"v1/transaction":{id:777,amount:12000,currency_id:952,status:"pending"}});
+    return Response.json({"v1/transaction":{id:777,amount:12000,currency_id:17,status:"pending"}});
   };
   const bad=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"orange",phone:"0197340000"}});
   assert.equal(bad.status,400);
@@ -532,6 +535,24 @@ await test("Mobile Money payment is requested from the XWELIO SERVICES page with
   assert.equal(res.status,200,JSON.stringify(res.data));assert.equal(res.data.mode,"mobile_push");
   assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"0197340001");assert.equal(pushed.phone_number.country,"BJ");
   assert.ok(!res.data.payment_url,"No external page is needed for Mobile Money");
+});
+await test("Moov selection reaches the Moov push endpoint and is stored as Moov",async()=>{
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  let createdMode="",pushEndpoint="",pushBody=null;
+  globalThis.fetch=async(url,options={})=>{
+    url=String(url);
+    if(url.endsWith("/token"))return Response.json({token:"moov-push-token",url:"https://sandbox-checkout.fedapay.com/moov"});
+    if(url.endsWith("/moov")){pushEndpoint="/moov";pushBody=JSON.parse(options.body);return Response.json({message:"ok"});}
+    if(options.method==="POST"){const body=JSON.parse(options.body);createdMode=body.mode;return Response.json({"v1/transaction":{id:"moov-transaction"}});}
+    return Response.json({"v1/transaction":{id:"moov-transaction",amount:12000,currency_id:17,status:"pending"}});
+  };
+  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"moov",phone:"+2290197340001"}});
+  assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.mode,"mobile_push");
+  assert.equal(createdMode,"moov");assert.equal(pushEndpoint,"/moov");
+  assert.equal(pushBody.phone_number.number,"0197340001");assert.equal(pushBody.phone_number.country,"BJ");
+  assert.equal(sql.prepare("SELECT payment_method FROM service_requests WHERE id=?").get(r.data.id).payment_method,"moov");
 });
 await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   const r=await call("/api/bookings",{method:"POST",body:booking});

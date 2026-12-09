@@ -88,10 +88,10 @@ globalThis.fetch=async(url,options={})=>{
    return Response.json({"v1/transaction":{id:"browser-fake-transaction"}});
   }
   if(String(url).endsWith("/transactions/browser-fake-transaction")){
-    return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency_id:952,status:"approved"}});
+    return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency_id:17,status:"approved"}});
    }
    if(String(url).endsWith("/transactions/admin-check-transaction")){
-    return Response.json({"v1/transaction":{id:"admin-check-transaction",amount:18000,currency_id:952,status:adminPaymentStatus}});
+    return Response.json({"v1/transaction":{id:"admin-check-transaction",amount:18000,currency_id:17,status:adminPaymentStatus}});
   }
  }
  throw Error("Unexpected external request in the isolated browser test: "+url);
@@ -375,7 +375,9 @@ try{
    assert.equal(await magicPage.evaluate(()=>localStorage.getItem("xwelio_admin_device")),null,"Admin sign-in is not persisted on the device");
   assert.equal(await magicPage.locator("header .main-nav").count(),0,"The admin only shows its logo in the header");
   await magicPage.locator("#installApp").waitFor({state:"hidden"});
+  const logoutResponse=magicPage.waitForResponse(response=>new URL(response.url()).pathname==="/api/admin/session/logout");
   await magicPage.locator("#logout").click();
+  await logoutResponse;
   await magicPage.locator("#dashboard").waitFor({state:"hidden"});
    assert.ok(adminLogoutResponses.some(result=>result.status===200&&!result.primaryToken),"Admin email-session logout reaches the authenticated revoke endpoint");
    assert.ok(sql.prepare("SELECT revoked_at FROM admin_sessions ORDER BY rowid DESC LIMIT 1").get()?.revoked_at,"Admin logout revokes the newest email session in D1");
@@ -396,6 +398,12 @@ try{
   const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
   assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
   assert.doesNotMatch(await serviceCard.innerText(),/non partenaire|Référenc/i,"Directory cards stay plain, without reference labels");
+  const serviceImage=serviceCard.locator("img.directory-provider-photo");
+  await serviceImage.waitFor();
+  assert.match(await serviceImage.getAttribute("src"),/assets\/slides\/.+\.jpg$/,"Listings without official photos receive an existing real local image");
+  await phone.waitForFunction(()=>{const img=document.querySelector("#categoryProviderDirectory .directory-provider-card img.directory-provider-photo");return Boolean(img&&img.complete&&img.naturalWidth>0);});
+  assert.doesNotMatch(await serviceCard.innerText(),/photo|illustration/i,"Directory cards show no visible photo captions or labels");
+  assert.equal(await serviceCard.locator(".directory-photo-status").count(),0,"No photo status caption is rendered");
   assert.doesNotMatch(await serviceCard.innerText(),/0197340000/,"Provider cards must not expose phone numbers");
   await phone.goto(base+"/recherche.html?service=hotels&detail=hotels");
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
