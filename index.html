@@ -36,7 +36,6 @@ footer{background:#091827;color:#d8e1e9;padding:32px 0}footer .foot{display:flex
 <section class="hero"><div class="wrap hero-inner">
 <div class="eyebrow">Votre quotidien, plus simple</div>
 <h1>Trouvez le bon professionnel, près de chez vous.</h1>
-<p>Livraison, dépannage, nettoyage, transport, logements et bien plus. Décrivez votre besoin : XWELIO vous aide à trouver la bonne solution au Bénin.</p>
 <form class="searchbox" id="heroSearch">
 <div class="field"><label for="searchService">Quel service recherchez-vous ?</label><select id="searchService"><option value="">Tous les services</option><option>Dépannage</option><option>Nettoyage</option><option>Livraison</option><option>Courses</option><option>Petits travaux</option><option>Assistance technique</option><option>Transport</option><option>Appartements meublés</option><option>Loisirs & sorties</option><option>Beauté & bien-être</option></select></div>
 <div class="field"><label for="searchArea">Dans quel quartier ou commune ?</label><input id="searchArea" placeholder="Ex. Fidjrossè, Cotonou" autocomplete="address-level2"></div>
@@ -45,7 +44,7 @@ footer{background:#091827;color:#d8e1e9;padding:32px 0}footer .foot{display:flex
 <div class="quick"><button type="button" data-quick="Livraison">🚚 Livraison urgente</button><button type="button" data-quick="Dépannage">🛠 Trouver un dépanneur</button><button type="button" data-quick="Appartements meublés">🏠 Réserver un appartement</button></div>
 </div></section>
 <section class="section" id="services"><div class="wrap">
-<div class="section-head"><div><div class="eyebrow dark">Nos services</div><h2>Que pouvons-nous faire pour vous ?</h2><p>Choisissez une catégorie pour découvrir les professionnels et les solutions disponibles.</p></div></div>
+<div class="section-head"><div><div class="eyebrow dark">Nos services</div><h2>Que pouvons-nous faire pour vous ?</h2></div></div>
 <div class="services">
 <button class="service" data-service="Dépannage"><span class="ico">🛠️</span><strong>Dépannage</strong><small>Plomberie, électricité, climatisation</small></button>
 <button class="service" data-service="Nettoyage"><span class="ico">🧹</span><strong>Nettoyage</strong><small>Maison, bureau, entretien</small></button>
@@ -59,7 +58,7 @@ footer{background:#091827;color:#d8e1e9;padding:32px 0}footer .foot{display:flex
 <button class="service" data-service="Beauté & bien-être"><span class="ico">✨</span><strong>Beauté & bien-être</strong><small>Soins et détente</small></button>
 </div></div></section>
 <section class="section white" id="professionnels"><div class="wrap">
-<div class="section-head"><div><div class="eyebrow dark">Le réseau XWELIO</div><h2>Explorez les professionnels</h2><p>Comparez les profils, les spécialités et les zones d’intervention. La disponibilité est confirmée avant toute prestation.</p></div></div>
+<div class="section-head"><div><div class="eyebrow dark">Le réseau XWELIO</div><h2>Explorez les professionnels</h2></div></div>
 <div class="filters">
 <div class="field"><label for="filterCategory">Service</label><select id="filterCategory"><option value="">Toutes les catégories</option><option>Dépannage</option><option>Nettoyage</option><option>Livraison</option><option>Courses</option><option>Petits travaux</option><option>Assistance technique</option><option>Transport</option><option>Appartements meublés</option><option>Loisirs & sorties</option><option>Beauté & bien-être</option></select></div>
 <div class="field"><label for="filterArea">Quartier / commune</label><input id="filterArea" placeholder="Ex. Akpakpa"></div>
@@ -152,11 +151,11 @@ $("requestForm").addEventListener("submit",async e=>{
   const token=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken");
   const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(data)});
   const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.error||"La demande n’a pas pu être enregistrée.");
-  sessionStorage.setItem("xwelioBookingDraft",JSON.stringify({...data,id:d.id,reference:d.reference,assignedProvider:d.assignedProvider,paymentAccessToken:d.payment_access_token}));
+   sessionStorage.setItem("xwelioBookingDraft",JSON.stringify({...data,id:d.id,bookingId:d.id,reference:d.reference,assignedProvider:d.assignedProvider,paymentAccessToken:d.payment_access_token}));
   sessionStorage.setItem("xwelioPayment:"+d.id,d.payment_access_token);
   $("summaryText").textContent="Référence : "+d.reference+" — Service : "+data.service+". Statut : "+(d.assignmentStatus==="assigned"?"professionnel sélectionné, confirmation nécessaire":"prise en charge à organiser");
   let link=$("requestPaymentLink");if(!link){link=document.createElement("a");link.id="requestPaymentLink";link.className="pill";link.textContent="Suivre ma demande et son paiement";$("requestSummary").append(link);}
-  link.href="paiement.html?request_id="+encodeURIComponent(d.id);
+   link.href="demande-confirmee.html";
   $("requestSummary").classList.add("show");$("requestStatus").textContent="Votre demande a bien été enregistrée.";$("requestStatus").className="status success";
   $("requestSummary").scrollIntoView({behavior:"smooth",block:"center"});form.reset();buildDynamic();
  }catch(err){$("requestStatus").textContent=err.message;$("requestStatus").className="status error";}

@@ -63,6 +63,8 @@ sql.exec(fs.readFileSync("migrations/0009_directory_quotes_media.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0010_payment_link_token.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0012_requested_providers.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0013_payment_attempts.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0014_admin_passkeys.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
@@ -182,7 +184,7 @@ try{
   await page.locator("#cancelRequest").waitFor();
   await page.locator("#contactSupportDetail").waitFor();
   assert.match(await page.locator("#requestDetailContent").innerText(),/18\s?000 FCFA/);
-  await page.locator("#requestPay").click();await page.waitForURL("**/paiement.html?request_id="+request.id);
+  await page.locator("#requestPay").click();await page.waitForURL("**/paiement.html?request_id="+request.id+"*");
   await page.goto(base+"/demande-client.html?id="+request.id);
   await page.locator("#contactSupportDetail").click();
   await page.locator("#requestSupportView:not([hidden])").waitFor();
@@ -236,7 +238,7 @@ try{
  await confirmPrice(guest.id);await phone.reload();
  await phone.locator("#openPayment:not([hidden])").click();
  await phone.waitForURL("**/paiement.html?**");
- await phone.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("18"));
+  await phone.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
   const checkoutPopupPromise=phone.waitForEvent("popup");
   await phone.locator('label[for="methodCard"]').click();
@@ -274,8 +276,11 @@ try{
   assert.equal(await phone.locator("#admTitle").innerText(),"Espace administrateur");
   await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(await phone.locator("#admTitle").innerText(),"Réglages");
+   assert.equal(await phone.locator("#admSubtitle").isVisible(),false,"Admin route subtitles stay hidden");
   assert.equal(await phone.locator("#tabSettings").isVisible(),true);
   assert.equal(await phone.locator("#tabRequests").isVisible(),false,"A dedicated admin route must not show other tool pages");
+   assert.equal(await phone.locator("#passkeyPanel").isVisible(),true,"The Face ID/passkey control is available in settings");
+   assert.equal(await phone.locator("#installHelp").count(),0,"The signed-in admin does not show app-install instructions");
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
  await phone.locator(".admin-back").click();await phone.waitForURL("**/admin.html");
  await phone.locator('#adminHomeGrid [data-go="tabApplications"]').click();await phone.waitForURL("**/admin.html?view=applications");

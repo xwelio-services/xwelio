@@ -10,13 +10,20 @@ import { database } from "./database.mjs";
 // Real browser, real application JS, real Worker + SQLite; external mail/payment
 // providers are isolated. No request is sent to the live XWELIO API.
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const publicRoot=path.join(root,"site-public");
 const {db,sql}=database();
 const env={DB:db,ADMIN_TOKEN:"browser-test-only"};
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png"};
 const server=http.createServer((req,res)=>{
   let name=decodeURIComponent(new URL(req.url,"http://test").pathname);
   if(name==="/")name="/index.html";
-  const file=path.resolve(root,"."+name);
+  let file=path.resolve(root,"."+name);
+  const referrer=req.headers.referer||"";
+  if(referrer){try{const refPath=decodeURIComponent(new URL(referrer).pathname),publicRef=path.resolve(publicRoot,"."+refPath),rootRef=path.resolve(root,"."+refPath);if(publicRef.startsWith(publicRoot+path.sep)&&fs.existsSync(publicRef)&&(!fs.existsSync(rootRef)||!fs.statSync(rootRef).isFile())){const publicFile=path.resolve(publicRoot,"."+name);if(publicFile.startsWith(publicRoot+path.sep)&&fs.existsSync(publicFile)&&fs.statSync(publicFile).isFile())file=publicFile;}}catch{}}
+  if(file.startsWith(root+path.sep)&&(!fs.existsSync(file)||!fs.statSync(file).isFile())){
+    const fallback=path.resolve(publicRoot,"."+name);
+    if(fallback.startsWith(publicRoot+path.sep))file=fallback;
+  }
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
   res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});fs.createReadStream(file).pipe(res);
 });
@@ -75,8 +82,8 @@ try{
   await page.locator(".confirm-price").click();
   await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("Prêt au paiement"));
   await page.goto(base+"/paiement.html?request_id="+booking.id);
-  await page.waitForFunction(()=>document.querySelector("#confirmedAmount")?.textContent.includes("15"));
-  assert.match(await page.locator("#confirmedAmount").innerText(),/15.000 FCFA/);
+  await page.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("15"));
+  assert.match(await page.locator("#payAmount").innerText(),/15.000 FCFA/);
   console.log("PASS browser: admin login, final price confirmation and client payment summary");
   // Seed only an unactivated account, then exercise activation and login in the UI.
   sql.exec(`INSERT INTO provider_applications(id,full_name,business_name,phone,email,category,specialty,city,status)
@@ -145,10 +152,13 @@ try{
   await phone.locator("#details").fill("Réservation invitée sur mobile.");
   await phone.locator("#submitBooking").click();await phone.waitForURL("**/recapitulatif.html");
   console.log("Browser: mobile recap opened");
-  await phone.getByRole("link",{name:"Consulter la page de paiement"}).click();
-  await phone.waitForFunction(()=>document.querySelector("#paymentStatus")?.textContent.includes("confirmation"));
+   await phone.getByRole("link",{name:"Suivre ma demande"}).click();
+   await phone.waitForURL("**/demande-confirmee.html");
+    await phone.waitForFunction(()=>{const text=document.querySelector("#paymentAvailability")?.textContent||"";return text&&!text.includes("Vérification de la disponibilité");});
+    assert.match(await phone.locator("#paymentAvailability").innerText(),/tarif final|paiement en ligne|déjà réglée/i,"The status page must explain whether payment is available");
   assert.ok(await phone.evaluate(()=>Boolean(sessionStorage.getItem("xwelioBookingDraft"))));
-  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   const mobileOverflow=await phone.evaluate(()=>Array.from(document.querySelectorAll("body *")).filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>window.innerWidth+1;}).slice(0,8).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,80),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})));
+   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),JSON.stringify(mobileOverflow));
   console.log("PASS browser: mobile reservation, recap and request-bound guest payment access");
   await phone.goto(base+"/index.html");
   await phone.locator("#reqName").fill("Invité Accueil");
@@ -159,9 +169,11 @@ try{
   await phone.locator("#reqDetails").fill("Demande depuis le formulaire principal.");
   await phone.locator("#submitRequest").click();
   await phone.locator("#requestPaymentLink").waitFor();
-  await phone.locator("#requestPaymentLink").click();
-  await phone.waitForFunction(()=>document.querySelector("#paymentStatus")?.textContent.includes("confirmation"));
-  console.log("PASS browser: homepage request and guest payment follow-up");
+   await phone.locator("#requestPaymentLink").click();
+   await phone.waitForURL("**/demande-confirmee.html");
+    await phone.waitForFunction(()=>{const text=document.querySelector("#paymentAvailability")?.textContent||"";return text&&!text.includes("Vérification de la disponibilité");});
+    assert.match(await phone.locator("#paymentAvailability").innerText(),/tarif final|paiement en ligne|déjà réglée/i,"The status page must explain whether payment is available");
+   console.log("PASS browser: homepage request opens its independent status page before payment");
   for(const file of ["index.html","espace-partenaire.html","candidature-partenaire.html","activation-partenaire.html"]){
     await phone.goto(base+"/"+file);await phone.waitForLoadState("networkidle");
   }

@@ -12,11 +12,10 @@
 <link rel="stylesheet" href="styles.css">
 <style>
 .pay-page{--navy:#0b1d31;--ink:#1c2e40;--muted:#64748b;--line:#e3e8ee;--paper:#f4f6f8;--gold:#c9a45c;--green:#1f7a4d;--red:#b42318;background:var(--paper)}
-.pay-main{width:min(1100px,calc(100% - 32px));margin:0 auto;padding:36px 0 64px;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.pay-main{width:min(720px,calc(100% - 32px));margin:0 auto;padding:24px 0 64px;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .pay-head{text-align:center;margin-bottom:26px}
 .pay-head .eyebrow{font-size:12px;letter-spacing:.16em;font-weight:800;color:#9a753b;text-transform:uppercase}
-.pay-head h1{font-size:clamp(26px,3.6vw,36px);color:var(--navy);margin:6px 0 4px}
-.pay-head p{color:var(--muted);margin:0}
+.pay-head h1{font-size:clamp(26px,3.6vw,36px);color:var(--navy);margin:6px 0 0}
 .pay-steps{display:flex;justify-content:center;gap:0;list-style:none;padding:0;margin:0 auto 28px;max-width:720px}
 .pay-steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:650;color:#94a3b8;position:relative;text-align:center}
 .pay-steps li::before{content:"";position:absolute;top:14px;left:-50%;width:100%;height:2px;background:#dbe2e9;z-index:0}
@@ -26,7 +25,7 @@
 .pay-steps li.done .dot{background:var(--navy);border-color:var(--navy);color:#fff}
 .pay-steps li.current .dot{border-color:var(--gold);color:var(--navy);box-shadow:0 0 0 4px #c9a45c33}
 .pay-steps li.done::before,.pay-steps li.current::before{background:var(--navy)}
-.pay-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;align-items:start}
+.pay-grid{display:block}
 .pay-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 14px 40px #0b1d3110}
 .pay-card h2{font-size:19px;color:var(--navy);margin:0 0 16px;display:flex;align-items:center;gap:10px}
 .pay-card h2 svg{flex:none;color:var(--gold)}
@@ -74,24 +73,28 @@
 .side-note{margin:16px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
 .back{display:inline-flex;align-items:center;gap:6px;margin-top:18px;color:var(--navy);font-weight:700;font-size:14px;text-decoration:none}
 .back:hover{text-decoration:underline}
+.payment-back{display:inline-flex;align-items:center;gap:9px;margin:0 0 18px;padding:9px 12px;border:1px solid #d8e1e8;border-radius:9px;background:#fff;color:var(--navy);font-size:14px;font-weight:700}
+.payment-back:hover{background:#f8fafb}
+.payment-reference{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f8fafb}
+.payment-reference span{color:var(--muted);font-size:13px}
+.payment-reference strong{color:var(--navy);font-size:14px;overflow-wrap:anywhere;text-align:right}
+.payment-amount[hidden]{display:none}
 .pay-receipt{text-align:center}
 .pay-receipt .ok-mark{width:64px;height:64px;border-radius:50%;background:#ecf7f1;color:var(--green);display:grid;place-items:center;margin:0 auto 12px}
 .pay-receipt h3{color:var(--navy);font-size:22px;margin:0 0 6px}
 .pay-receipt p{color:var(--muted);margin:0 0 16px}
-@media(max-width:900px){.pay-grid{grid-template-columns:1fr}.pay-side{order:-1}}
-@media(max-width:560px){.pay-main{padding-top:24px}.pay-card{padding:20px}.method-list{grid-template-columns:1fr;gap:8px}.method label{flex-direction:row;justify-content:flex-start;min-height:58px;padding:10px 14px;text-align:left}.method label small{margin-left:auto}.pay-steps li{font-size:10.5px}}
+@media(max-width:560px){.pay-main{padding-top:18px}.pay-card{padding:20px}.method-list{grid-template-columns:1fr;gap:8px}.method label{flex-direction:row;justify-content:flex-start;min-height:58px;padding:10px 14px;text-align:left}.method label small{margin-left:auto}.pay-steps li{font-size:10.5px}}
 @media print{.site-header,.footer,.pay-steps,.pay-form,.pay-btn,.back{display:none!important}.pay-card{box-shadow:none}}
 </style>
 </head>
 <body class="pay-page">
 <header class="site-header">
-<button aria-controls="mainNav" aria-expanded="false" aria-label="Ouvrir le menu" class="menu-toggle" title="Ouvrir le menu" type="button"><span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
-<a aria-label="XWELIO SERVICES — accueil" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
-<nav aria-label="Navigation principale" class="main-nav" id="mainNav"><a href="partenaires.html">À découvrir</a><a href="devenir-partenaire.html">Devenir partenaire</a><a href="contact.html">Contact</a><a href="connexion.html">Accès client</a></nav>
+<a aria-label="XWELIO SERVICES" class="brand-centered" href="index.html"><img alt="Logo officiel XWELIO SERVICES" decoding="async" fetchpriority="high" loading="eager" src="assets/logo-xwelio-transparent.png"/></a>
 </header>
 
 <main class="pay-main">
-<div class="pay-head"><div class="eyebrow">Paiement sécurisé</div><h1>Règlement de votre prestation</h1><p>Vous payez sur XWELIO SERVICES. Le traitement est assuré en arrière-plan par FedaPay.</p></div>
+<a class="payment-back" id="paymentBack" href="/espace-client.html" aria-label="Retour à la page précédente"><span aria-hidden="true">←</span> Retour à ma demande</a>
+<div class="pay-head"><div class="eyebrow">XWELIO SERVICES</div><h1>Paiement sécurisé</h1></div>
 
 <ol class="pay-steps" id="paySteps" aria-label="Étapes de votre commande">
 <li class="done"><span class="dot" aria-hidden="true">1</span>Demande envoyée</li>
@@ -102,15 +105,16 @@
 
 <div class="pay-grid">
 <section class="pay-card" aria-labelledby="payTitle">
-<h2 id="payTitle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Paiement sécurisé</h2>
+<h2 id="payTitle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Règlement de la demande</h2>
+<div class="payment-reference"><span>Référence</span><strong id="paymentReference">Chargement…</strong></div>
+<div class="pay-amount payment-amount" id="payAmountCard" hidden><span>Montant confirmé</span><strong id="payAmount">—</strong></div>
 
 <div class="status-box" id="paymentStatus" role="status" aria-live="polite">
 <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-<div><strong>Vérification de votre demande…</strong><p>Le paiement sera possible après confirmation du tarif définitif par XWELIO SERVICES.</p></div>
+<div><strong>Vérification de votre demande…</strong><p>Chargement du statut du paiement.</p></div>
 </div>
 
 <form class="pay-form" id="payForm" hidden novalidate>
-<div class="pay-amount"><span>Montant à régler</span><strong id="payAmount">—</strong></div>
 <fieldset class="method-list">
 <legend>Moyen de paiement</legend>
 <div class="method"><input type="radio" name="method" id="methodMtn" value="mtn_open" checked><label for="methodMtn"><span class="op-badge op-mtn" aria-hidden="true">MTN</span>MTN MoMo<small>Mobile Money</small></label></div>
@@ -127,35 +131,25 @@
 <h3>Paiement reçu</h3>
 <p>Merci. Votre prestation est confirmée ; XWELIO SERVICES transmet maintenant votre rendez-vous au prestataire. Un reçu vous est envoyé par e-mail.</p>
 <button class="pay-btn" type="button" onclick="window.print()">Imprimer le reçu</button>
-<a class="pay-btn ghost" href="espace-client.html">Suivre ma demande</a>
+<a class="pay-btn ghost" id="receiptFollowLink" href="/demande-client.html">Retour à ma demande</a>
 </div>
 
 <button class="pay-btn ghost" id="checkButton" type="button">Actualiser le statut</button>
 <a class="pay-btn ghost" id="paymentSupportLink" href="mailto:contact@xwelio.bj" hidden>Contacter le support</a>
 <ul class="pay-trust">
 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Connexion chiffrée</li>
-<li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Statut vérifié auprès de FedaPay</li>
+<li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Traitement sécurisé par FedaPay</li>
 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Aucune donnée bancaire stockée par XWELIO SERVICES</li>
 </ul>
 </section>
-
-<aside class="pay-card pay-side" aria-labelledby="summaryTitle">
-<h2 id="summaryTitle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>Votre commande</h2>
-<div class="summary-list" id="paymentSummary"><p class="side-note">Chargement de votre demande…</p></div>
-<div class="summary-total"><span>Total</span><p class="amount" id="confirmedAmount">Tarif à confirmer</p></div>
-<p class="side-note">Le tarif définitif est validé par XWELIO SERVICES avec le prestataire avant tout paiement. Aucun montant n’est prélevé sans votre validation.</p>
-<a class="back" href="espace-client.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Mon espace client</a>
-</aside>
 </div>
 </main>
-
-<footer class="footer"><a aria-label="Retour à l’accueil XWELIO SERVICES" class="footer-logo-link" href="index.html"><img alt="Logo officiel XWELIO SERVICES" class="footer-logo-image" decoding="async" loading="lazy" src="assets/logo-xwelio-transparent.png"/></a><a class="footer-partner-cta" href="devenir-partenaire.html">Devenir partenaire</a><div class="footer-bottom"><span>© 2026 XWELIO SERVICES</span><a href="mailto:contact@xwelio.bj">contact@xwelio.bj</a><a href="tel:+2290197340635">+229 01 97 34 06 35</a></div></footer>
 
 <script>
 (()=>{
  const API="https://xwelio-api.xwelio-services.workers.dev";
  const $=id=>document.getElementById(id);
-  const box=$("paymentSummary"),statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone"),support=$("paymentSupportLink");
+  const statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone"),support=$("paymentSupportLink");
  const icons={info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',err:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',wait:'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'};
  const show=(title,message,tone="info")=>{statusBox.className="status-box "+tone;statusBox.querySelector("svg").innerHTML=icons[tone]||icons.info;statusBox.querySelector("strong").textContent=title;statusBox.querySelector("p").textContent=message;};
  const steps=state=>{const order=["price","pay","done"],idx=order.indexOf(state);document.querySelectorAll("#paySteps li[data-step]").forEach(li=>{const i=order.indexOf(li.dataset.step);li.classList.toggle("done",i<idx||(state==="done"&&i<=idx));li.classList.toggle("current",i===idx&&state!=="done");});};
@@ -167,13 +161,13 @@
  const accessToken=params.get("access_token")||sessionStorage.getItem("xwelioPayment:"+requestId)||d.paymentAccessToken||localStorage.getItem("xwelio_customer_token")||sessionStorage.getItem("xwelio_customer_token")||localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken")||"";
  if(params.has("access_token")){sessionStorage.setItem("xwelioPayment:"+requestId,params.get("access_token"));params.delete("access_token");history.replaceState(null,"",location.pathname+"?"+params);}
  if(d.paymentAccessToken&&requestId)sessionStorage.setItem("xwelioPayment:"+requestId,d.paymentAccessToken);
- const renderSummary=(extra={})=>{
-  box.replaceChildren();
-  const rows=[["Référence",extra.reference||d.reference],["Prestation",[d.service,d.serviceDetail].filter(Boolean).join(" — ")],["Prestataire",d.providerName||d.assignedListing||(d.assignedProvider&&d.assignedProvider!=="Attribution en attente"?d.assignedProvider:"")],["Date souhaitée",[d.requestedDate,d.requestedTime].filter(Boolean).join(" à ")],["Client",d.name]];
-  rows.forEach(([k,v])=>{if(!v)return;const row=document.createElement("div");row.className="summary-row";const a=document.createElement("span");a.textContent=k;const b=document.createElement("strong");b.textContent=v;row.append(a,b);box.append(row);});
-  if(!box.children.length){const p=document.createElement("p");p.className="side-note";p.textContent="Les détails de votre demande sont disponibles dans votre espace client.";box.append(p);}
- };
- renderSummary();
+  const backLink=$("paymentBack");
+   const fallbackBack=()=>requestId?"/demande-client.html?id="+encodeURIComponent(requestId):"/espace-client.html";
+   const safeReturnTo=raw=>{try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&["/demande-client.html","/demande-confirmee.html"].includes(u.pathname))return u.pathname+u.search+u.hash;}catch{}return fallbackBack();};
+   backLink.href=safeReturnTo(params.get("return_to")||document.referrer||"");
+  backLink.addEventListener("click",event=>{try{const ref=new URL(document.referrer);if(ref.origin===location.origin&&ref.pathname!==location.pathname){event.preventDefault();history.back();}}catch{}});
+  $("receiptFollowLink").href=backLink.href;
+  $("paymentReference").textContent=d.reference||requestId||"—";
  if(!requestId){show("Demande introuvable","Ouvrez le lien de paiement reçu par e-mail ou depuis votre espace client.","err");check.hidden=true;return;}
  const normalizePhone=v=>{let p=String(v||"").replace(/[^0-9+]/g,"");if(p.startsWith("00229"))p=p.slice(5);else if(p.startsWith("+229"))p=p.slice(4);else if(p.startsWith("229")&&p.length===13)p=p.slice(3);return p;};
  if(phoneInput&&d.phone)phoneInput.value=normalizePhone(d.phone).replace(/(\d{2})(?=\d)/g,"$1 ").trim();
@@ -183,7 +177,7 @@
  let pollTimer=null,pollUntil=0,checkoutWindow=null,amountXof=0,lastStatus="";
   const startPolling=(ms=180000)=>{pollUntil=Date.now()+ms;if(!pollTimer)pollTimer=setInterval(()=>{if(Date.now()>pollUntil){stopPolling();if(lastStatus!=="paid")show("Paiement non confirmé pour l’instant","Si aucune demande n’est apparue, vérifiez le numéro et l’opérateur. Avant un nouvel essai, vérifiez aussi l’historique de votre portefeuille Mobile Money.","warn");setFormVisible(true);return;}refresh(true);},4000);};
  const stopPolling=()=>{if(pollTimer){clearInterval(pollTimer);pollTimer=null;}};
-  const setFormVisible=v=>{form.hidden=!v;pay.disabled=false;pay.textContent=lastStatus==="pending"?"Renvoyer la demande de paiement":amountXof?"Payer "+fcfa(amountXof):"Payer maintenant";};
+   const setFormVisible=v=>{form.hidden=!v;pay.disabled=false;pay.textContent=["declined","canceled","cancelled","refunded","failed","expired"].includes(lastStatus)?"Réessayer le paiement":lastStatus==="pending"?"Renvoyer la demande de paiement":amountXof?"Payer "+fcfa(amountXof):"Payer maintenant";};
   const showPaymentSupport=()=>{
    if(!support)return;
    const ref=d.reference||requestId||"demande";
@@ -195,10 +189,10 @@
    const r=await fetch(API+"/api/payments/status?request_id="+encodeURIComponent(requestId),{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});
     const j=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(j.error||"Erreur de vérification");error.status=r.status;error.code=j.code;throw error;}
    lastStatus=j.payment_status;
-    if(j.reference&&!d.reference){d.reference=j.reference;renderSummary(j);}
+     if(j.reference&&!d.reference){d.reference=j.reference;$("paymentReference").textContent=j.reference;}
    amountXof=Number(j.final_amount_xof)||0;
-   $("confirmedAmount").textContent=amountXof?fcfa(amountXof):"Tarif à confirmer";
    $("payAmount").textContent=amountXof?fcfa(amountXof):"—";
+    $("payAmountCard").hidden=!amountXof;
    if(j.payment_status==="paid"){stopPolling();steps("done");form.hidden=true;receipt.hidden=false;check.hidden=true;show("Paiement confirmé","Votre paiement a été confirmé par FedaPay. Merci de votre confiance.","ok");try{checkoutWindow?.close()}catch{}return;}
     if(j.payment_status==="ready"||j.payment_status==="pending"){
     steps("pay");
@@ -213,7 +207,7 @@
    }
    stopPolling();form.hidden=true;
    if(j.payment_status==="creating"){steps("pay");show("Vérification nécessaire","Une transaction est en préparation. Si cet état persiste, contactez XWELIO SERVICES avant toute nouvelle tentative.","warn");}
-   else if(["declined","canceled","refunded"].includes(j.payment_status)){steps("pay");show("Paiement non abouti",j.payment_status==="declined"?"Le paiement a été refusé par l’opérateur. Contactez XWELIO SERVICES pour préparer une nouvelle tentative.":"Le paiement a été annulé. Contactez XWELIO SERVICES pour préparer une nouvelle tentative.","err");}
+    else if(["declined","canceled","cancelled","refunded","failed","expired"].includes(j.payment_status)){steps("pay");setFormVisible(Boolean(j.payment_configured));show("Paiement non abouti","La tentative précédente n’a pas abouti. Vous pouvez réessayer ; vérifiez le statut de votre portefeuille avant de valider une nouvelle demande.","err");}
    else{steps("price");show("En attente de confirmation","XWELIO SERVICES vérifie la disponibilité avec le prestataire et vous communique le tarif définitif. Aucun paiement n’est demandé avant cette confirmation.","info");}
    }catch(e){
     if(e.status===409){
