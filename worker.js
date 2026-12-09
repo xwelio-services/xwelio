@@ -48,7 +48,7 @@ async function sendTransactionalEmail(env,to,subject,html){
 function emailShell(content){
  // En-tête identique sur ordinateur, tablette et téléphone : logo toujours centré
  // (align + text-align + margin auto, compatible Gmail, Outlook et Apple Mail).
- return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f7"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px"><tr><td align="center" valign="middle" style="padding:26px 20px 22px;text-align:center;border-bottom:1px solid #e8edf1;background:#ffffff;border-radius:16px 16px 0 0"><img src="cid:xwelio-logo" alt="XWELIO SERVICES" width="240" align="center" style="display:block;margin:0 auto;width:240px;max-width:80%;height:auto;border:0;outline:none;text-decoration:none;color:#102b46;font-size:22px;font-weight:bold"></td></tr><tr><td align="left" style="padding:30px 28px;line-height:1.65;font-size:15px">${content}</td></tr><tr><td align="center" style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8;border-radius:0 0 16px 16px"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></td></tr></table></body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f7"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px"><tr><td align="center" valign="middle" style="padding:26px 20px 22px;text-align:center;border-bottom:1px solid #e8edf1;background:#ffffff;border-radius:16px 16px 0 0"><img src="cid:xwelio-logo" alt="" width="240" align="center" style="display:block;margin:0 auto;width:240px;max-width:80%;height:auto;border:0;outline:none;text-decoration:none;color:#102b46;font-size:22px;font-weight:bold"></td></tr><tr><td align="left" style="padding:30px 28px;line-height:1.65;font-size:15px">${content}</td></tr><tr><td align="center" style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8;border-radius:0 0 16px 16px"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></td></tr></table></body></html>`;
 }
 const handlePartnerRoute = (() => {
 const uid=()=>crypto.randomUUID();
@@ -274,7 +274,7 @@ async function handlePartnerRoute(request,env,url,origin){
   await DB.prepare("INSERT INTO customer_accounts (id,full_name,email,phone,password_salt,password_hash,is_active,created_at,updated_at) VALUES(?,?,?,?,?,?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,email,phone,p.salt,p.hash).run();
   await DB.prepare("INSERT INTO customer_sessions (id,customer_id,token_hash,expires_at,created_at) VALUES(?,?,?, ?,CURRENT_TIMESTAMP)").bind(uid(),id,await sha(raw),expires.expires_at).run();
   const site="https://xwelio.bj";
-  const welcomeHtml=`<h1 style="margin:0 0 16px;color:#102b46;font-size:25px">Bienvenue chez XWELIO SERVICES !</h1><p>Bonjour ${esc(name)},</p><p>Nous sommes heureux de vous accueillir sur <strong>XWELIO SERVICES</strong>, votre plateforme multiservices du quotidien au Bénin.</p><p>Votre compte vient d'être créé avec succès. Vous pouvez désormais vous connecter avec votre adresse e-mail et le mot de passe que vous avez choisi, puis découvrir les offres et services disponibles sur la plateforme.</p><p style="text-align:center;margin:28px 0"><a href="${site}/connexion.html?espace=client&amp;source=welcome" style="display:inline-block;padding:15px 24px;background:#286348;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:bold;letter-spacing:.3px">DÉCOUVRIR XWELIO SERVICES</a></p><p style="font-size:13px;color:#64748b">Ce bouton vous conduit à la page de connexion. Après connexion, vous pourrez parcourir toutes les offres de XWELIO SERVICES.</p>`;
+  const welcomeHtml=`<h1 style="margin:0 0 16px;color:#102b46;font-size:25px">Votre compte est prêt</h1><p>Bonjour ${esc(name)},</p><p>Votre compte XWELIO SERVICES est créé. Connectez-vous pour accéder aux services et offres disponibles.</p><p style="text-align:center;margin:28px 0"><a href="${site}/connexion.html?espace=client&amp;source=welcome" style="display:inline-block;padding:15px 24px;background:#286348;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:bold;letter-spacing:.3px">Accéder à mon compte</a></p>`;
   const welcomeEmailSent=await mailTo(env,email,"Bienvenue chez XWELIO SERVICES",welcomeHtml);
   return json({success:true,token:raw,client:{id,full_name:name,email,phone},welcome_email_sent:welcomeEmailSent},201,origin);
  }
@@ -508,7 +508,7 @@ export default {
         const accommodationArgs=[];
         if(city){accommodationSql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";accommodationArgs.push(city,city);}
         if(detail){accommodationSql+=" AND lower(title || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";accommodationArgs.push(detail);}
-        const accommodationResult=await env.DB.prepare(accommodationSql+" ORDER BY created_at DESC LIMIT 100").bind(...accommodationArgs).all();
+         const accommodationResult=await env.DB.prepare(accommodationSql+" ORDER BY created_at DESC").bind(...accommodationArgs).all();
         let directorySql=`SELECT id,business_name,city,district,description,photo_url,phone,
           'directory' AS record_type,availability_status AS availability,
           verification_status,is_xwelio_partner
@@ -517,7 +517,7 @@ export default {
         const directoryArgs=[];
         if(city){directorySql+=" AND (lower(city)=lower(?) OR lower(coalesce(district,'')) LIKE '%' || lower(?) || '%')";directoryArgs.push(city,city);}
         if(detail){directorySql+=" AND lower(business_name || ' ' || coalesce(description,'')) LIKE '%' || ? || '%'";directoryArgs.push(detail);}
-        const directoryResult=await env.DB.prepare(directorySql+" ORDER BY business_name LIMIT 1500").bind(...directoryArgs).all();
+         const directoryResult=await env.DB.prepare(directorySql+" ORDER BY business_name").bind(...directoryArgs).all();
         try{const ids=new Set(((await env.DB.prepare("SELECT DISTINCT listing_id FROM directory_media WHERE status='approved'").all()).results||[]).map(r=>r.listing_id));for(const row of directoryResult.results||[]) if(ids.has(row.id)) row.photo_url=listingImageUrl(url.origin,row.id);}catch{}
         const providers=[...(accommodationResult.results||[]),...(directoryResult.results||[])]
           .map(({phone,whatsapp,email,contact_phone,...provider})=>provider);
@@ -529,12 +529,12 @@ export default {
           photo_url,price_info,availability,provider_type,is_available_for_delivery,
           'partner' AS record_type, NULL AS source_url, NULL AS website, NULL AS coverage_areas,
           'verified' AS verification_status, 1 AS is_xwelio_partner
-          FROM providers WHERE status='approved' ORDER BY created_at DESC LIMIT 500`).all(),
+           FROM providers WHERE status='approved' ORDER BY created_at DESC`).all(),
         env.DB.prepare(`SELECT id,NULL AS full_name,business_name,phone,whatsapp,email,category,specialty,description,city,district,
           photo_url,NULL AS price_info,availability_status AS availability,'directory' AS provider_type,
           0 AS is_available_for_delivery,'directory' AS record_type,source_url,website,coverage_areas,
           verification_status,is_xwelio_partner
-          FROM directory_listings WHERE is_published=1 ORDER BY business_name LIMIT 1500`).all()
+           FROM directory_listings WHERE is_published=1 ORDER BY business_name`).all()
       ]);
 
       let photoIds=new Set();

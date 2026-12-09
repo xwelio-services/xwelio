@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 // Assemble the existing static site: published public UI + corrected private
@@ -16,6 +17,36 @@ for(const file of ["styles.css","script.js","booking.js"])copy(file);
 // than exposing a second, legacy-branded homepage.
 fs.writeFileSync(path.join(out,"demande-service.html"),'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faire une demande — XWELIO SERVICES</title><link rel="stylesheet" href="styles.css"></head><body><main class="section"><p>Cette page a été regroupée avec le formulaire actuel de XWELIO SERVICES.</p><a class="button button-orange" href="reservation.html">Continuer vers ma demande</a></main><script>location.replace("reservation.html"+location.search)</script></body></html>');
 for(const file of fs.readdirSync(path.join(root,"site-public")).filter(f=>f==="assets"||/\.(html|css|js|webmanifest)$/.test(f)))copy("site-public/"+file,file);
+// Keep the admin catalogue aligned with every public category page, including
+// the curated reference entries defined alongside the category rendering code.
+const categorySource=fs.readFileSync(path.join(root,"site-public/category-details.js"),"utf8");
+const extractArray=(marker)=>{
+  const markerIndex=categorySource.indexOf(marker);
+  if(markerIndex<0)throw new Error("Missing curated directory data: "+marker);
+  const start=categorySource.indexOf("[",markerIndex+marker.length);
+  let depth=0,quote="",escaped=false;
+  for(let i=start;i<categorySource.length;i++){
+    const char=categorySource[i];
+    if(quote){if(escaped)escaped=false;else if(char==="\\")escaped=true;else if(char===quote)quote="";continue;}
+    if(char==="'"||char==='"'||char==="`"){quote=char;continue;}
+    if(char==="[")depth++;
+    else if(char==="]"&&--depth===0)return vm.runInNewContext(categorySource.slice(start,i+1),Object.create(null),{timeout:1000});
+  }
+  throw new Error("Unclosed curated directory data: "+marker);
+};
+const curatedRows=extractArray("const publicListings =").map((row,index)=>({
+  id:"public-cotonou-"+(index+1),business_name:row[0],category:row[1],specialty:row[2],district:row[3],city:row[4],
+  description:row[2]+" à "+row[4]+(row[3]?" — "+row[3]:""),record_type:"public_reference",is_xwelio_partner:0,verification_status:"Référencement public"
+}));
+const officialHotels=extractArray("const officialHotelListings =");
+const publicReferences=JSON.parse(fs.readFileSync(path.join(out,"assets/annuaire-public.json"),"utf8"));
+const normalizeDirectory=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const completeDirectory=new Map();
+for(const row of [...publicReferences,...curatedRows,...officialHotels]){
+  const name=row.business_name||row.title||row.full_name,key=normalizeDirectory(name)+"|"+normalizeDirectory(row.city);
+  if(name&&!completeDirectory.has(key))completeDirectory.set(key,row);
+}
+fs.writeFileSync(path.join(out,"assets/annuaire-complet.json"),JSON.stringify([...completeDirectory.values()]));
 // Private pages retain the corrected controls, price and commission management.
 for(const file of ["admin.html","espace-partenaire.html","activation-partenaire.html","candidature-partenaire.html","paiement.html"])copy(file);
 copy("scripts/session-compat.js","session-compat.js");

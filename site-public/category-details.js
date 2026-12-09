@@ -124,7 +124,7 @@
   'commerce':/commerce|boutique|magasin|vente|supermarche|retail/,
   'autres-services':/jardinage|photographie|photographe|video|evenementiel|autres services/
  };
- const PAGE=36;let shown=PAGE,currentCity='Cotonou',currentQuery='';
+  let currentCity='all',currentQuery='';
  const render=()=>{
   const sourceText=p=>norm([p.category,p.specialty,p.description,p.business_name,p.title,p.full_name].filter(Boolean).join(' '));
   const categoryOf=p=>norm(p.category||'').replace(/\s+/g,' ').trim();
@@ -181,16 +181,16 @@
   const citySelect=document.createElement('select');citySelect.setAttribute('aria-label','Filtrer par ville');
   citySelect.append(new Option('Toutes les villes ('+allRows.length+')','all'));
   cities.forEach(c=>citySelect.append(new Option(c+' ('+cityCounts.get(c)+')',c)));
-  citySelect.value=currentCity;citySelect.addEventListener('change',()=>{currentCity=citySelect.value;shown=PAGE;render();});
+   citySelect.value=currentCity;citySelect.addEventListener('change',()=>{currentCity=citySelect.value;render();});
   cityLabel.append(citySelect);
   const searchLabel=document.createElement('label');searchLabel.className='directory-tool';searchLabel.textContent='Nom ou quartier';
   const searchInput=document.createElement('input');searchInput.type='search';searchInput.placeholder='Ex. Haie Vive, Fidjrossè…';searchInput.value=currentQuery;
-  let typing;searchInput.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{currentQuery=searchInput.value;shown=PAGE;render();const again=root.querySelector('.directory-tools input');if(again){again.focus();again.setSelectionRange(again.value.length,again.value.length);}},250);});
+   let typing;searchInput.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{currentQuery=searchInput.value;render();const again=root.querySelector('.directory-tools input');if(again){again.focus();again.setSelectionRange(again.value.length,again.value.length);}},250);});
   searchLabel.append(searchInput);
   if(allRows.length>12)tools.append(cityLabel,searchLabel);
   const count=document.createElement('p');count.className='directory-results-count';count.textContent=rows.length+' établissement'+(rows.length>1?'s':'')+(currentCity!=='all'?' à '+currentCity:'');
   root.append(tools,count);
-  if(rows.length)rows.slice(0,shown).forEach(p=>root.append(card(p)));
+   if(rows.length){const fragment=document.createDocumentFragment();rows.forEach(p=>fragment.append(card(p)));root.append(fragment);}
   else {
    const empty=document.createElement('div');empty.className='directory-empty-message';
    const text=document.createElement('p');text.textContent=currentQuery?'Aucun établissement ne correspond à cette recherche.':'Aucun établissement affiché pour cette prestation pour le moment.';
@@ -198,7 +198,6 @@
    request.textContent='Demander cette prestation';
    empty.append(text,request);root.append(empty);
   }
-  if(rows.length>shown){const more=document.createElement('button');more.type='button';more.className='button directory-more';more.textContent='Afficher plus ('+(rows.length-shown)+' restants)';more.addEventListener('click',()=>{shown+=PAGE;render();});root.append(more);}
  };
 
  if(!service){root.innerHTML='';return;}
