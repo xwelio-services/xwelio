@@ -252,7 +252,27 @@
      await loadFedaPayCheckout();
      form.hidden=true;fedapayEmbed.hidden=false;
      show("Paiement sécurisé","Vérifiez « Carte bancaire » dans le formulaire avant de confirmer. Le statut se met à jour sur XWELIO SERVICES.","wait");
-     window.FedaPay.init({public_key:j.checkout_public_key,environment:j.checkout_environment,transaction:{id:j.transaction_id},container:"#fedapayEmbed",onComplete:()=>refresh(true)});
+     const transactionId=Number(j.transaction_id);
+     if(!Number.isSafeInteger(transactionId)||transactionId<=0)throw Error("Identifiant de transaction FedaPay invalide.");
+     window.FedaPay.init({
+      public_key:j.checkout_public_key,
+      environment:j.checkout_environment,
+      locale:"fr",
+      transaction:{id:transactionId},
+      container:"#fedapayEmbed",
+      onComplete:(result)=>{
+       if(result?.reason===window.FedaPay.CHECKOUT_COMPLETED){
+        stopPolling();
+        refresh(false);
+       }else if(result?.reason===window.FedaPay.DIALOG_DISMISSED){
+        stopPolling();
+        fedapayEmbed.hidden=true;
+        setFormVisible(true);
+        show("Paiement interrompu","Le formulaire bancaire a été fermé. Vérifiez le statut de la transaction avant de choisir un autre moyen de paiement.","warn");
+        refresh(true);
+       }
+      }
+     });
      startPolling(900000);
      return;
    }
