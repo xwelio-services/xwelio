@@ -21,3 +21,8 @@ database_id = "8364df4e-f94a-4937-99f8-d9b87bbda5e0"
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "xwelio-partner-files"
+
+# Keep structured Worker logs available for payment diagnostics.
+[observability]
+enabled = true
+head_sampling_rate = 1.0
