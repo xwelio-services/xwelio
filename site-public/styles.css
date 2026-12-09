@@ -3191,7 +3191,7 @@ html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-si
 /* XWELIO SERVICES — diaporama d'accueil, règles finales (remplacent les précédentes).
    La photo suivante apparaît en fondu au-dessus de la photo actuelle, qui reste
    visible jusqu'à la fin du fondu : jamais de fond vide ni d'image intermédiaire. */
-body.home-page .heritage-slideshow{background:#e9edef!important;background-image:none!important}
+ body.home-page .hero-visual.heritage-slideshow{background:#e9edef!important;background-image:none!important}
 body.home-page .heritage-slideshow::before{display:none!important;content:none!important}
 body.home-page .heritage-slideshow .heritage-slide,
 body.home-page .heritage-slideshow.slideshow-loading .heritage-slide{position:absolute!important;inset:0!important;margin:0!important;opacity:0!important;visibility:hidden!important;z-index:1!important;transition:none!important;background:transparent!important}
