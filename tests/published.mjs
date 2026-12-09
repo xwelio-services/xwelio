@@ -68,6 +68,8 @@ sql.exec(fs.readFileSync("migrations/0011_admin_devices_push.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0012_requested_providers.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0013_payment_attempts.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0014_admin_passkeys.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0015_payment_confirmation_email.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0016_order_fulfillment_tracking.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
@@ -134,6 +136,9 @@ async function context(viewport){
    if(url.hostname==="sandbox-checkout.fedapay.com"){
     await route.fulfill({status:200,contentType:"text/html",body:"<!doctype html><title>FedaPay sandbox test</title><p>Sandbox checkout stub</p>"});return;
    }
+    if(url.hostname==="cdn.fedapay.com"&&url.pathname==="/checkout.js"){
+     await route.fulfill({status:200,contentType:"application/javascript",body:"window.FedaPay={init:function(o){window.__xwelioCheckout={publicKey:o.public_key,environment:o.environment,transaction:o.transaction,container:o.container};document.querySelector(o.container).innerHTML='<div data-fedapay-widget=\"ready\">Checkout sécurisé de test</div>';}};"});return;
+    }
   if(url.origin!==base){await route.abort();return;}
   await route.continue();
  });
@@ -202,6 +207,22 @@ try{
  await page.locator("#requestCancelledView:not([hidden])").waitFor();
  assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(request.id).status,"cancelled");
   console.log("PASS published browser: request detail shows secure payment, cancel and support options");
+   const trackedCustomer=sql.prepare("SELECT id FROM customer_accounts WHERE email='public@example.invalid'").get();
+   const trackingId="published-track-order";
+   sql.prepare("INSERT INTO service_requests(id,reference,customer_name,phone,category,specialty,description,city,district,status,customer_id,requested_provider_name,requested_provider_kind,final_payment_amount_xof,commission_xof,payment_status,payment_method) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(trackingId,"XW-TRACK-TEST-01","Client Public","0197340000","Livraison","Livraison de colis","Commande de test payée","Cotonou","Test","assigned",trackedCustomer.id,"INOVA EXPRESS","directory",10000,1500,"paid","mtn");
+   await page.goto(base+"/espace-client.html");await page.locator("#customerDashboard:not([hidden])").waitFor();
+   await page.locator('[data-client-page="requests"]').click();
+   const trackedCard=page.locator("#customerOrders .customer-order").filter({hasText:"XW-TRACK-TEST-01"});
+   await trackedCard.waitFor();
+   assert.match(await trackedCard.innerText(),/Suivi de la commande[\s\S]*À transmettre au prestataire/i);
+   assert.match(await trackedCard.locator(".customer-order-open").innerText(),/Suivre ma commande/);
+   await trackedCard.locator(".customer-order-open").click();
+   await page.locator(".fulfillment-tracking").waitFor();
+   assert.match(await page.locator(".fulfillment-tracking").innerText(),/Paiement confirmé[\s\S]*Transmise au prestataire[\s\S]*Prise en charge[\s\S]*Confirmée et enregistrée/);
+   await page.locator("#refreshOrderTracking").click();
+   await page.waitForFunction(()=>document.querySelector("#requestDetailMessage")?.textContent.includes("suivi de votre commande est à jour"));
+   console.log("PASS published browser: paid client orders expose a follow-up button and refreshable provider timeline");
   await page.goto(base+"/nouvelle-demande.html");
   await page.locator("#clientRequestCategory").selectOption("Appartements meublés");
   await page.locator("#clientRequestCity").fill("Cotonou");
@@ -261,22 +282,22 @@ try{
  await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
  const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before+1);
- env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_ENV="sandbox";
+ env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_PUBLIC_KEY="synthetic-public-key";env.FEDAPAY_ENV="sandbox";
  await confirmPrice(guest.id);await phone.reload();
  await phone.locator("#openPayment:not([hidden])").click();
  await phone.waitForURL("**/paiement.html?**");
   await phone.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
-  const checkoutPopupPromise=phone.waitForEvent("popup");
+  const pageCountBeforeCheckout=ctx.pages().length;
   await phone.locator('label[for="methodCard"]').click();
   await phone.locator("#payButton").click();
-  const checkoutPopup=await checkoutPopupPromise;
-  await checkoutPopup.waitForURL("https://sandbox-checkout.fedapay.com/test");
-  assert.match(phone.url(),/\/paiement\.html\?/,"XWELIO must remain open in the original tab");
+  await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id==="browser-fake-transaction");
+  assert.equal(ctx.pages().length,pageCountBeforeCheckout,"Card checkout stays in the XWELIO page without opening another tab");
+  assert.equal(await phone.locator("#fedapayEmbed").isVisible(),true,"FedaPay checkout is embedded inside XWELIO");
+  assert.equal(await phone.locator("#fedapayEmbed [data-fedapay-widget='ready']").count(),1);
   assert.equal(fedapayCreates,1,"The isolated checkout starts one FedaPay transaction");
-  await checkoutPopup.close();
   await phone.waitForFunction(()=>document.querySelector("#paymentStatus strong")?.textContent==="Paiement confirmé");
-  console.log("PASS published browser: guest payment keeps XWELIO open, opens FedaPay separately and refreshes verified status");
+  console.log("PASS published browser: card checkout is embedded in XWELIO and refreshes verified status");
  await phone.goto(base+"/devenir-partenaire.html");
  const partnerForm=phone.locator("#partnerFormElement");
  for(const [name,value] of Object.entries({business_name:"Entreprise Navigateur",full_name:"Partenaire Public",email:"partner-public@example.invalid",phone:"0197340000",business_address:"Adresse test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",ifu:"IFU-TEST"}))await partnerForm.locator(`[name="${name}"]`).fill(value);
@@ -323,9 +344,26 @@ try{
     adminPaymentStatus="approved";
     await adminRequestRow.locator(".verify-payment").click();
     await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("Paiement confirmé par FedaPay"));
+    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+    await phone.locator('#adminHomeGrid [data-go="tabPayments"]').click();await phone.waitForURL("**/admin.html?view=payments");
+    assert.equal(await phone.locator("#admTitle").innerText(),"Paiements reçus");
+    assert.equal(await phone.locator("#tabPayments").isVisible(),true);
+    assert.ok(await phone.locator(`#paymentsReceived tr[data-payment-request-id="${request.id}"]`).count()===1,"Confirmed payments appear in the dedicated received-payments view");
+    const paymentRows=phone.locator("#paymentsReceived tr[data-payment-request-id]");
+    assert.equal(await paymentRows.count(),sql.prepare("SELECT COUNT(*) AS n FROM service_requests WHERE payment_status='paid'").get().n,"Only confirmed paid requests appear in the received-payments view");
+    const paidAdminRow=phone.locator(`#paymentsReceived tr[data-payment-request-id="${request.id}"]`);
+    assert.match(await paidAdminRow.innerText(),/2\s*700\s*FCFA/,"The 15% commission is visible as soon as payment is confirmed");
+    for(const expected of ["Transmise au prestataire","Prise en charge","Confirmée et enregistrée"]){
+     const fulfillmentResponse=phone.waitForResponse(response=>new URL(response.url()).pathname.endsWith(`/api/admin/requests/${request.id}/fulfillment`));
+     await paidAdminRow.locator(".fulfillment-step").click();
+     const response=await fulfillmentResponse;
+     assert.equal(response.status(),200,await response.text());
+     await phone.waitForFunction(({id,label})=>document.querySelector(`#paymentsReceived tr[data-payment-request-id="${id}"]`)?.innerText.toLowerCase().includes(label.toLowerCase()),{id:request.id,label:expected});
+    }
+    assert.equal(sql.prepare("SELECT fulfillment_status FROM service_requests WHERE id=?").get(request.id).fulfillment_status,"confirmed_by_provider");
+    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
     assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(request.id).payment_status,"paid","A verified approved payment updates the admin request");
     assert.equal(await adminRequestRow.locator(".verify-payment").count(),0,"The payment verification action disappears after confirmed settlement");
-   await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
   await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
   assert.equal(await phone.locator("#admTitle").innerText(),"Réglages");
     assert.equal(await phone.locator("#admSubtitle").count(),0,"Admin routes have no redundant subtitle");
@@ -342,9 +380,15 @@ try{
   assert.equal(await phone.locator("#adminHomeGrid").isVisible(),true,"The back arrow returns to the previous admin page");
   assert.equal(await phone.locator("#adminHomeGrid small").count(),0,"Dashboard cards have no unnecessary descriptions");
   await phone.locator('#adminHomeGrid [data-go="tabProviders"]').click();await phone.waitForURL("**/admin.html?view=providers");
-  assert.equal(await phone.locator("#admTitle").innerText(),"Prestataires");
-  assert.equal(await phone.locator("#tabProviders h2").count(),0,"The prestataires title is not repeated inside the page");
+   assert.equal(await phone.locator("#admTitle").innerText(),"Partenaires XWELIO SERVICES");
+   assert.equal(await phone.locator("#tabProviders h2").count(),0,"The partner title is not repeated inside the page");
+   assert.equal(await phone.locator("#providers tr[data-record-type]:not([data-record-type='partner'])").count(),0,"The partner tab excludes applications, directory entries and accommodations");
   await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+   await phone.locator('#adminHomeGrid [data-go="tabAccommodations"]').click();await phone.waitForURL("**/admin.html?view=accommodations");
+   assert.equal(await phone.locator("#admTitle").innerText(),"Logements");
+   assert.equal(await phone.locator("#accommodations tr[data-record-type]:not([data-record-type='accommodation'])").count(),0,"The accommodations tab contains lodging records only");
+   assert.equal(await phone.locator("#tabProviders").isVisible(),false,"A dedicated admin page hides unrelated panels");
+   await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
   await phone.locator('#adminHomeGrid [data-go="tabDirectory"]').click();await phone.waitForURL("**/admin.html?view=directory");
   await phone.waitForFunction(()=>Number(document.querySelector("#directoryCatalogCount")?.textContent.match(/^\s*([\d\s]+)/)?.[1]?.replace(/\s/g,""))>=5489);
   assert.ok(await phone.locator("#directoryGroups .directory-category-group").count()>0,"The admin directory is grouped by non-empty categories");

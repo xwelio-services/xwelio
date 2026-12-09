@@ -118,12 +118,20 @@ try{
   await page.goto(base+"/admin.html?view=providers",{waitUntil:"domcontentloaded"});
   await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
-  for(const id of ["browser-provider","browser-pending-app","browser-directory","browser-accommodation"])
-    await page.locator(`#providers tr[data-id="${id}"]`).waitFor();
-  await page.locator("#providers tr[data-id='browser-directory']").getByText("Fiche en ligne · sans compte partenaire").waitFor();
-  await page.locator("#providerSourceFilter").selectOption("directory");
-  assert.equal(await page.locator("#providers tr[data-record-type='directory']").count(),1);
-  await page.locator("#providerSourceFilter").selectOption("");
+  await page.locator('#providers tr[data-id="browser-provider"]').waitFor();
+  for(const id of ["browser-pending-app","browser-directory","browser-accommodation"])
+    assert.equal(await page.locator(`#providers tr[data-id="${id}"]`).count(),0,"The partner view excludes "+id);
+  await page.locator("#adminBack").click();await page.waitForURL("**/admin.html");
+  await page.locator('#adminHomeGrid [data-go="tabApplications"]').click();await page.waitForURL("**/admin.html?view=applications");
+  await page.locator("#applications tr[data-id='browser-pending-app']").waitFor();
+  assert.equal(await page.locator("#providers tr[data-id='browser-pending-app']").count(),0,"Applications stay in their dedicated tab");
+  await page.locator("#adminBack").click();await page.waitForURL("**/admin.html");
+  await page.locator('#adminHomeGrid [data-go="tabAccommodations"]').click();await page.waitForURL("**/admin.html?view=accommodations");
+  await page.locator("#accommodations tr[data-id='browser-accommodation']").waitFor();
+  assert.equal(await page.locator("#providers tr[data-id='browser-accommodation']").count(),0,"Lodging stays in its dedicated tab");
+  await page.locator("#adminBack").click();await page.waitForURL("**/admin.html");
+  await page.locator('#adminHomeGrid [data-go="tabProviders"]').click();await page.waitForURL("**/admin.html?view=providers");
+  await page.locator("#providers tr[data-id='browser-provider']").waitFor();
   await page.locator("#providers tr[data-id='browser-provider'] .edit-provider").click();
   await page.waitForURL("**/admin.html?view=provider-edit*");
   await page.locator("#tabProviderEditor:not([hidden])").waitFor();
@@ -139,7 +147,7 @@ try{
   await page.locator("#exportProviders").waitFor();
   const [providerExport]=await Promise.all([page.waitForEvent("download"),page.locator("#exportProviders").click()]);
   assert.equal(providerExport.suggestedFilename(),"xwelio-services-annuaire-prestataires.csv");
-  console.log("PASS browser: full provider directory, dedicated edit page, mobile layout and settings export");
+   console.log("PASS browser: separate admin tabs, partner edit page, mobile layout and settings export");
   await ctx.close();
   const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
   await phone.goto(base+"/reservation.html?service=beaute-bien-etre");

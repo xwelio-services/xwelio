@@ -25,6 +25,8 @@ if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0012_requested_providers.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0013_payment_attempts.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0014_admin_passkeys.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0015_payment_confirmation_email.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0016_order_fulfillment_tracking.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
@@ -445,29 +447,42 @@ await test("notification failure never rolls back an already persisted registrat
   const result=await call("/api/clients/register",{method:"POST",body:{full_name:"Second Test",email:"second@example.invalid",phone:"0197340000",password:"Test-password-45678"}});
   assert.equal(result.status,201);assert.equal(result.data.welcome_email_sent,false);
 });
-await test("FedaPay sandbox checkout accepts its provider currency ID for XOF",async()=>{
-  delete env.RESEND_API_KEY;
+await test("card checkout fails safely when the public key is not configured",async()=>{
+  delete env.FEDAPAY_PUBLIC_KEY;
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  let providerCalls=0;globalThis.fetch=async()=>{providerCalls++;throw Error("No provider transaction should be created");};
+  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"card"}});
+  assert.equal(result.status,503);assert.equal(providerCalls,0);
+  assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"ready");
+});
+await test("FedaPay sandbox checkout accepts its provider currency ID for XOF",async()=>{
+  delete env.RESEND_API_KEY;
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_PUBLIC_KEY="synthetic-public-key";env.FEDAPAY_ENV="sandbox";
+  const r=await call("/api/bookings",{method:"POST",body:{...booking,email:"client-receipt@example.invalid"}});assert.equal(r.status,201);
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:15000}});
   let transactions=0,status="pending";
   globalThis.fetch=async(url,options={})=>{
     assert.ok(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions"));
-    if(String(url).endsWith("/token"))return Response.json({token:"test-checkout-token",url:"https://sandbox-checkout.fedapay.com/test"});
     if(options.method==="POST"){
       transactions++;const data=JSON.parse(options.body);assert.equal(data.amount,15000);
       assert.equal(data.customer.phone_number.number,"0197340000");
       assert.equal(data.customer.phone_number.country,"BJ");
+       assert.equal(Object.hasOwn(data.customer,"email"),false,"FedaPay does not receive the customer email address");
       return Response.json({"v1/transaction":{id:12345}});
     }
     return Response.json({"v1/transaction":{id:12345,amount:15000,currency_id:17,status}});
   };
-  const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  const checkout=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"card"}});
   assert.equal(checkout.status,200,JSON.stringify(checkout.data));
-  assert.equal(checkout.data.payment_url,"https://sandbox-checkout.fedapay.com/test");
+  assert.equal(checkout.data.mode,"embedded_checkout");
+  assert.equal(checkout.data.checkout_public_key,"synthetic-public-key");
+  assert.equal(checkout.data.transaction_id,"12345");
+  assert.ok(!checkout.data.payment_url,"Card checkout is embedded, never a hosted redirect.");
   assert.equal((await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:20000}})).status,409);
   status="pending";
-  const resumed=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  const resumed=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"card"}});
   assert.equal(resumed.status,200);assert.equal(transactions,1);
   status="approved";
   const statusRes=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
@@ -488,7 +503,7 @@ await test("declined payment can be retried and pending payment never creates a 
     }
     throw Error("Unexpected FedaPay call "+url);
   };
-  const first=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn_open",phone:"0197340001"}});
+  const first=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(first.status,200);assert.equal(created,1);assert.equal(pushes,1);
   statuses.set("retry-1","declined");
   const checked=await call(`/api/payments/status?request_id=${r.data.id}`,{token:r.data.payment_access_token});
@@ -498,6 +513,9 @@ await test("declined payment can be retried and pending payment never creates a 
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM payment_attempts WHERE service_request_id=?").get(r.data.id).n,2);
   const resend=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(resend.status,200);assert.equal(created,2,"A pending attempt is reused, not duplicated");assert.equal(pushes,3);
+  env.FEDAPAY_PUBLIC_KEY="synthetic-public-key";
+  const switched=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"card"}});
+  assert.equal(switched.status,409);assert.equal(switched.data.code,"PAYMENT_METHOD_CHANGE_PENDING");assert.equal(created,2);assert.equal(pushes,3);
   invalidCurrency=true;
   const wrongCurrency=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"0197340001"}});
   assert.equal(wrongCurrency.status,409);assert.equal(wrongCurrency.data.code,"PAYMENT_REVIEW_REQUIRED");assert.equal(created,2);assert.equal(pushes,3);
@@ -511,7 +529,7 @@ await test("FedaPay creation rejection explains provider reason without leaving 
     attemptedAmount=JSON.parse(options.body).amount;
     return Response.json({message:"Synthetic amount policy refusal",errors:{amount:["Amount is below the provider minimum."]}},{status:422});
   };
-  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id}});
+  const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn"}});
   assert.equal(result.status,502);
   assert.equal(attemptedAmount,10,"The confirmed amount is sent unchanged to FedaPay");
   assert.match(result.data.error,/below the provider minimum/i,"The specific provider response is shown instead of the generic message");
@@ -521,18 +539,20 @@ await test("Mobile Money payment is requested from the XWELIO SERVICES page with
   env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
   const r=await call("/api/bookings",{method:"POST",body:booking});assert.equal(r.status,201);
   await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
-  let pushed=null;
+  let pushed=null,pushPath="",createdMode="";
   globalThis.fetch=async(url,options={})=>{
     url=String(url);
     if(url.endsWith("/token"))return Response.json({token:"push-token",url:"https://sandbox-checkout.fedapay.com/x"});
-    if(url.endsWith("/mtn")){pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
-    if(options.method==="POST"){const body=JSON.parse(options.body);assert.equal(body.mode,"mtn");assert.equal(body.customer.phone_number.number,"0197340000");return Response.json({"v1/transaction":{id:777}});}
+    if(url.endsWith("/mtn")){pushPath=url;pushed=JSON.parse(options.body);return Response.json({message:"ok"});}
+    if(options.method==="POST"){const body=JSON.parse(options.body);createdMode=body.mode;assert.equal(body.mode,"mtn");assert.equal(body.customer.phone_number.number,"0197340000");return Response.json({"v1/transaction":{id:777}});}
     return Response.json({"v1/transaction":{id:777,amount:12000,currency_id:17,status:"pending"}});
   };
   const bad=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"orange",phone:"0197340000"}});
   assert.equal(bad.status,400);
   const res=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"mtn",phone:"+2290197340001"}});
   assert.equal(res.status,200,JSON.stringify(res.data));assert.equal(res.data.mode,"mobile_push");
+  assert.equal(createdMode,"mtn");assert.ok(pushPath.endsWith("/mtn"));
+  assert.ok(!Object.hasOwn(pushed,"mode"));
   assert.equal(pushed.token,"push-token");assert.equal(pushed.phone_number.number,"0197340001");assert.equal(pushed.phone_number.country,"BJ");
   assert.ok(!res.data.payment_url,"No external page is needed for Mobile Money");
 });
@@ -551,6 +571,7 @@ await test("Moov selection reaches the Moov push endpoint and is stored as Moov"
   const result=await call("/api/payments/create",{method:"POST",token:r.data.payment_access_token,body:{request_id:r.data.id,mode:"moov",phone:"+2290197340001"}});
   assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.mode,"mobile_push");
   assert.equal(createdMode,"moov");assert.equal(pushEndpoint,"/moov");
+  assert.ok(!Object.hasOwn(pushBody,"mode"));
   assert.equal(pushBody.phone_number.number,"0197340001");assert.equal(pushBody.phone_number.country,"BJ");
   assert.equal(sql.prepare("SELECT payment_method FROM service_requests WHERE id=?").get(r.data.id).payment_method,"moov");
 });
@@ -564,6 +585,81 @@ await test("wrong FedaPay amount cannot mark a booking paid",async()=>{
   assert.equal(mismatch.data.reference,r.data.reference,"A payment mismatch shows the human request reference, not the internal UUID");
   assert.equal(mismatch.data.final_amount_xof,17000);
   assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(r.data.id).payment_status,"pending");
+});
+await test("approved payments send one XWELIO receipt and save the commission",async()=>{
+  const r=await call("/api/bookings",{method:"POST",body:{...booking,email:"receipt-client@example.invalid"}});
+  assert.equal(r.status,201,JSON.stringify(r.data));
+  await call(`/api/admin/requests/${r.data.id}/confirm-price`,{method:"PATCH",token:env.ADMIN_TOKEN,body:{amount_xof:12000}});
+  env.FEDAPAY_SECRET_KEY="not-a-real-test-key";env.FEDAPAY_ENV="sandbox";
+  env.RESEND_API_KEY="runtime-test-only";env.RESEND_FROM="contact@xwelio.bj";
+  let receiptAttempts=0;const accepted=[];
+  globalThis.fetch=async(url,options={})=>{
+    url=String(url);
+    if(url==="https://api.resend.com/emails"){
+      const message=JSON.parse(options.body);
+      if(String(message.subject||"").startsWith("Paiement XWELIO SERVICES confirmé")){
+        receiptAttempts++;
+        if(receiptAttempts===1)return Response.json({message:"temporary test failure"},{status:503});
+        accepted.push({message,idempotencyKey:options.headers["Idempotency-Key"]});
+      }
+      return Response.json({id:"synthetic-email"});
+    }
+    if(url.endsWith("/transactions/receipt-transaction")){
+      return Response.json({"v1/transaction":{id:"receipt-transaction",amount:12000,currency:{iso:"XOF"},mode:"mtn_open",status:"approved"}});
+    }
+    throw Error("Unexpected payment confirmation call "+url);
+  };
+  sql.prepare("UPDATE service_requests SET fedapay_transaction_id='receipt-transaction',payment_status='pending',payment_method='card',commission_xof=NULL WHERE id=?").run(r.data.id);
+  sql.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").run("receipt-attempt",r.data.id,"receipt-transaction",12000,"card");
+  const verified=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(verified.status,200);assert.equal(verified.data.payment_status,"paid");
+  assert.equal(sql.prepare("SELECT commission_xof,payment_confirmation_email_status FROM service_requests WHERE id=?").get(r.data.id).commission_xof,1800);
+  assert.equal(sql.prepare("SELECT payment_method FROM service_requests WHERE id=?").get(r.data.id).payment_method,"mtn","The verified provider mode, not the selected radio, is saved.");
+  assert.equal(sql.prepare("SELECT payment_confirmation_email_status FROM service_requests WHERE id=?").get(r.data.id).payment_confirmation_email_status,"failed","An email failure does not undo the confirmed payment");
+  const retried=await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(retried.data.payment_status,"paid");
+  assert.equal(sql.prepare("SELECT payment_confirmation_email_status FROM service_requests WHERE id=?").get(r.data.id).payment_confirmation_email_status,"sent");
+  await call("/api/payments/status?request_id="+r.data.id,{token:r.data.payment_access_token});
+  assert.equal(receiptAttempts,2,"The failed receipt is retried, then suppressed after acceptance");
+  assert.equal(accepted.length,1);
+  assert.equal(accepted[0].message.from,"XWELIO SERVICES <contact@xwelio.bj>");
+  assert.deepEqual(accepted[0].message.to,["receipt-client@example.invalid"]);
+  assert.match(accepted[0].message.subject,/XWELIO SERVICES confirmé/);
+  assert.match(accepted[0].message.html,/MTN MoMo/);
+  assert.match(accepted[0].message.html,/12[ \u202f]?000 FCFA/);
+  assert.ok(accepted[0].idempotencyKey,"Receipt retries use a stable provider idempotency key");
+  assert.match(accepted[0].message.text,/12[ \u00a0\u202f]?000 FCFA/);
+  assert.match(accepted[0].message.text,new RegExp(r.data.reference));
+  delete env.RESEND_API_KEY;delete env.RESEND_FROM;
+});
+await test("paid orders advance through provider tracking and show the timeline to their client",async()=>{
+ const r=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,providerName:"Prestataire suivi"}});
+ assert.equal(r.status,201,JSON.stringify(r.data));
+ const id=r.data.id;
+ const clientCannotTrack=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:client.token,body:{status:"sent_to_provider"}});
+ assert.ok([401,403].includes(clientCannotTrack.status),"Only the admin can advance fulfillment");
+ const unpaid=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"sent_to_provider"}});
+ assert.equal(unpaid.status,409,"An unpaid order cannot start provider fulfillment");
+ sql.prepare("UPDATE service_requests SET final_payment_amount_xof=10000,payment_status='paid',commission_xof=1500 WHERE id=?").run(id);
+ const skipped=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"accepted_by_provider"}});
+ assert.equal(skipped.status,409,"Fulfillment steps cannot be skipped");
+ const sent=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"sent_to_provider"}});
+ assert.equal(sent.status,200);assert.equal(sent.data.fulfillment_status,"sent_to_provider");
+ assert.ok(sql.prepare("SELECT fulfillment_sent_at FROM service_requests WHERE id=?").get(id).fulfillment_sent_at);
+ const duplicate=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"sent_to_provider"}});
+ assert.equal(duplicate.status,200);assert.equal(duplicate.data.idempotent,true);
+ for(const [status,column] of [["accepted_by_provider","fulfillment_accepted_at"],["confirmed_by_provider","fulfillment_confirmed_at"]]){
+  const moved=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status}});
+  assert.equal(moved.status,200,JSON.stringify(moved.data));assert.equal(moved.data.fulfillment_status,status);
+  assert.ok(sql.prepare(`SELECT ${column} FROM service_requests WHERE id=?`).get(id)[column]);
+ }
+ const finalDuplicate=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"confirmed_by_provider"}});
+ assert.equal(finalDuplicate.status,409,"The closed tracking sequence cannot be replayed");
+ const list=await call("/api/clients/requests",{token:client.token});
+ const order=list.data.requests.find(x=>x.id===id);
+ assert.equal(order.fulfillment_status,"confirmed_by_provider");
+ assert.ok(order.fulfillment_sent_at&&order.fulfillment_accepted_at&&order.fulfillment_confirmed_at);
+ assert.equal(order.requested_provider_name,"Prestataire suivi");
 });
 await test("published profile saves address without changing account ownership or email",async()=>{
  const r=await call("/api/clients/profile",{method:"POST",token:client.token,body:{full_name:"Client Profil",phone:"0197340000",address:"Adresse test",district:"Quartier test",city:"Cotonou",email:"attacker@example.invalid",id:"another"}});
