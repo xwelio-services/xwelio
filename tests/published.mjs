@@ -397,6 +397,7 @@ try{
   await phone.locator("#categoryProviderDirectory .directory-provider-card").first().waitFor();
   const serviceCard=phone.locator("#categoryProviderDirectory .directory-provider-card").first();
   assert.equal((await serviceCard.locator(".directory-booking-button").innerText()).trim(),"Faire une demande");
+  assert.doesNotMatch(await serviceCard.locator(".directory-trade").innerText(),/ · /,"Provider specialty is not repeated with its category");
   assert.doesNotMatch(await serviceCard.innerText(),/non partenaire|Référenc/i,"Directory cards stay plain, without reference labels");
   const serviceImage=serviceCard.locator("img.directory-provider-photo");
   await serviceImage.waitFor();
