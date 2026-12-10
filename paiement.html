@@ -125,7 +125,7 @@
 <div class="method"><input type="radio" name="method" id="methodCard" value="card"><label for="methodCard"><span class="op-badge op-card" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Carte bancaire<small>Visa · Mastercard</small></label></div>
 </fieldset>
 <label class="pay-field" id="phoneField"><span>Numéro Mobile Money</span><input id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01 XX XX XX XX"><small>Vous recevrez une demande de validation sur ce téléphone.</small></label>
-<p class="pay-field" id="cardNote" hidden><small>Le formulaire sécurisé s’affiche ici. Vérifiez « Carte bancaire » dans ce formulaire avant de confirmer.</small></p>
+ <p class="pay-field" id="cardNote" hidden><small>Le formulaire sécurisé intégré est réservé au paiement par carte bancaire.</small></p>
 <button class="pay-btn" id="payButton" type="submit">Payer maintenant</button>
 </form>
 
@@ -176,10 +176,14 @@
  if(!requestId){show("Demande introuvable","Ouvrez le lien de paiement reçu par e-mail ou depuis votre espace client.","err");check.hidden=true;return;}
  const normalizePhone=v=>{let p=String(v||"").replace(/[^0-9+]/g,"");if(p.startsWith("00229"))p=p.slice(5);else if(p.startsWith("+229"))p=p.slice(4);else if(p.startsWith("229")&&p.length===13)p=p.slice(3);return p;};
  if(phoneInput&&d.phone)phoneInput.value=normalizePhone(d.phone).replace(/(\d{2})(?=\d)/g,"$1 ").trim();
+  const paymentModes=["mtn","moov","card"],methodKey="xwelioPaymentMethod:"+requestId,submittedMethodKey="xwelioSubmittedPaymentMethod:"+requestId;
+  const validMethod=value=>paymentModes.includes(String(value||""));
   const method=()=>form.querySelector('input[name="method"]:checked')?.value||"mtn";
- const syncMethod=()=>{const card=method()==="card";$("phoneField").hidden=card;$("cardNote").hidden=!card;};
- form.addEventListener("change",syncMethod);syncMethod();
-  let pollTimer=null,pollUntil=0,amountXof=0,lastStatus="",fedapayScriptPromise=null;
+  const syncMethod=()=>{const card=method()==="card";$("phoneField").hidden=card;$("cardNote").hidden=!card;};
+  const setMethod=value=>{const input=form.querySelector('input[name="method"][value="'+value+'"]');if(input)input.checked=true;syncMethod();};
+  try{const savedMethod=sessionStorage.getItem(methodKey);if(validMethod(savedMethod))setMethod(savedMethod);}catch{}
+  form.addEventListener("change",event=>{if(event.target?.name==="method"){try{sessionStorage.setItem(methodKey,method());}catch{}}syncMethod();});syncMethod();
+   let pollTimer=null,pollUntil=0,amountXof=0,lastStatus="",lastAttemptMethod="",fedapayScriptPromise=null;
   const loadFedaPayCheckout=async()=>{
    if(window.FedaPay?.init)return;
    if(!fedapayScriptPromise)fedapayScriptPromise=new Promise((resolve,reject)=>{
@@ -203,7 +207,13 @@
   try{
    const r=await fetch(API+"/api/payments/status?request_id="+encodeURIComponent(requestId),{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});
      const j=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(j.error||"Erreur de vérification");error.status=r.status;error.code=j.code;error.payload=j;throw error;}
-   lastStatus=j.payment_status;
+    lastStatus=j.payment_status;
+    lastAttemptMethod=validMethod(j.payment_method)?j.payment_method:"";
+    try{
+     const savedMethod=sessionStorage.getItem(methodKey),submittedMethod=sessionStorage.getItem(submittedMethodKey);
+     const hasUnsubmittedChoice=validMethod(savedMethod)&&savedMethod!==submittedMethod;
+     if(!hasUnsubmittedChoice&&lastAttemptMethod){setMethod(lastAttemptMethod);sessionStorage.setItem(methodKey,lastAttemptMethod);sessionStorage.setItem(submittedMethodKey,lastAttemptMethod);}
+    }catch{}
      if(j.reference&&!d.reference){d.reference=j.reference;$("paymentReference").textContent=j.reference;}
    amountXof=Number(j.final_amount_xof)||0;
    $("payAmount").textContent=amountXof?fcfa(amountXof):"—";
@@ -247,6 +257,7 @@
     if(mode!=="card")body.phone="+229"+normalizePhone(phoneInput.value);
    const r=await fetch(API+"/api/payments/create",{method:"POST",headers:{"Content-Type":"application/json",...(accessToken?{"Authorization":"Bearer "+accessToken}:{})},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));if(!r.ok){const error=Error(j.error||"Impossible de préparer le paiement.");error.code=j.code;throw error;}
+    try{sessionStorage.setItem(methodKey,mode);sessionStorage.setItem(submittedMethodKey,mode);}catch{}
    if(mode==="card"){
      if(j.mode!=="embedded_checkout"||!j.checkout_public_key||!j.transaction_id)throw Error("Le formulaire sécurisé n’a pas pu être préparé. Aucun paiement n’a été lancé.");
      await loadFedaPayCheckout();
@@ -258,6 +269,7 @@
       public_key:j.checkout_public_key,
       environment:j.checkout_environment,
       locale:"fr",
+      mode:"card",
       transaction:{id:transactionId},
       container:"#fedapayEmbed",
       onComplete:(result)=>{

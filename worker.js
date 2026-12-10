@@ -824,7 +824,7 @@ export default {
       const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode||"card";
       if(!["mtn","moov","card"].includes(requestedMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
       // FedaPay uses mtn_open for MTN Benin; keep "mtn" as the internal XWELIO key.
-      const fedapayMode=requestedMode==="mtn"?"mtn_open":requestedMode==="moov"?"moov":null;
+      const fedapayMode=requestedMode==="mtn"?"mtn_open":requestedMode==="moov"?"moov":requestedMode==="card"?"card":null;
       if(requestedMode==="card"&&!env.FEDAPAY_PUBLIC_KEY)return json({error:"Le formulaire sécurisé par carte n’est pas configuré. Choisissez MTN MoMo ou Moov Money."},503,origin);
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Le paiement en ligne n'est pas encore configuré."},503,origin);
       if(env.FEDAPAY_ENV && !["sandbox","live"].includes(env.FEDAPAY_ENV))return json({error:"Environnement FedaPay invalide."},503,origin);
@@ -833,10 +833,15 @@ export default {
       if(!Number.isSafeInteger(amount)||amount<1) return json({error:"Le tarif définitif n'a pas encore été confirmé par XWELIO SERVICES."},409,origin);
       const headers={"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY,"Content-Type":"application/json"};
       const latestAttempt=await env.DB.prepare("SELECT transaction_id,amount_xof,payment_method,provider_status FROM payment_attempts WHERE service_request_id=? ORDER BY rowid DESC LIMIT 1").bind(requestId).first();
-      let transactionId=latestAttempt?.transaction_id||row.fedapay_transaction_id;
+      let supersededTransactionId=null;
+      let transactionId=latestAttempt?(latestAttempt.provider_status==="superseded"?null:latestAttempt.transaction_id):row.fedapay_transaction_id;
       const terminalStatuses=["declined","canceled","cancelled","refunded","failed","expired"];
       if(transactionId){
         const checked=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId),{headers:{"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY}});
+        if(checked.status===404){
+          supersededTransactionId=transactionId;
+          transactionId=null;
+        }else{
         const checkedData=await checked.json().catch(()=>({}));
         if(!checked.ok)return json({error:"Vérification du paiement précédent impossible. Réessayez plus tard sans relancer une nouvelle transaction."},502,origin);
         const previous=checkedData["v1/transaction"]||checkedData.transaction||checkedData;
@@ -855,14 +860,58 @@ export default {
           }
           return json({error:"Cette demande est déjà réglée.",code:"PAYMENT_ALREADY_PAID"},409,origin);
         }
-        if(terminalStatuses.includes(previousStatus)){
+          if(terminalStatuses.includes(previousStatus)){
           await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(previousStatus,transactionId).run();
           await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(previousStatus,requestId).run();
           transactionId=null;
         }else{
-          const previousMethod=fedaPayPaymentMethod(previous.mode)||fedaPayPaymentMethod(latestAttempt?.payment_method)||latestAttempt?.payment_method||null;
-          if(previousMethod&&previousMethod!==requestedMode)return json({error:"Une tentative "+({mtn:"MTN MoMo",moov:"Moov Money",card:"carte bancaire"}[previousMethod]||"de paiement")+" est encore en cours. Vérifiez son statut avant de changer de moyen pour éviter un double débit.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},409,origin);
-          await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(previousStatus||"pending",transactionId).run();
+            const previousMethod=previousStatus==="pending"?requestedMode:fedaPayPaymentMethod(previous.mode)||fedaPayPaymentMethod(latestAttempt?.payment_method)||latestAttempt?.payment_method||row.payment_method||null;
+            if(previousMethod&&previousMethod!==requestedMode){
+              let canceled;
+              try{
+                canceled=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId),{method:"DELETE",headers});
+              }catch{
+                return json({error:"Impossible de demander l’annulation de la tentative précédente. Aucun nouveau paiement n’a été lancé ; actualisez son statut avant de réessayer.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},502,origin);
+              }
+              if(!canceled.ok&&canceled.status!==404)return json({error:"FedaPay n’a pas confirmé l’annulation de la tentative précédente. Aucun nouveau paiement n’a été lancé.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},409,origin);
+              if(canceled.ok){
+                await env.DB.prepare("UPDATE payment_attempts SET provider_status='canceled',updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(transactionId).run();
+                await env.DB.prepare("UPDATE service_requests SET payment_status='canceled',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(requestId).run();
+                transactionId=null;
+              }else{
+                let afterCancel,afterData,afterTx,afterStatus;
+                try{
+                  afterCancel=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId),{headers:{"Authorization":"Bearer "+env.FEDAPAY_SECRET_KEY}});
+                  afterData=await afterCancel.json().catch(()=>({}));
+                  afterTx=afterData["v1/transaction"]||afterData.transaction||afterData;
+                  afterStatus=String(afterTx.status||"").toLowerCase();
+                }catch{
+                  return json({error:"L’annulation n’a pas été confirmée. Aucun nouveau paiement n’a été lancé ; actualisez le statut avant de réessayer.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},502,origin);
+                }
+                if(afterCancel.ok&&(String(afterTx.id)!==String(transactionId)||Number(afterTx.amount)!==amount||!fedaPayCurrencyMatchesXof(afterTx))){
+                  return json({error:"Le statut après annulation ne correspond pas au tarif confirmé. Ne relancez pas le paiement ; contactez XWELIO SERVICES.",code:"PAYMENT_REVIEW_REQUIRED",reference:row.reference,final_amount_xof:amount},409,origin);
+                }
+                if(afterCancel.ok&&afterStatus==="approved"){
+                  const actualMethod=fedaPayPaymentMethod(afterTx.mode)||latestAttempt?.payment_method||row.payment_method||null;
+                  await env.DB.prepare("UPDATE payment_attempts SET provider_status='paid',payment_method=COALESCE(?,payment_method),updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(actualMethod,transactionId).run();
+                  const changed=await env.DB.prepare("UPDATE service_requests SET payment_status='paid',payment_method=COALESCE(?,payment_method),commission_xof=COALESCE(commission_xof,CAST(ROUND(final_payment_amount_xof*0.15) AS INTEGER)),updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(actualMethod,requestId).run();
+                  if(changed.meta?.changes){
+                    await notifyAdmins(env,"Paiement reçu — "+(row.reference||""),amount.toLocaleString("fr-FR")+" FCFA payés. Attribuez la prestation.");
+                    await sendCustomerPaymentConfirmation(env,requestId);
+                  }
+                  return json({error:"Cette demande est déjà réglée.",code:"PAYMENT_ALREADY_PAID"},409,origin);
+                }
+                const canceledStatus=!afterCancel.ok&&afterCancel.status===404?"canceled":afterStatus;
+                if(!terminalStatuses.includes(canceledStatus))return json({error:"FedaPay n’a pas confirmé l’annulation de la tentative précédente. Aucun nouveau paiement n’a été lancé ; actualisez le statut avant de réessayer.",code:"PAYMENT_METHOD_CHANGE_PENDING",reference:row.reference},409,origin);
+                await env.DB.prepare("UPDATE payment_attempts SET provider_status=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(canceledStatus,transactionId).run();
+                await env.DB.prepare("UPDATE service_requests SET payment_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(canceledStatus,requestId).run();
+                transactionId=null;
+              }
+            }else{
+              supersededTransactionId=transactionId;
+              transactionId=null;
+            }
+        }
         }
       }else if(row.payment_status==="creating"){
         return json({error:"Une transaction est encore en préparation. Actualisez son statut avant de réessayer."},409,origin);
@@ -875,7 +924,7 @@ export default {
         else if(!phone.startsWith("+"))phone="+229"+phone;
         if(!/^\+22901\d{8}$/.test(phone))return json({error:"Le numéro de téléphone béninois doit comporter 01 suivi de 8 chiffres."},400,origin);
         const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,phone_number:{number:phone.replace(/^\+229/,""),country:"BJ"}},...(fedapayMode?{mode:fedapayMode}:{})};
-        const lock=await env.DB.prepare("UPDATE service_requests SET payment_status='creating',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status IN ('ready','declined','canceled','cancelled','refunded','failed','expired')").bind(requestId).run();
+        const lock=await env.DB.prepare("UPDATE service_requests SET payment_status='creating',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status IN ('ready','pending','declined','canceled','cancelled','refunded','failed','expired')").bind(requestId).run();
         if(!lock.meta?.changes)return json({error:"Une transaction peut encore être en cours. Actualisez son statut avant de réessayer."},409,origin);
         const created=await fetch(fedapayBase+"/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
         const createdData=await created.json().catch(()=>({}));
@@ -897,6 +946,7 @@ export default {
         const tx=createdData["v1/transaction"]||createdData.transaction||createdData;
         transactionId=String(tx.id||"");
         if(!transactionId)return json({error:"FedaPay n'a pas retourné d'identifiant de transaction."},502,origin);
+        if(supersededTransactionId)await env.DB.prepare("UPDATE payment_attempts SET provider_status='superseded',updated_at=CURRENT_TIMESTAMP WHERE transaction_id=? AND provider_status='pending'").bind(supersededTransactionId).run();
           await env.DB.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").bind(uid(),requestId,transactionId,amount,requestedMode).run();
           await env.DB.prepare("UPDATE service_requests SET fedapay_transaction_id=?,payment_status='pending',payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(transactionId,requestedMode,requestId).run();
       }
@@ -940,7 +990,7 @@ export default {
         authorized=Boolean(client && row.customer_id && client.id===row.customer_id);
       }
       if(!authorized)return json({error:"Accès refusé. Ouvrez le lien de paiement depuis votre confirmation de demande."},401,origin);
-      const summary={reference:row.reference,final_amount_xof:row.final_payment_amount_xof,payment_configured:Boolean(env.FEDAPAY_SECRET_KEY)};
+        const summary={reference:row.reference,final_amount_xof:row.final_payment_amount_xof,payment_method:fedaPayPaymentMethod(row.payment_method)||row.payment_method||null,payment_configured:Boolean(env.FEDAPAY_SECRET_KEY)};
        if(row.payment_status==="paid"){
         if(row.payment_confirmation_email_status==="failed")await sendCustomerPaymentConfirmation(env,row.id);
         return json({success:true,...summary,payment_status:"paid"},200,origin);
