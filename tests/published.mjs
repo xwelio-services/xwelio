@@ -73,7 +73,7 @@ sql.exec(fs.readFileSync("migrations/0016_order_fulfillment_tracking.sql","utf8"
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
-let fedapayCreates=0;
+let fedapayCreates=0,fedapayMode="",fedapayPhone="",fedapayPushPhone="",providerPaymentStatus="pending";
 let adminPaymentStatus="pending";
 globalThis.fetch=async(url,options={})=>{
  if(String(url)==="https://api.resend.com/emails"){
@@ -86,15 +86,20 @@ globalThis.fetch=async(url,options={})=>{
  if(String(url).startsWith("https://sandbox-api.fedapay.com/v1/transactions")){
   if(String(url).endsWith("/token"))return Response.json({token:{url:"https://sandbox-checkout.fedapay.com/test"}});
   if(String(url).endsWith("/transactions")&&options.method==="POST"){
-   fedapayCreates++;
-    return Response.json({"v1/transaction":{id:777}});
+    fedapayCreates++;const payload=JSON.parse(options.body);fedapayMode=payload.mode;fedapayPhone=payload.customer.phone_number.number;
+     return Response.json({"v1/transaction":{id:777+fedapayCreates}});
   }
-  if(String(url).endsWith("/transactions/777")){
-    return Response.json({"v1/transaction":{id:777,amount:18000,currency_id:17,status:"approved"}});
+  if(/\/transactions\/\d+$/.test(String(url))){
+    const id=Number(String(url).split("/").at(-1));
+    return Response.json({"v1/transaction":{id,amount:18000,currency_id:17,status:providerPaymentStatus}});
    }
    if(String(url).endsWith("/transactions/admin-check-transaction")){
     return Response.json({"v1/transaction":{id:"admin-check-transaction",amount:18000,currency_id:17,status:adminPaymentStatus}});
   }
+ }
+ if(String(url).startsWith("https://sandbox-api.fedapay.com/v1/")&&["/mtn_open","/moov","/sbin"].some(path=>String(url).endsWith(path))){
+  fedapayPushPhone=JSON.parse(options.body).phone_number.number;
+  return Response.json({message:"Payment requested"});
  }
  throw Error("Unexpected external request in the isolated browser test: "+url);
 };
@@ -282,25 +287,42 @@ try{
  await phone.locator("#confirmBookingRequest").click();await phone.waitForURL("**/demande-confirmee.html");
  const guest=sql.prepare("SELECT id FROM service_requests ORDER BY rowid DESC LIMIT 1").get();
  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM service_requests").get().n,before+1);
- env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_PUBLIC_KEY="synthetic-public-key";env.FEDAPAY_ENV="sandbox";
+  env.FEDAPAY_SECRET_KEY="synthetic-sandbox-only";env.FEDAPAY_ENV="sandbox";
  await confirmPrice(guest.id);await phone.reload();
  await phone.locator("#openPayment:not([hidden])").click();
  await phone.waitForURL("**/paiement.html?**");
   await phone.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("18"));
  assert.ok(!phone.url().includes("access_token"));
-  const pageCountBeforeCheckout=ctx.pages().length;
-  await phone.locator('label[for="methodCard"]').click();
-  await phone.reload();
-  await phone.waitForFunction(()=>document.querySelector("#payForm")?.hidden===false);
-  assert.equal(await phone.locator("#methodCard").isChecked(),true,"The chosen payment method survives a page refresh before the attempt starts");
-  await phone.locator("#payButton").click();
-   await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id===777&&window.__xwelioCheckout?.mode==="card");
-  assert.equal(ctx.pages().length,pageCountBeforeCheckout,"Card checkout stays in the XWELIO page without opening another tab");
-  assert.equal(await phone.locator("#fedapayEmbed").isVisible(),true,"FedaPay checkout is embedded inside XWELIO");
-  assert.equal(await phone.locator("#fedapayEmbed [data-fedapay-widget='ready']").count(),1);
-  assert.equal(fedapayCreates,1,"The isolated checkout starts one FedaPay transaction");
+   assert.equal(await phone.locator("#methodCard").count(),0,"Card payment is removed");
+   assert.equal(await phone.locator("#phoneField").isVisible(),false,"The phone field stays hidden until an operator is selected");
+   assert.equal(await phone.locator("#payPhone").inputValue(),"","The request contact number is never prefilled for payment");
+   await phone.locator('label[for="methodCeltiis"]').click();
+   assert.equal(await phone.locator("#phoneField").isVisible(),true,"Selecting an operator reveals its phone field");
+   assert.equal(await phone.evaluate(()=>document.activeElement?.id),"payPhone","Selecting an operator opens the phone input");
+   await phone.locator("#payPhone").fill("0197340001");
+   await phone.locator("#payButton").click();
+   await phone.waitForFunction(()=>document.querySelector("#payPhone")?.value==="");
+   assert.equal(await phone.locator("#payButton").innerText(),"Procéder au paiement");
+   assert.equal(fedapayCreates,1,"The local payment starts one FedaPay transaction");
+   assert.equal(fedapayMode,"sbin","Celtiis Cash uses FedaPay's Celtiis mode");
+   assert.equal(fedapayPhone,"0197340001");assert.equal(fedapayPushPhone,"0197340001");
+   assert.equal(await phone.locator("#fedapayEmbed").count(),0,"No FedaPay checkout interface is shown to the customer");
+   await phone.reload();
+   await phone.waitForFunction(()=>document.querySelector("#payForm")?.hidden===false);
+   assert.equal(await phone.locator("#methodCeltiis").isChecked(),true,"The last operator remains selected after refresh");
+   assert.equal(await phone.locator("#payButton").innerText(),"Procéder au paiement","The retry action keeps the requested label after refresh");
+   assert.equal(await phone.locator("#payPhone").inputValue(),"","The payment number is not restored after refresh");
+   await phone.locator('label[for="methodMoov"]').click();
+   assert.equal(await phone.evaluate(()=>document.activeElement?.id),"payPhone");
+   await phone.locator("#payPhone").fill("0197340002");
+   await phone.locator("#payButton").click();
+   await phone.waitForFunction(()=>document.querySelector("#payPhone")?.value==="");
+   assert.equal(fedapayCreates,2,"A pending payment can be replaced after refresh");
+   assert.equal(fedapayMode,"moov");assert.equal(fedapayPhone,"0197340002");assert.equal(fedapayPushPhone,"0197340002");
+   providerPaymentStatus="approved";
+   await phone.locator("#checkButton").click();
   await phone.waitForFunction(()=>document.querySelector("#paymentStatus strong")?.textContent==="Paiement confirmé");
-  console.log("PASS published browser: card checkout is embedded in XWELIO and refreshes verified status");
+   console.log("PASS published browser: operator-first Celtiis payment, manual number entry, no card checkout, verified status");
  await phone.goto(base+"/devenir-partenaire.html");
  const partnerForm=phone.locator("#partnerFormElement");
  for(const [name,value] of Object.entries({business_name:"Entreprise Navigateur",full_name:"Partenaire Public",email:"partner-public@example.invalid",phone:"0197340000",business_address:"Adresse test",city:"Cotonou",district:"Test",rccm:"RCCM-TEST",ifu:"IFU-TEST"}))await partnerForm.locator(`[name="${name}"]`).fill(value);

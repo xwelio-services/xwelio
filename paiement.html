@@ -51,8 +51,9 @@
 .method input:checked+label{border-color:var(--navy);box-shadow:0 0 0 3px #0b1d3118}
 .method input:focus-visible+label{outline:3px solid var(--gold);outline-offset:2px}
 .op-badge{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:900;letter-spacing:.02em}
-.op-mtn{background:#ffcc00;color:#0b1d31}.op-moov{background:#0057a8;color:#fff}.op-card{background:#eef2f7;color:var(--navy)}
+.op-mtn{background:#ffcc00;color:#0b1d31}.op-moov{background:#0057a8;color:#fff}.op-celtiis{background:#00a57a;color:#fff;font-size:8px}
 .pay-field{display:grid;gap:6px;margin-bottom:16px}
+.pay-field[hidden]{display:none!important}
 .pay-field span{font-weight:700;color:var(--navy);font-size:14px}
 .pay-field input{width:100%;padding:13px 14px;border:1.5px solid #cfd8e2;border-radius:10px;font-size:16px;color:var(--ink);background:#fff}
 .pay-field input:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px #0b1d3118}
@@ -120,16 +121,13 @@
 <form class="pay-form" id="payForm" hidden novalidate>
 <fieldset class="method-list">
 <legend>Moyen de paiement</legend>
-<div class="method"><input type="radio" name="method" id="methodMtn" value="mtn" checked><label for="methodMtn"><span class="op-badge op-mtn" aria-hidden="true">MTN</span>MTN MoMo<small>Mobile Money</small></label></div>
-<div class="method"><input type="radio" name="method" id="methodMoov" value="moov"><label for="methodMoov"><span class="op-badge op-moov" aria-hidden="true">MOOV</span>Moov Money<small>Mobile Money</small></label></div>
-<div class="method"><input type="radio" name="method" id="methodCard" value="card"><label for="methodCard"><span class="op-badge op-card" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Carte bancaire<small>Visa · Mastercard</small></label></div>
+<div class="method"><input type="radio" name="method" id="methodMtn" value="mtn" required><label for="methodMtn"><span class="op-badge op-mtn" aria-hidden="true">MTN</span>MTN MoMo<small>Mobile Money</small></label></div>
+<div class="method"><input type="radio" name="method" id="methodMoov" value="moov" required><label for="methodMoov"><span class="op-badge op-moov" aria-hidden="true">MOOV</span>Moov Money<small>Mobile Money</small></label></div>
+<div class="method"><input type="radio" name="method" id="methodCeltiis" value="celtiis" required><label for="methodCeltiis"><span class="op-badge op-celtiis" aria-hidden="true">CELTIIS</span>Celtiis Cash<small>Mobile Money</small></label></div>
 </fieldset>
-<label class="pay-field" id="phoneField"><span>Numéro Mobile Money</span><input id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01 XX XX XX XX"><small>Vous recevrez une demande de validation sur ce téléphone.</small></label>
- <p class="pay-field" id="cardNote" hidden><small>Le formulaire sécurisé intégré est réservé au paiement par carte bancaire.</small></p>
+<label class="pay-field" id="phoneField" hidden><span id="phoneLabel">Numéro du compte Mobile Money</span><input id="payPhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="01 XX XX XX XX"><small>Une demande de validation sera envoyée au numéro saisi.</small></label>
 <button class="pay-btn" id="payButton" type="submit">Payer maintenant</button>
 </form>
-
-<div class="fedapay-embed" id="fedapayEmbed" hidden aria-label="Formulaire de paiement sécurisé"></div>
 
 <div class="pay-receipt" id="payReceipt" hidden>
 <div class="ok-mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
@@ -154,7 +152,7 @@
 (()=>{
  const API="https://xwelio-api.xwelio-services.workers.dev";
  const $=id=>document.getElementById(id);
-   const statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone"),support=$("paymentSupportLink"),fedapayEmbed=$("fedapayEmbed");
+   const statusBox=$("paymentStatus"),form=$("payForm"),pay=$("payButton"),check=$("checkButton"),receipt=$("payReceipt"),phoneInput=$("payPhone"),support=$("paymentSupportLink"),phoneField=$("phoneField"),phoneLabel=$("phoneLabel");
  const icons={info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',err:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',wait:'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'};
  const show=(title,message,tone="info")=>{statusBox.className="status-box "+tone;statusBox.querySelector("svg").innerHTML=icons[tone]||icons.info;statusBox.querySelector("strong").textContent=title;statusBox.querySelector("p").textContent=message;};
  const steps=state=>{const order=["price","pay","done"],idx=order.indexOf(state);document.querySelectorAll("#paySteps li[data-step]").forEach(li=>{const i=order.indexOf(li.dataset.step);li.classList.toggle("done",i<idx||(state==="done"&&i<=idx));li.classList.toggle("current",i===idx&&state!=="done");});};
@@ -175,28 +173,17 @@
   $("paymentReference").textContent=d.reference||requestId||"—";
  if(!requestId){show("Demande introuvable","Ouvrez le lien de paiement reçu par e-mail ou depuis votre espace client.","err");check.hidden=true;return;}
  const normalizePhone=v=>{let p=String(v||"").replace(/[^0-9+]/g,"");if(p.startsWith("00229"))p=p.slice(5);else if(p.startsWith("+229"))p=p.slice(4);else if(p.startsWith("229")&&p.length===13)p=p.slice(3);return p;};
- if(phoneInput&&d.phone)phoneInput.value=normalizePhone(d.phone).replace(/(\d{2})(?=\d)/g,"$1 ").trim();
-  const paymentModes=["mtn","moov","card"],methodKey="xwelioPaymentMethod:"+requestId,submittedMethodKey="xwelioSubmittedPaymentMethod:"+requestId;
+   const paymentModes=["mtn","moov","celtiis"],methodKey="xwelioPaymentMethod:"+requestId,submittedMethodKey="xwelioSubmittedPaymentMethod:"+requestId;
   const validMethod=value=>paymentModes.includes(String(value||""));
-  const method=()=>form.querySelector('input[name="method"]:checked')?.value||"mtn";
-  const syncMethod=()=>{const card=method()==="card";$("phoneField").hidden=card;$("cardNote").hidden=!card;};
+   const method=()=>form.querySelector('input[name="method"]:checked')?.value||"";
+   const syncMethod=()=>{const selected=method();phoneField.hidden=!selected;phoneInput.required=Boolean(selected);phoneLabel.textContent=selected==="mtn"?"Numéro MTN MoMo":selected==="moov"?"Numéro Moov Money":selected==="celtiis"?"Numéro Celtiis Cash":"Numéro du compte Mobile Money";};
   const setMethod=value=>{const input=form.querySelector('input[name="method"][value="'+value+'"]');if(input)input.checked=true;syncMethod();};
   try{const savedMethod=sessionStorage.getItem(methodKey);if(validMethod(savedMethod))setMethod(savedMethod);}catch{}
-  form.addEventListener("change",event=>{if(event.target?.name==="method"){try{sessionStorage.setItem(methodKey,method());}catch{}}syncMethod();});syncMethod();
-   let pollTimer=null,pollUntil=0,amountXof=0,lastStatus="",lastAttemptMethod="",fedapayScriptPromise=null;
-  const loadFedaPayCheckout=async()=>{
-   if(window.FedaPay?.init)return;
-   if(!fedapayScriptPromise)fedapayScriptPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement("script");script.src="https://cdn.fedapay.com/checkout.js?v=1.1.7";script.async=true;
-    script.onload=resolve;script.onerror=()=>{fedapayScriptPromise=null;reject(Error("Le formulaire sécurisé ne s’est pas chargé. Réessayez sans relancer de paiement."));};
-    document.head.appendChild(script);
-   });
-   await fedapayScriptPromise;
-   if(!window.FedaPay?.init)throw Error("Le formulaire sécurisé est indisponible. Réessayez plus tard.");
-  };
+   form.addEventListener("change",event=>{if(event.target?.name==="method"){try{sessionStorage.setItem(methodKey,method());}catch{}phoneInput.value="";syncMethod();phoneInput.focus({preventScroll:true});}});syncMethod();
+    let pollTimer=null,pollUntil=0,amountXof=0,lastStatus="",lastAttemptMethod="";
   const startPolling=(ms=180000)=>{pollUntil=Date.now()+ms;if(!pollTimer)pollTimer=setInterval(()=>{if(Date.now()>pollUntil){stopPolling();if(lastStatus!=="paid")show("Paiement non confirmé pour l’instant","Si aucune demande n’est apparue, vérifiez le numéro et l’opérateur. Avant un nouvel essai, vérifiez aussi l’historique de votre portefeuille Mobile Money.","warn");setFormVisible(true);return;}refresh(true);},4000);};
  const stopPolling=()=>{if(pollTimer){clearInterval(pollTimer);pollTimer=null;}};
-   const setFormVisible=v=>{form.hidden=!v;if(v)fedapayEmbed.hidden=true;pay.disabled=false;pay.textContent=["declined","canceled","cancelled","refunded","failed","expired"].includes(lastStatus)?"Réessayer le paiement":lastStatus==="pending"?"Renvoyer la demande de paiement":amountXof?"Payer "+fcfa(amountXof):"Payer maintenant";};
+    const setFormVisible=v=>{form.hidden=!v;pay.disabled=false;pay.textContent="Procéder au paiement";};
   const showPaymentSupport=()=>{
    if(!support)return;
    const ref=d.reference||requestId||"demande";
@@ -218,20 +205,20 @@
    amountXof=Number(j.final_amount_xof)||0;
    $("payAmount").textContent=amountXof?fcfa(amountXof):"—";
     $("payAmountCard").hidden=!amountXof;
-    if(j.payment_status==="paid"){stopPolling();steps("done");form.hidden=true;fedapayEmbed.hidden=true;receipt.hidden=false;check.hidden=true;show("Paiement confirmé","Votre paiement a été confirmé par FedaPay. Merci de votre confiance.","ok");return;}
+     if(j.payment_status==="paid"){stopPolling();steps("done");form.hidden=true;receipt.hidden=false;check.hidden=true;show("Paiement confirmé","Votre paiement a été confirmé par FedaPay. Merci de votre confiance.","ok");return;}
     if(j.payment_status==="ready"||j.payment_status==="pending"){
     steps("pay");
     if(!j.payment_configured){form.hidden=true;show("Paiement en ligne indisponible","Le service de paiement est en cours d’activation. Contactez XWELIO SERVICES pour régler votre prestation.","warn");return;}
-      if(pollTimer){show("En attente de votre validation",method()==="card"?"Terminez le paiement dans le formulaire sécurisé affiché sur cette page.":"Validez uniquement la demande qui s’affiche dans le menu sécurisé de votre opérateur. Ne saisissez jamais votre code Mobile Money sur cette page. Cette page se met à jour automatiquement.","wait");return;}
+       if(pollTimer){setFormVisible(true);show("Paiement en attente","Vous pouvez relancer maintenant avec l’opérateur de votre choix et saisir son numéro. Ne validez que la demande affichée par l’opérateur.","wait");return;}
      if(!silent||form.hidden){
       setFormVisible(true);
-      if(j.payment_status==="pending")show("Paiement en attente","Si aucune demande n’apparaît sur votre téléphone, vérifiez le numéro et l’opérateur choisis, puis renvoyez la demande. Ne validez que dans le menu sécurisé de votre opérateur.","wait");
+       if(j.payment_status==="pending")show("Paiement en attente","Vous pouvez relancer maintenant avec l’opérateur de votre choix et saisir son numéro. Ne validez que la demande affichée par l’opérateur.","wait");
       else show("Tarif confirmé","Choisissez votre moyen de paiement puis validez. Vous restez sur XWELIO SERVICES pendant toute l’opération.","ok");
      }
     return;
    }
-    stopPolling();form.hidden=true;fedapayEmbed.hidden=true;
-   if(j.payment_status==="creating"){steps("pay");show("Vérification nécessaire","Une transaction est en préparation. Si cet état persiste, contactez XWELIO SERVICES avant toute nouvelle tentative.","warn");}
+     stopPolling();form.hidden=true;
+   if(j.payment_status==="creating"){steps("pay");setFormVisible(Boolean(j.payment_configured));show("Paiement en préparation","Les trois opérateurs restent disponibles. Si la demande ne part pas, choisissez l’opérateur et saisissez à nouveau votre numéro pour relancer.","warn");}
     else if(["declined","canceled","cancelled","refunded","failed","expired"].includes(j.payment_status)){steps("pay");setFormVisible(Boolean(j.payment_configured));show("Paiement non abouti","La tentative précédente n’a pas abouti. Vous pouvez réessayer ; vérifiez le statut de votre portefeuille avant de valider une nouvelle demande.","err");}
    else{steps("price");show("En attente de confirmation","XWELIO SERVICES vérifie la disponibilité avec le prestataire et vous communique le tarif définitif. Aucun paiement n’est demandé avant cette confirmation.","info");}
    }catch(e){
@@ -247,51 +234,22 @@
  form.addEventListener("submit",async event=>{
   event.preventDefault();
   const mode=method();
-   if(mode!=="card"){
+   if(!validMethod(mode)){show("Choisissez un opérateur","Sélectionnez MTN MoMo, Moov Money ou Celtiis Cash.","err");return;}
    const local=normalizePhone(phoneInput.value);
-   if(!/^01\d{8}$/.test(local)){show("Numéro à vérifier","Saisissez votre numéro Mobile Money béninois : 01 suivi de 8 chiffres.","err");phoneInput.focus();return;}
-  }
+   if(!/^01\d{8}$/.test(local)){show("Numéro à vérifier","Saisissez le numéro de l’opérateur choisi : 01 suivi de 8 chiffres.","err");phoneInput.focus();return;}
   pay.disabled=true;pay.textContent="Préparation sécurisée…";
   try{
-    const body={request_id:requestId,mode};
-    if(mode!=="card")body.phone="+229"+normalizePhone(phoneInput.value);
+     const body={request_id:requestId,mode,phone:"+229"+local};
    const r=await fetch(API+"/api/payments/create",{method:"POST",headers:{"Content-Type":"application/json",...(accessToken?{"Authorization":"Bearer "+accessToken}:{})},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));if(!r.ok){const error=Error(j.error||"Impossible de préparer le paiement.");error.code=j.code;throw error;}
     try{sessionStorage.setItem(methodKey,mode);sessionStorage.setItem(submittedMethodKey,mode);}catch{}
-   if(mode==="card"){
-     if(j.mode!=="embedded_checkout"||!j.checkout_public_key||!j.transaction_id)throw Error("Le formulaire sécurisé n’a pas pu être préparé. Aucun paiement n’a été lancé.");
-     await loadFedaPayCheckout();
-     form.hidden=true;fedapayEmbed.hidden=false;
-     show("Paiement sécurisé","Vérifiez « Carte bancaire » dans le formulaire avant de confirmer. Le statut se met à jour sur XWELIO SERVICES.","wait");
-     const transactionId=Number(j.transaction_id);
-     if(!Number.isSafeInteger(transactionId)||transactionId<=0)throw Error("Identifiant de transaction FedaPay invalide.");
-     window.FedaPay.init({
-      public_key:j.checkout_public_key,
-      environment:j.checkout_environment,
-      locale:"fr",
-      mode:"card",
-      transaction:{id:transactionId},
-      container:"#fedapayEmbed",
-      onComplete:(result)=>{
-       if(result?.reason===window.FedaPay.CHECKOUT_COMPLETED){
-        stopPolling();
-        refresh(false);
-       }else if(result?.reason===window.FedaPay.DIALOG_DISMISSED){
-        stopPolling();
-        fedapayEmbed.hidden=true;
-        setFormVisible(true);
-        show("Paiement interrompu","Le formulaire bancaire a été fermé. Vérifiez le statut de la transaction avant de choisir un autre moyen de paiement.","warn");
-        refresh(true);
-       }
-      }
-     });
-     startPolling(900000);
-     return;
-   }
-   form.hidden=true;
-    show("En attente de votre validation",(j.message||"Validez la demande de paiement sur votre téléphone.")+" Validez uniquement dans l’application ou le menu officiel de votre opérateur. Ne saisissez jamais votre code secret sur cette page.","wait");
-    startPolling(180000);
-   }catch(e){fedapayEmbed.hidden=true;show(e.code==="PAYMENT_METHOD_CHANGE_PENDING"?"Paiement encore en cours":"Paiement non lancé",e.message,"err");setFormVisible(true);}
+    if(j.mode!=="mobile_push")throw Error("La demande de paiement n’a pas été envoyée à l’opérateur.");
+    phoneInput.value="";
+    lastStatus="pending";lastAttemptMethod=mode;
+    setFormVisible(true);
+    show("Demande envoyée",(j.message||"Validez la demande de paiement sur votre téléphone.")+" Vous pouvez relancer avec un autre opérateur sans attendre.","wait");
+    startPolling(900000);
+    }catch(e){show(e.code==="PAYMENT_METHOD_CHANGE_PENDING"?"Paiement encore en cours":"Paiement non lancé",e.message,"err");setFormVisible(true);}
  });
  check.addEventListener("click",()=>refresh(false));
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pollTimer)refresh(true);});
