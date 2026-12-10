@@ -473,7 +473,7 @@ function paymentReadyEmail(name,reference,amount,link){
  return "<h2 style=\"margin:0 0 14px;color:#102b46;font-size:22px\">Votre tarif définitif est confirmé</h2><p>Bonjour "+esc(name||"")+",</p><p>XWELIO SERVICES a confirmé la disponibilité et le tarif de votre prestation.</p><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:18px 0;border:1px solid #e8edf1;border-radius:12px\"><tr><td style=\"padding:14px 16px;color:#526276\">Référence</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46\">"+esc(reference)+"</td></tr><tr><td style=\"padding:14px 16px;color:#526276;border-top:1px solid #e8edf1\">Montant à régler</td><td align=\"right\" style=\"padding:14px 16px;font-weight:bold;color:#102b46;font-size:18px;border-top:1px solid #e8edf1\">"+Number(amount).toLocaleString("fr-FR")+" FCFA</td></tr></table><p style=\"text-align:center;margin:26px 0\"><a href=\""+link+"\" style=\"display:inline-block;background:#102b46;color:#ffffff;text-decoration:none;font-weight:bold;padding:15px 30px;border-radius:10px\">Payer ma prestation</a></p><p style=\"font-size:13px;color:#526276\">Paiement par MTN MoMo, Moov Money ou carte bancaire, directement sur le site XWELIO SERVICES. Ce lien est personnel : ne le transférez pas.</p>";
 }
 function paymentConfirmationEmail(row){
- const method=({mtn:"MTN MoMo",mtn_open:"MTN MoMo",mtn_ci:"MTN MoMo",moov:"Moov Money",moov_tg:"Moov Money",card:"Carte bancaire",visa:"Carte bancaire",mastercard:"Carte bancaire",bank_card:"Carte bancaire"})[String(row.payment_method||"").toLowerCase()]||"Paiement confirmé";
+ const method=({mtn:"MTN MoMo",mtn_open:"MTN MoMo",mtn_ci:"MTN MoMo",moov:"Moov Money",moov_tg:"Moov Money",sbin:"Celtiis Cash",celtiis:"Celtiis Cash",celtiis_cash:"Celtiis Cash",card:"Carte bancaire",visa:"Carte bancaire",mastercard:"Carte bancaire",bank_card:"Carte bancaire"})[String(row.payment_method||"").toLowerCase()]||"Paiement confirmé";
  const category=clean(row.category,120),specialty=clean(row.specialty,120);
  const service=category&&specialty&&norm(category)!==norm(specialty)?category+" — "+specialty:specialty||category||"Prestation";
  const rows=[["Référence",row.reference||row.id],["Prestation",service]];
@@ -528,7 +528,7 @@ function fedaPayPaymentMethod(mode){
  const value=String(mode||"").trim().toLowerCase();
  if(["mtn","mtn_open","mtn_ci"].includes(value))return "mtn";
  if(["moov","moov_tg"].includes(value))return "moov";
- if(["card","visa","mastercard","bank_card"].includes(value))return "card";
+ if(["sbin","celtiis","celtiis_cash"].includes(value))return "celtiis";
  return null;
 }
 async function reconcileFedaPayPayment(env,row){
@@ -821,11 +821,15 @@ export default {
         return json({error:"Cette demande est déjà réglée."},409,origin);
       }
       const submittedMode=clean(b?.mode,20);
-      const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode||"card";
-      if(!["mtn","moov","card"].includes(requestedMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
-      // FedaPay uses mtn_open for MTN Benin; keep "mtn" as the internal XWELIO key.
-      const fedapayMode=requestedMode==="mtn"?"mtn_open":requestedMode==="moov"?"moov":requestedMode==="card"?"card":null;
-      if(requestedMode==="card"&&!env.FEDAPAY_PUBLIC_KEY)return json({error:"Le formulaire sécurisé par carte n’est pas configuré. Choisissez MTN MoMo ou Moov Money."},503,origin);
+      const requestedMode=submittedMode==="mtn_open"?"mtn":submittedMode;
+      if(!["mtn","moov","celtiis"].includes(requestedMode))return json({error:"Choisissez MTN MoMo, Moov Money ou Celtiis Cash."},400,origin);
+      // FedaPay mode codes: MTN Benin=mtn_open, Moov=moov, Celtiis Cash=sbin.
+      const fedapayMode=requestedMode==="mtn"?"mtn_open":requestedMode==="moov"?"moov":"sbin";
+      let payPhone=String(b?.phone||"").replace(/[^0-9+]/g,"");
+      if(payPhone.startsWith("00229"))payPhone="+"+payPhone.slice(5);
+      else if(payPhone.startsWith("229"))payPhone="+"+payPhone.slice(3);
+      else if(!payPhone.startsWith("+"))payPhone="+229"+payPhone;
+      if(!/^\+22901\d{8}$/.test(payPhone))return json({error:"Saisissez le numéro béninois associé à l’opérateur choisi : 01 suivi de 8 chiffres."},400,origin);
       if(!env.FEDAPAY_SECRET_KEY) return json({error:"Le paiement en ligne n'est pas encore configuré."},503,origin);
       if(env.FEDAPAY_ENV && !["sandbox","live"].includes(env.FEDAPAY_ENV))return json({error:"Environnement FedaPay invalide."},503,origin);
       const fedapayBase=env.FEDAPAY_ENV==="sandbox"?"https://sandbox-api.fedapay.com/v1":"https://api.fedapay.com/v1";
@@ -914,22 +918,24 @@ export default {
         }
         }
       }else if(row.payment_status==="creating"){
-        return json({error:"Une transaction est encore en préparation. Actualisez son statut avant de réessayer."},409,origin);
+        const unlocked=await env.DB.prepare("UPDATE service_requests SET payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='creating' AND updated_at<=datetime('now','-30 seconds')").bind(requestId).run();
+        if(!unlocked.meta?.changes)return json({error:"Une transaction est encore en préparation. Réessayez dans quelques secondes ; les opérateurs restent disponibles après actualisation."},409,origin);
       }
       if(!transactionId){
         const parts=String(row.customer_name||"Client").trim().split(/\s+/),firstname=parts.shift()||"Client",lastname=parts.join(" ")||"XWELIO SERVICES";
-        let phone=String(row.phone||"").replace(/[^0-9+]/g,"");
-        if(phone.startsWith("00229"))phone="+"+phone.slice(2);
-        else if(phone.startsWith("229"))phone="+"+phone;
-        else if(!phone.startsWith("+"))phone="+229"+phone;
-        if(!/^\+22901\d{8}$/.test(phone))return json({error:"Le numéro de téléphone béninois doit comporter 01 suivi de 8 chiffres."},400,origin);
-        const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,phone_number:{number:phone.replace(/^\+229/,""),country:"BJ"}},...(fedapayMode?{mode:fedapayMode}:{})};
+        const payload={description:"XWELIO SERVICES "+row.reference+" — prestation confirmée",amount,currency:{iso:"XOF"},callback_url:"https://xwelio.bj/paiement.html?request_id="+encodeURIComponent(requestId),customer:{firstname,lastname,phone_number:{number:payPhone.replace(/^\+229/,""),country:"BJ"}},mode:fedapayMode};
         const lock=await env.DB.prepare("UPDATE service_requests SET payment_status='creating',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status IN ('ready','pending','declined','canceled','cancelled','refunded','failed','expired')").bind(requestId).run();
         if(!lock.meta?.changes)return json({error:"Une transaction peut encore être en cours. Actualisez son statut avant de réessayer."},409,origin);
-        const created=await fetch(fedapayBase+"/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
+        let created;
+        try{
+          created=await fetch(fedapayBase+"/transactions",{method:"POST",headers,body:JSON.stringify(payload)});
+        }catch{
+          await env.DB.prepare("UPDATE service_requests SET payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='creating'").bind(requestId).run();
+          return json({error:"FedaPay est momentanément indisponible. Votre demande n’est pas bloquée ; vous pouvez relancer avec le numéro de votre choix."},502,origin);
+        }
         const createdData=await created.json().catch(()=>({}));
         if(!created.ok){
-          if(created.status>=400&&created.status<500)await env.DB.prepare("UPDATE service_requests SET payment_status='ready' WHERE id=? AND payment_status='creating'").bind(requestId).run();
+          await env.DB.prepare("UPDATE service_requests SET payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='creating'").bind(requestId).run();
            const amountIssues=createdData?.errors?.amount;
            const messageParts=[
              typeof amountIssues==="string"?amountIssues:Array.isArray(amountIssues)?amountIssues.filter(x=>typeof x==="string").join(" · "):"",
@@ -945,34 +951,31 @@ export default {
         }
         const tx=createdData["v1/transaction"]||createdData.transaction||createdData;
         transactionId=String(tx.id||"");
-        if(!transactionId)return json({error:"FedaPay n'a pas retourné d'identifiant de transaction."},502,origin);
+        if(!transactionId){
+          await env.DB.prepare("UPDATE service_requests SET payment_status='ready',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='creating'").bind(requestId).run();
+          return json({error:"FedaPay n'a pas retourné d'identifiant de transaction. Vous pouvez relancer le paiement."},502,origin);
+        }
         if(supersededTransactionId)await env.DB.prepare("UPDATE payment_attempts SET provider_status='superseded',updated_at=CURRENT_TIMESTAMP WHERE transaction_id=? AND provider_status='pending'").bind(supersededTransactionId).run();
           await env.DB.prepare("INSERT INTO payment_attempts(id,service_request_id,transaction_id,amount_xof,payment_method,provider_status) VALUES(?,?,?,?,?,'pending')").bind(uid(),requestId,transactionId,amount,requestedMode).run();
           await env.DB.prepare("UPDATE service_requests SET fedapay_transaction_id=?,payment_status='pending',payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(transactionId,requestedMode,requestId).run();
       }
-       if(requestedMode==="card"){
-        return json({success:true,mode:"embedded_checkout",transaction_id:transactionId,checkout_public_key:env.FEDAPAY_PUBLIC_KEY,checkout_environment:env.FEDAPAY_ENV==="sandbox"?"sandbox":"live",amount_xof:amount},200,origin);
-       }
       const tokenResponse=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId)+"/token",{method:"POST",headers});
       const tokenData=await tokenResponse.json().catch(()=>({}));
       if(!tokenResponse.ok){console.error("FedaPay token",tokenResponse.status,tokenData);return json({error:tokenData?.message||"Impossible de préparer le lien de paiement."},502,origin);}
       const token=tokenData["v1/token"]||(typeof tokenData.token==="object"?tokenData.token:tokenData);
       const paymentUrl=token.url||token.payment_url;
-       const mobileMode=requestedMode==="mtn"?"mtn_open":requestedMode;
+       const mobileMode=fedapayMode;
        if(mobileMode){
         // Paiement sans redirection : FedaPay envoie la demande de validation
         // Mobile Money sur le téléphone du client, qui reste sur xwelio.bj.
-        if(!["mtn_open","moov"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
-        let payPhone=String(b?.phone||row.phone||"").replace(/[^0-9+]/g,"");
-        if(payPhone.startsWith("00229"))payPhone="+"+payPhone.slice(2);else if(payPhone.startsWith("229"))payPhone="+"+payPhone;else if(!payPhone.startsWith("+"))payPhone="+229"+payPhone;
-        if(!/^\+22901\d{8}$/.test(payPhone))return json({error:"Saisissez un numéro Mobile Money béninois : 01 suivi de 8 chiffres."},400,origin);
+        if(!["mtn_open","moov","sbin"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
         const tokenValue=token.token||tokenData.token;
         if(!tokenValue)return json({error:"FedaPay n'a pas retourné de jeton de paiement."},502,origin);
         const push=await fetch(fedapayBase+"/"+mobileMode,{method:"POST",headers,body:JSON.stringify({token:tokenValue,phone_number:{number:payPhone.replace(/^\+229/,""),country:"BJ"}})});
         const pushData=await push.json().catch(()=>({}));
         if(!push.ok){console.error("FedaPay mobile push",push.status);return json({error:pushData?.message||"L’opérateur n’a pas pu envoyer la demande de paiement. Vérifiez le numéro et réessayez."},502,origin);}
-        await env.DB.prepare("UPDATE payment_attempts SET payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(mobileMode,transactionId).run();
-        await env.DB.prepare("UPDATE service_requests SET payment_method=?,payment_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(mobileMode,requestId).run();
+        await env.DB.prepare("UPDATE payment_attempts SET payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(requestedMode,transactionId).run();
+        await env.DB.prepare("UPDATE service_requests SET payment_method=?,payment_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status<>'paid'").bind(requestedMode,requestId).run();
         return json({success:true,mode:"mobile_push",transaction_id:transactionId,amount_xof:amount,message:"Validez le paiement sur votre téléphone ("+payPhone.slice(0,7)+"••••"+payPhone.slice(-2)+")."},200,origin);
       }
        return json({error:"Moyen de paiement non pris en charge."},400,origin);
