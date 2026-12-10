@@ -87,10 +87,10 @@ globalThis.fetch=async(url,options={})=>{
   if(String(url).endsWith("/token"))return Response.json({token:{url:"https://sandbox-checkout.fedapay.com/test"}});
   if(String(url).endsWith("/transactions")&&options.method==="POST"){
    fedapayCreates++;
-   return Response.json({"v1/transaction":{id:"browser-fake-transaction"}});
+    return Response.json({"v1/transaction":{id:777}});
   }
-  if(String(url).endsWith("/transactions/browser-fake-transaction")){
-    return Response.json({"v1/transaction":{id:"browser-fake-transaction",amount:18000,currency_id:17,status:"approved"}});
+  if(String(url).endsWith("/transactions/777")){
+    return Response.json({"v1/transaction":{id:777,amount:18000,currency_id:17,status:"approved"}});
    }
    if(String(url).endsWith("/transactions/admin-check-transaction")){
     return Response.json({"v1/transaction":{id:"admin-check-transaction",amount:18000,currency_id:17,status:adminPaymentStatus}});
@@ -290,8 +290,11 @@ try{
  assert.ok(!phone.url().includes("access_token"));
   const pageCountBeforeCheckout=ctx.pages().length;
   await phone.locator('label[for="methodCard"]').click();
+  await phone.reload();
+  await phone.waitForFunction(()=>document.querySelector("#payForm")?.hidden===false);
+  assert.equal(await phone.locator("#methodCard").isChecked(),true,"The chosen payment method survives a page refresh before the attempt starts");
   await phone.locator("#payButton").click();
-  await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id==="browser-fake-transaction");
+  await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id===777);
   assert.equal(ctx.pages().length,pageCountBeforeCheckout,"Card checkout stays in the XWELIO page without opening another tab");
   assert.equal(await phone.locator("#fedapayEmbed").isVisible(),true,"FedaPay checkout is embedded inside XWELIO");
   assert.equal(await phone.locator("#fedapayEmbed [data-fedapay-widget='ready']").count(),1);
