@@ -82,7 +82,10 @@ try{
   await page.locator(".confirm-price").click();
   await page.waitForFunction(()=>document.querySelector("#requests")?.textContent.includes("Prêt au paiement"));
   await page.goto(base+"/paiement.html?request_id="+booking.id);
-  await page.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("15"));
+  await page.waitForFunction(()=>document.querySelector("#payAmount")?.textContent.includes("15")).catch(async error=>{
+    console.log("PAYMENT PAGE DEBUG",JSON.stringify(await page.evaluate(id=>({url:location.href,hasRequestToken:Boolean(sessionStorage.getItem("xwelioPayment:"+id)),hasCustomerToken:Boolean(sessionStorage.getItem("xwelio_customer_token")),hasDraft:Boolean(sessionStorage.getItem("xwelioBookingDraft")),amount:document.querySelector("#payAmount")?.textContent,status:document.querySelector("#paymentStatus")?.innerText}),booking.id)));
+    throw error;
+  });
   assert.match(await page.locator("#payAmount").innerText(),/15.000 FCFA/);
   console.log("PASS browser: admin login, final price confirmation and client payment summary");
   // Seed only an unactivated account, then exercise activation and login in the UI.
@@ -96,6 +99,7 @@ try{
   const hash=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(activation))).toString("hex");
   sql.prepare("INSERT INTO partner_activation_tokens(id,partner_id,token_hash,expires_at) VALUES('browser-activation','browser-partner',?,datetime('now','+1 day'))").run(hash);
   sql.prepare("UPDATE service_requests SET provider_id='browser-provider',status='assigned' WHERE id=?").run(booking.id);
+  sql.prepare("UPDATE service_requests SET payment_status='paid',commission_xof=2250 WHERE id=?").run(booking.id);
   await page.goto(base+"/activation-partenaire.html?token="+activation);
   await page.locator("#password").fill("Partner-browser-password-42");
   await page.locator("#confirm").fill("Partner-browser-password-42");
@@ -116,7 +120,6 @@ try{
     INSERT INTO accommodations(id,title,city,is_available,is_published)
     VALUES('browser-accommodation','Logement Démo','Cotonou',1,0);`);
   await page.goto(base+"/admin.html?view=providers",{waitUntil:"domcontentloaded"});
-  await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
   await page.locator('#providers tr[data-id="browser-provider"]').waitFor();
   for(const id of ["browser-pending-app","browser-directory","browser-accommodation"])
@@ -142,7 +145,6 @@ try{
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,"Provider directory fits the iPhone viewport");
   await page.goto(base+"/admin.html?view=settings",{waitUntil:"domcontentloaded"});
-  await page.locator("#token").fill(env.ADMIN_TOKEN);await page.locator("#connect").click();
   await page.locator("#dashboard:not(.hidden)").waitFor();
   await page.locator("#exportProviders").waitFor();
   const [providerExport]=await Promise.all([page.waitForEvent("download"),page.locator("#exportProviders").click()]);

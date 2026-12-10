@@ -22,7 +22,7 @@
   button.disabled=true;button.textContent='Enregistrement de la commande…';
   say('Transmission de votre commande à XWELIO SERVICES…');
   try{
-   const token=localStorage.getItem('xwelio_customer_token')||sessionStorage.getItem('xwelio_customer_token')||'';
+   const token=sessionStorage.getItem('xwelio_customer_token')||'';
    const headers={'Content-Type':'application/json','Accept':'application/json',...(token?{'Authorization':'Bearer '+token}:{})};
    let response=await fetch(API+'/api/bookings',{method:'POST',headers,body:JSON.stringify(data)});
    if(response.status===404||response.status===405){

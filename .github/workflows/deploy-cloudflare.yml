@@ -88,6 +88,11 @@ jobs:
           else
             npx wrangler d1 execute xwelio-db --remote --file migrations/0016_order_fulfillment_tracking.sql --yes
           fi
+          if npx wrangler d1 execute xwelio-db --remote --json --command "SELECT name FROM pragma_table_info('service_requests') WHERE name='fulfillment_processing_at'" | grep -q fulfillment_processing_at; then
+            echo "provider processing timestamp already present"
+          else
+            npx wrangler d1 execute xwelio-db --remote --file migrations/0017_provider_processing_step.sql --yes
+          fi
       - name: Publish the API Worker with the existing bindings
         run: npx wrangler deploy
       - name: Publish the complete existing site to the production Pages branch

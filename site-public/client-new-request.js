@@ -23,7 +23,7 @@ const options={
 "Transport":["Taxi et chauffeur","Transport de personnes","Transport de marchandises","Déménagement"],
 "Autres activités immobilières":["Agence immobilière","Gestion locative","Vente immobilière","Location immobilière"],
 "Autres services":["Jardinage","Photographie et vidéo","Événementiel","Autres prestations"]};
-const token=()=>localStorage.getItem("xwelio_customer_token")||sessionStorage.getItem("xwelio_customer_token")||"";
+const token=()=>sessionStorage.getItem("xwelio_customer_token")||"";
 async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{"Accept":"application/json",...(opts.body?{"Content-Type":"application/json"}:{}),...(token()?{"Authorization":"Bearer "+token()}:{}),...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Une erreur est survenue.");return d;}
 function say(t,error=false){message.textContent=t;message.style.color=error?"#a93232":"#087f83";}
 function empty(t){box.innerHTML='<p class="client-request-empty">'+esc(t)+'</p>';count.textContent="En attente de votre sélection";}

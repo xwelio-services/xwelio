@@ -27,6 +27,7 @@ if (process.env.XWELIO_SCHEMA_FILE) {
   sql.exec(fs.readFileSync(new URL("../migrations/0014_admin_passkeys.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0015_payment_confirmation_email.sql", import.meta.url), "utf8"));
   sql.exec(fs.readFileSync(new URL("../migrations/0016_order_fulfillment_tracking.sql", import.meta.url), "utf8"));
+  sql.exec(fs.readFileSync(new URL("../migrations/0017_provider_processing_step.sql", import.meta.url), "utf8"));
 }
 const env = { DB: db, ADMIN_TOKEN: "test-admin-not-a-real-credential" };
 async function call(path, { method = "GET", body, token, raw } = {}) {
@@ -216,6 +217,7 @@ globalThis.fetch=async (url,options={})=>{
   messages.push(JSON.parse(options.body));
   return Response.json({id:"email-test"});
 };
+const emailFetch=globalThis.fetch;
 await test("admin email test is authorized, explicit and does not write D1",async()=>{
   const beforeMessages=messages.length;
   const beforeChanges=sql.prepare("SELECT total_changes() AS n").get().n;
@@ -421,10 +423,15 @@ await test("assignment, valid status transitions and 15% commission on confirmed
   const assigned=await call(`/api/admin/requests/${guest.id}/assign`,{method:"POST",token:env.ADMIN_TOKEN,body:{provider_id:providerId}});
   assert.equal(assigned.status,200);
   const patch=status=>call(`/api/partners/requests/${guest.id}`,{method:"PATCH",token:partnerToken,body:{status}});
+  assert.equal((await patch("accepted")).status,409,"A provider cannot start fulfillment before payment");
+  sql.prepare("UPDATE service_requests SET payment_status='paid',commission_xof=1800 WHERE id=?").run(guest.id);
   assert.equal((await patch("completed")).status,409);
   assert.equal((await patch("accepted")).status,200);
+  assert.equal(sql.prepare("SELECT fulfillment_status FROM service_requests WHERE id=?").get(guest.id).fulfillment_status,"accepted_by_provider");
   assert.equal((await patch("in_progress")).status,200);
+  assert.equal(sql.prepare("SELECT fulfillment_status FROM service_requests WHERE id=?").get(guest.id).fulfillment_status,"in_progress");
   assert.equal((await patch("completed")).status,200);
+  assert.equal(sql.prepare("SELECT fulfillment_status FROM service_requests WHERE id=?").get(guest.id).fulfillment_status,"confirmed_by_provider");
   assert.equal((await patch("completed")).status,200);
   assert.equal((await patch("accepted")).status,409);
   const commissions=await call("/api/admin/commissions",{token:env.ADMIN_TOKEN});
@@ -664,6 +671,8 @@ await test("approved payments send one XWELIO receipt and save the commission",a
   delete env.RESEND_API_KEY;delete env.RESEND_FROM;
 });
 await test("paid orders advance through provider tracking and show the timeline to their client",async()=>{
+ env.RESEND_API_KEY="fulfillment-test-only";env.RESEND_FROM="XWELIO <test@example.invalid>";
+ globalThis.fetch=emailFetch;
  const r=await call("/api/bookings",{method:"POST",token:client.token,body:{...booking,providerName:"Prestataire suivi"}});
  assert.equal(r.status,201,JSON.stringify(r.data));
  const id=r.data.id;
@@ -674,22 +683,39 @@ await test("paid orders advance through provider tracking and show the timeline 
  sql.prepare("UPDATE service_requests SET final_payment_amount_xof=10000,payment_status='paid',commission_xof=1500 WHERE id=?").run(id);
  const skipped=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"accepted_by_provider"}});
  assert.equal(skipped.status,409,"Fulfillment steps cannot be skipped");
+ const emailStart=messages.length;
  const sent=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"sent_to_provider"}});
- assert.equal(sent.status,200);assert.equal(sent.data.fulfillment_status,"sent_to_provider");
+ assert.equal(sent.status,200);assert.equal(sent.data.fulfillment_status,"sent_to_provider");assert.equal(sent.data.customer_email_sent,true);assert.equal(sent.data.admin_email_sent,true);
+ assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(id).status,"assigned");
  assert.ok(sql.prepare("SELECT fulfillment_sent_at FROM service_requests WHERE id=?").get(id).fulfillment_sent_at);
  const duplicate=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"sent_to_provider"}});
  assert.equal(duplicate.status,200);assert.equal(duplicate.data.idempotent,true);
- for(const [status,column] of [["accepted_by_provider","fulfillment_accepted_at"],["confirmed_by_provider","fulfillment_confirmed_at"]]){
+ for(const [status,column,orderStatus] of [["accepted_by_provider","fulfillment_accepted_at","accepted"],["in_progress","fulfillment_processing_at","in_progress"],["confirmed_by_provider","fulfillment_confirmed_at","completed"]]){
   const moved=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status}});
-  assert.equal(moved.status,200,JSON.stringify(moved.data));assert.equal(moved.data.fulfillment_status,status);
+  assert.equal(moved.status,200,JSON.stringify(moved.data));assert.equal(moved.data.fulfillment_status,status);assert.equal(moved.data.customer_email_sent,true);assert.equal(moved.data.admin_email_sent,true);
   assert.ok(sql.prepare(`SELECT ${column} FROM service_requests WHERE id=?`).get(id)[column]);
+  assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(id).status,orderStatus,"The client/admin request state follows the provider milestone");
+ }
+ assert.equal(messages.length,emailStart+8,"Each distinct provider fulfillment advance emails the customer and administration");
+ for(const [index,statusLabel] of ["Commande transmise","Commande prise en charge","en cours de traitement","Prestation finalisée"].entries()){
+  const clientMail=messages[emailStart+index*2],adminMail=messages[emailStart+index*2+1];
+  assert.equal(clientMail.from,"XWELIO SERVICES <test@example.invalid>");
+  assert.deepEqual(clientMail.to,["client@example.invalid"]);
+  assert.ok(clientMail.subject.includes("XWELIO SERVICES"));
+  assert.match(clientMail.html,/Nettoyage/);
+  assert.match(clientMail.html,/Prestataire suivi/);
+  assert.match(clientMail.html,new RegExp(statusLabel,"i"));
+  assert.deepEqual(adminMail.to,["xwelio.services@gmail.com"]);
+  assert.equal(adminMail.from,"XWELIO SERVICES <test@example.invalid>");
  }
  const finalDuplicate=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"confirmed_by_provider"}});
- assert.equal(finalDuplicate.status,409,"The closed tracking sequence cannot be replayed");
+ assert.equal(finalDuplicate.status,409,"The closed tracking sequence cannot advance again");
+ const resend=await call(`/api/admin/requests/${id}/fulfillment`,{method:"POST",token:env.ADMIN_TOKEN,body:{status:"confirmed_by_provider",resend:true}});
+ assert.equal(resend.status,200);assert.equal(resend.data.idempotent,true);assert.equal(resend.data.customer_email_sent,true);assert.equal(resend.data.admin_email_sent,true);
  const list=await call("/api/clients/requests",{token:client.token});
  const order=list.data.requests.find(x=>x.id===id);
  assert.equal(order.fulfillment_status,"confirmed_by_provider");
- assert.ok(order.fulfillment_sent_at&&order.fulfillment_accepted_at&&order.fulfillment_confirmed_at);
+ assert.ok(order.fulfillment_sent_at&&order.fulfillment_accepted_at&&order.fulfillment_processing_at&&order.fulfillment_confirmed_at);
  assert.equal(order.requested_provider_name,"Prestataire suivi");
 });
 await test("published profile saves address without changing account ownership or email",async()=>{

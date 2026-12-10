@@ -15,7 +15,7 @@
   const returnTo=location.pathname+location.search;
   const paymentUrl="/paiement.html?request_id="+encodeURIComponent(requestId)+"&return_to="+encodeURIComponent(returnTo);
  if(payLink)payLink.href=paymentUrl;
-  const access=sessionStorage.getItem("xwelioPayment:"+requestId)||data.paymentAccessToken||localStorage.getItem("xwelio_customer_token")||"";
+  const access=sessionStorage.getItem("xwelioPayment:"+requestId)||data.paymentAccessToken||sessionStorage.getItem("xwelio_customer_token")||"";
   fetch(API+"/api/payments/status?request_id="+encodeURIComponent(requestId),{headers:{Accept:"application/json",...(access?{Authorization:"Bearer "+access}:{})}})
   .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Paiement non disponible pour le moment.");return d;})
   .then(d=>{

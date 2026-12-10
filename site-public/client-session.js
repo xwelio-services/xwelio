@@ -1,7 +1,7 @@
 // Session client persistante et préremplissage sécurisé du formulaire de demande.
 (()=>{
  const API="https://xwelio-api.xwelio-services.workers.dev";
- const token=()=>localStorage.getItem("xwelio_customer_token")||sessionStorage.getItem("xwelio_customer_token")||"";
+ const token=()=>sessionStorage.getItem("xwelio_customer_token")||"";
  async function hydrate(){
   const t=token();if(!t)return;
   try{

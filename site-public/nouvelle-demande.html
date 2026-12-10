@@ -51,7 +51,7 @@ body.new-request-page{background:#f7f8f7;min-height:100vh}
 .new-request-back{display:inline-flex;margin:0 0 14px;color:#173b56;text-decoration:none;font-weight:700}
 @media(max-width:620px){.client-request-grid,.client-request-providers{grid-template-columns:1fr}.new-request-main{width:calc(100% - 20px);margin:20px auto 35px}.new-request-card{padding:16px}.client-request-providers-wrap{padding:12px}}
 </style>
-<script>(function(){try{if(!localStorage.getItem("xwelio_customer_token")&&!sessionStorage.getItem("xwelio_customer_token"))location.replace("connexion.html?espace=client");}catch(e){location.replace("connexion.html?espace=client")}})();</script>
+<script>(function(){try{localStorage.removeItem("xwelio_customer_token");if(!sessionStorage.getItem("xwelio_customer_token"))location.replace("connexion.html?espace=client");}catch(e){location.replace("connexion.html?espace=client")}})();</script>
 </head>
 <body class="new-request-page">
 <header class="site-header">

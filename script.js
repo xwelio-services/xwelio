@@ -17,7 +17,7 @@ $("bookingForm").addEventListener("submit",async e=>{
  const b=f.querySelector('[type=submit]');b.disabled=true;b.textContent="Enregistrement…";status("bookingStatus","Enregistrement de votre demande…");
  const d=Object.fromEntries(new FormData(f));
  try{
-  const token=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken");
+   const token=sessionStorage.getItem("xwelioClientToken");
   const r=await fetch(API_BASE+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(d)});
   const x=await r.json().catch(()=>({}));if(!r.ok||x.success===false)throw Error(x.error||"La demande n'a pas pu être enregistrée.");
   const booking={...d,reference:x.reference,id:x.id,assignedProvider:x.assignedProvider||"Attribution à confirmer",paymentAccessToken:x.payment_access_token};

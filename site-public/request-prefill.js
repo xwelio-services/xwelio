@@ -36,7 +36,7 @@
  }
  // Client non connecté : reprendre ses coordonnées de la dernière demande (modifiables).
  try{
-  if(!(localStorage.getItem('xwelio_customer_token')||sessionStorage.getItem('xwelio_customer_token'))){
+  if(!sessionStorage.getItem('xwelio_customer_token')){
    const last=JSON.parse(localStorage.getItem('xwelio_last_contact')||'{}');
    const form=document.getElementById('bookingForm');
    for(const name of ['name','phone','email']){const el=form?.elements.namedItem(name);if(el&&!el.value&&last[name])el.value=last[name];}

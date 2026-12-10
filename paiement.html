@@ -161,7 +161,7 @@
  const params=new URLSearchParams(location.search),requestId=params.get("request_id")||d.bookingId||d.id;
  if(params.get("request_id")&&params.get("request_id")!==(d.bookingId||d.id))d={};
  // Accès lié à la demande : lien personnel, jeton de la demande (paymentAccessToken) ou session client.
- const accessToken=params.get("access_token")||sessionStorage.getItem("xwelioPayment:"+requestId)||d.paymentAccessToken||localStorage.getItem("xwelio_customer_token")||sessionStorage.getItem("xwelio_customer_token")||localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken")||"";
+ const accessToken=params.get("access_token")||sessionStorage.getItem("xwelioPayment:"+requestId)||d.paymentAccessToken||sessionStorage.getItem("xwelio_customer_token")||sessionStorage.getItem("xwelioClientToken")||"";
  if(params.has("access_token")){sessionStorage.setItem("xwelioPayment:"+requestId,params.get("access_token"));params.delete("access_token");history.replaceState(null,"",location.pathname+"?"+params);}
  if(d.paymentAccessToken&&requestId)sessionStorage.setItem("xwelioPayment:"+requestId,d.paymentAccessToken);
   const backLink=$("paymentBack");
