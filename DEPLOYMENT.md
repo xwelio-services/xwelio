@@ -117,9 +117,10 @@ Pour la publication approuvée depuis GitHub, le workflow manuel
 `.github/workflows/deploy-cloudflare.yml` n'accepte que `main` et exige deux
 cases de confirmation non cochées par défaut : publication et migration D1.
 Il teste les parcours, applique les migrations additives prévues (dont les
-colonnes de reçu `0015` et le suivi de commande `0016`) avant de publier le
-Worker, puis publie Pages. Les migrations `0015` et `0016` vérifient leurs
-colonnes avant application pour éviter de rejouer un `ALTER TABLE` déjà effectué.
+colonnes de reçu `0015`, le suivi de commande `0016` et l’étape de traitement
+prestataire `0017`) avant de publier le Worker, puis publie Pages. Les migrations
+`0015`, `0016` et `0017` vérifient leurs colonnes avant application pour éviter
+de rejouer un `ALTER TABLE` déjà effectué.
 Le secret du dépôt `CLOUDFLARE_API_TOKEN` doit avoir les droits
 Workers Scripts Write, Pages Write et D1 Write sur le compte XWELIO. Ne partagez
 jamais le jeton dans le chat. Lancez ensuite Actions → Publish XWELIO to
@@ -128,8 +129,9 @@ confirmations.
 
 Après règlement confirmé, l’onglet « Paiements reçus » ne présente que les
 commandes réellement payées. Le suivi administratif avance dans l’ordre :
-transmise au prestataire, prise en charge, puis confirmée et enregistrée.
-Le même état est visible dans l’espace client, avec son bouton « Suivre ma
+transmise au prestataire, prise en charge, en cours de traitement, puis finalisée
+et enregistrée. Chaque étape envoie une notification e-mail transactionnelle
+XWELIO au client. Le même état est visible dans l’espace client, avec son bouton « Suivre ma
 commande » et une actualisation manuelle.
 
 Ne pas diffuser le frontend avant la migration et l’API correspondantes.

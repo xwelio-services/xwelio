@@ -61,7 +61,7 @@ form.addEventListener("submit",async e=>{
  const chosen=provider.selectedOptions[0];payload.provider=provider.value||"";payload.providerName=chosen?.dataset.name||chosen?.textContent||"";
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
  try{
-  const clientToken=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken")||"";
+   const clientToken=sessionStorage.getItem("xwelioClientToken")||"";
   const headers={"Content-Type":"application/json","Accept":"application/json"};if(clientToken)headers.Authorization="Bearer "+clientToken;
   const r=await fetch(API+"/api/bookings",{method:"POST",headers,body:JSON.stringify(payload),signal:controller.signal});
   const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{};}catch(_){throw new Error("Réponse serveur illisible (HTTP "+r.status+").");}

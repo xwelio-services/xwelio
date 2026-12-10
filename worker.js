@@ -50,7 +50,7 @@ function emailShell(content){
  // (align + text-align + margin auto, compatible Gmail, Outlook et Apple Mail).
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"></head><body style="margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#24364a"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f7"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8ee;border-radius:16px"><tr><td align="center" valign="middle" style="padding:26px 20px 22px;text-align:center;border-bottom:1px solid #e8edf1;background:#ffffff;border-radius:16px 16px 0 0"><img src="cid:xwelio-logo" alt="" width="240" align="center" style="display:block;margin:0 auto;width:240px;max-width:80%;height:auto;border:0;outline:none;text-decoration:none;color:#102b46;font-size:22px;font-weight:bold"></td></tr><tr><td align="left" style="padding:30px 28px;line-height:1.65;font-size:15px">${content}</td></tr><tr><td align="center" style="padding:22px 24px;text-align:center;background:#f7f9fa;border-top:1px solid #e8edf1;color:#526276;font-size:13px;line-height:1.8;border-radius:0 0 16px 16px"><strong>XWELIO SERVICES</strong><br>contact@xwelio.bj<br>+229 01 97 34 06 35<br>© 2026 XWELIO SERVICES · Bénin</td></tr></table></td></tr></table></body></html>`;
 }
-const handlePartnerRoute = (() => {
+const {handlePartnerRoute,sendFulfillmentUpdateEmail} = (() => {
 const uid=()=>crypto.randomUUID();
 const clean=(v,n=2000)=>v==null?"":String(v).trim().slice(0,n);
 const esc=s=>clean(s,10000).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -97,6 +97,27 @@ function brandedEmail(content){
 }
 async function mailTo(env,to,subject,html){
  return (await sendTransactionalEmail(env,to,subject,brandedEmail(html))).sent;
+}
+async function sendFulfillmentUpdateEmail(env,row,status){
+ const updates={
+  sent_to_provider:["Commande transmise au professionnel","Votre commande a été transmise au professionnel choisi. XWELIO SERVICES suit maintenant sa prise en charge."],
+  accepted_by_provider:["Commande prise en charge","Le professionnel a pris en charge votre commande. XWELIO SERVICES suit la suite de la prestation."],
+  in_progress:["Prestation en cours de traitement","Le professionnel a commencé le traitement de votre prestation."],
+  confirmed_by_provider:["Prestation finalisée","Le professionnel a finalisé la prestation et XWELIO SERVICES a enregistré cette étape."]
+ };
+ const update=updates[status];if(!update)return {sent:false,admin_sent:false,reason:"unknown_fulfillment_state"};
+ const service=[row.category,row.specialty].map(x=>clean(x,160)).filter((value,index,all)=>value&&all.findIndex(other=>other.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()===value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase())===index).join(" — ")||"Service XWELIO";
+ const provider=row.requested_provider_name||row.provider_name||"Professionnel XWELIO SERVICES";
+ const location=[row.district,row.city].filter(Boolean).map(x=>esc(clean(x,160))).join(", ")||"À confirmer";
+ const amount=Number(row.final_payment_amount_xof||row.amount_xof),amountHtml=Number.isSafeInteger(amount)&&amount>0?`<p><strong>Montant confirmé :</strong> ${new Intl.NumberFormat("fr-FR").format(amount)} FCFA</p>`:"";
+ const schedule=[row.requested_date,row.requested_time].filter(Boolean).join(" · ");
+ const html=brandedEmail(`<h1 style="margin:0 0 14px;color:#102b46;font-size:22px">${esc(update[0])}</h1><p>Bonjour ${esc(row.customer_name||"")},</p><p>${esc(update[1])}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="7" style="border-collapse:collapse;background:#f7f9fa"><tr><td><strong>Référence</strong></td><td>${esc(row.reference||row.id)}</td></tr><tr><td><strong>Service demandé</strong></td><td>${esc(service)}</td></tr><tr><td><strong>Prestataire</strong></td><td>${esc(provider)}</td></tr><tr><td><strong>Lieu</strong></td><td>${location}</td></tr>${schedule?`<tr><td><strong>Créneau demandé</strong></td><td>${esc(schedule)}</td></tr>`:""}</table>${amountHtml}<p>Consultez l’état à jour depuis votre espace client.</p><p><a href="https://xwelio.bj/connexion.html?espace=client&amp;page=requests">Ouvrir mes commandes</a></p>`);
+ const subject=`${update[0]} — XWELIO SERVICES ${row.reference||row.id}`,adminEmail=String(env.NOTIFY_EMAIL||"xwelio.services@gmail.com").trim().toLowerCase();
+ const clientResult=row.customer_email?await sendTransactionalEmail(env,row.customer_email,subject,html,await sha(`fulfillment:client:${row.id}:${status}`)):{sent:false,reason:"customer_email_missing"};
+ const adminResult=adminEmail&&adminEmail!==String(row.customer_email||"").trim().toLowerCase()
+  ?await sendTransactionalEmail(env,adminEmail,subject,html,await sha(`fulfillment:admin:${row.id}:${status}`))
+  :{sent:adminEmail===String(row.customer_email||"").trim().toLowerCase(),reason:adminEmail?"same_recipient":"admin_email_missing"};
+ return {sent:clientResult.sent,reason:clientResult.reason||null,admin_sent:adminResult.sent,admin_reason:adminResult.reason||null};
 }
 async function partnerFor(req,env){
  const t=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!t)return null;
@@ -171,8 +192,10 @@ async function handlePartnerRoute(request,env,url,origin){
   const requestId=path.slice("/api/partners/requests/".length);if(!requestId||requestId.includes("/"))return json({error:"Route introuvable."},404,origin);
   const b=await request.json().catch(()=>null),status=clean(b?.status,30);
   if(!["accepted","in_progress","completed"].includes(status))return json({error:"Statut non autorisé."},400,origin);
-  const row=await DB.prepare("SELECT id,amount_xof,final_payment_amount_xof,commission_xof,status,payment_status FROM service_requests WHERE id=? AND provider_id=?").bind(requestId,p.provider_id).first();
+  const row=await DB.prepare(`SELECT s.*,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s
+   LEFT JOIN providers p ON p.id=s.provider_id WHERE s.id=? AND s.provider_id=?`).bind(requestId,p.provider_id).first();
   if(!row)return json({error:"Demande introuvable ou non attribuée à votre compte."},404,origin);
+  if(row.payment_status!=="paid")return json({error:"Le prestataire peut avancer la prestation uniquement après confirmation du paiement."},409,origin);
   if(row.status===status)return json({success:true,status},200,origin);
   const transitions={assigned:["accepted"],pending:["accepted"],accepted:["in_progress","completed"],in_progress:["completed"]};
   if(!transitions[row.status]?.includes(status))return json({error:"Transition de statut non autorisée."},409,origin);
@@ -181,15 +204,17 @@ async function handlePartnerRoute(request,env,url,origin){
     if(!Number.isSafeInteger(gross)||gross<=0)return json({error:"Le tarif définitif doit être confirmé par l'administration avant de terminer."},409,origin);
     const commission=Math.round(gross*0.15),providerAmount=gross-commission;
     await DB.batch([
-      DB.prepare("UPDATE service_requests SET status='completed',partner_status='completed',commission_xof=?,completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(commission,requestId,p.provider_id),
+      DB.prepare("UPDATE service_requests SET status='completed',partner_status='completed',fulfillment_status='confirmed_by_provider',fulfillment_sent_at=COALESCE(fulfillment_sent_at,CURRENT_TIMESTAMP),fulfillment_accepted_at=COALESCE(fulfillment_accepted_at,CURRENT_TIMESTAMP),fulfillment_processing_at=COALESCE(fulfillment_processing_at,CURRENT_TIMESTAMP),fulfillment_confirmed_at=COALESCE(fulfillment_confirmed_at,CURRENT_TIMESTAMP),fulfillment_updated_at=CURRENT_TIMESTAMP,commission_xof=?,completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(commission,requestId,p.provider_id),
       DB.prepare("INSERT OR IGNORE INTO provider_commissions (id,service_request_id,provider_id,gross_amount_fcfa,commission_rate,commission_amount_fcfa,provider_net_amount_fcfa,service_status,payment_status,commission_status,completed_at,updated_at) VALUES(?,?,?,?,15,?,?, 'completed',?,'due',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(uid(),requestId,p.provider_id,gross,commission,providerAmount,row.payment_status||"unpaid")
     ]);
-    return json({success:true,status,commission_xof:commission,provider_amount_xof:providerAmount,commission_status:"due"},200,origin);
+    const email=await sendFulfillmentUpdateEmail(env,row,"confirmed_by_provider");
+    return json({success:true,status,fulfillment_status:"confirmed_by_provider",commission_xof:commission,provider_amount_xof:providerAmount,commission_status:"due",customer_email_sent:email.sent,admin_email_sent:email.admin_sent},200,origin);
   }
-  const acceptedAt=status==="accepted"?"accepted_at=COALESCE(accepted_at,CURRENT_TIMESTAMP),":"";
-  const r=await DB.prepare("UPDATE service_requests SET status=?,partner_status=?, "+acceptedAt+" updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?").bind(status,status,requestId,p.provider_id).run();
+  const fulfillment=status==="accepted"?"accepted_by_provider":"in_progress",acceptedAt=status==="accepted"?"accepted_at=COALESCE(accepted_at,CURRENT_TIMESTAMP),fulfillment_sent_at=COALESCE(fulfillment_sent_at,CURRENT_TIMESTAMP),fulfillment_accepted_at=COALESCE(fulfillment_accepted_at,CURRENT_TIMESTAMP),":"fulfillment_processing_at=COALESCE(fulfillment_processing_at,CURRENT_TIMESTAMP),";
+  const r=await DB.prepare(`UPDATE service_requests SET status=?,partner_status=?,fulfillment_status=?,${acceptedAt}fulfillment_updated_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND provider_id=?`).bind(status,status,fulfillment,requestId,p.provider_id).run();
   if(!r.meta?.changes)return json({error:"Impossible de mettre à jour cette demande."},409,origin);
-  return json({success:true,status},200,origin);
+  const email=await sendFulfillmentUpdateEmail(env,row,fulfillment);
+  return json({success:true,status,fulfillment_status:fulfillment,customer_email_sent:email.sent,admin_email_sent:email.admin_sent},200,origin);
  }
  if(path==="/api/partners/logout"&&method==="POST"){
   const t=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(t)await DB.prepare("DELETE FROM partner_sessions WHERE token_hash=?").bind(await sha(t)).run();
@@ -301,7 +326,7 @@ async function handlePartnerRoute(request,env,url,origin){
  if(path==="/api/clients/requests"&&method==="GET"){
   const c=await clientFor(request,DB);
   if(!c)return json({error:"Session client invalide."},401,origin);
-     const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.fulfillment_status,s.fulfillment_sent_at,s.fulfillment_accepted_at,s.fulfillment_confirmed_at,s.fulfillment_updated_at,CASE WHEN s.fedapay_transaction_id IS NULL THEN 0 ELSE 1 END AS payment_started,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
+     const r=await DB.prepare("SELECT s.id,s.reference,s.customer_name,s.phone,s.category,s.specialty,s.description,s.city,s.district,s.provider_id,s.requested_provider_id,s.requested_provider_kind,s.requested_provider_name,s.status,s.amount_xof,s.final_payment_amount_xof,s.commission_xof,s.partner_status,s.payment_status,s.fulfillment_status,s.fulfillment_sent_at,s.fulfillment_accepted_at,s.fulfillment_processing_at,s.fulfillment_confirmed_at,s.fulfillment_updated_at,CASE WHEN s.fedapay_transaction_id IS NULL THEN 0 ELSE 1 END AS payment_started,s.payment_method,s.created_at,s.requested_date,s.requested_time,s.cancellation_reason,COALESCE(p.business_name,p.full_name) AS provider_name FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.customer_id=? ORDER BY s.created_at DESC LIMIT 200").bind(c.id).all();
   return json({requests:r.results||[]},200,origin);
  }
  if(path==="/api/clients/logout"&&method==="POST"){
@@ -386,7 +411,7 @@ async function handlePartnerRoute(request,env,url,origin){
  return null;
 }
 
-return handlePartnerRoute;
+ return {handlePartnerRoute,sendFulfillmentUpdateEmail};
 })();
 export { handlePartnerRoute };
 
@@ -1164,22 +1189,32 @@ export default {
       const fulfillmentMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/fulfillment$/);
       if(fulfillmentMatch&&request.method==="POST"){
         const requestId=decodeURIComponent(fulfillmentMatch[1]),body=await readBody(request),nextStatus=clean(body?.status,40);
-        const row=await env.DB.prepare("SELECT id,reference,payment_status,status,fulfillment_status,provider_id,requested_provider_name FROM service_requests WHERE id=?").bind(requestId).first();
+        const row=await env.DB.prepare(`SELECT s.id,s.reference,s.payment_status,s.status,s.fulfillment_status,s.provider_id,s.requested_provider_name,
+          s.customer_email,s.customer_name,s.category,s.specialty,s.city,s.district,s.requested_date,s.requested_time,s.amount_xof,s.final_payment_amount_xof,
+          COALESCE(p.business_name,p.full_name) AS provider_name
+          FROM service_requests s LEFT JOIN providers p ON p.id=s.provider_id WHERE s.id=?`).bind(requestId).first();
         if(!row)return json({error:"Commande introuvable."},404,origin);
         if(row.payment_status!=="paid")return json({error:"Le suivi du prestataire est disponible uniquement après confirmation du paiement."},409,origin);
         if(["cancelled","rejected"].includes(row.status))return json({error:"Cette commande est clôturée et ne peut plus avancer dans le suivi."},409,origin);
         const next={
-          awaiting_provider:{status:"sent_to_provider",column:"fulfillment_sent_at"},
-          sent_to_provider:{status:"accepted_by_provider",column:"fulfillment_accepted_at"},
-          accepted_by_provider:{status:"confirmed_by_provider",column:"fulfillment_confirmed_at"}
+          awaiting_provider:{status:"sent_to_provider",column:"fulfillment_sent_at",orderStatus:"assigned",partnerStatus:"pending"},
+          sent_to_provider:{status:"accepted_by_provider",column:"fulfillment_accepted_at",orderStatus:"accepted",partnerStatus:"accepted"},
+          accepted_by_provider:{status:"in_progress",column:"fulfillment_processing_at",orderStatus:"in_progress",partnerStatus:"in_progress"},
+          in_progress:{status:"confirmed_by_provider",column:"fulfillment_confirmed_at",orderStatus:"completed",partnerStatus:"completed"}
         }[row.fulfillment_status||"awaiting_provider"];
-        if(!next)return json({error:"Le suivi est déjà confirmé et enregistré."},409,origin);
-        if(nextStatus===row.fulfillment_status)return json({success:true,fulfillment_status:row.fulfillment_status,idempotent:true},200,origin);
-        if(nextStatus!==next.status)return json({error:"Respectez l’ordre des étapes : transmettre, prise en charge, confirmation et enregistrement."},409,origin);
+        if(body?.resend===true&&nextStatus===row.fulfillment_status){
+          const email=await sendFulfillmentUpdateEmail(env,row,nextStatus);
+          return json({success:true,reference:row.reference,fulfillment_status:nextStatus,idempotent:true,customer_email_sent:email.sent,admin_email_sent:email.admin_sent,email_reason:email.reason||null},200,origin);
+        }
+        if(!next)return json({error:"La prestation est déjà finalisée et enregistrée."},409,origin);
+        if(nextStatus===row.fulfillment_status)return json({success:true,fulfillment_status:row.fulfillment_status,idempotent:true,customer_email_sent:false},200,origin);
+        if(nextStatus!==next.status)return json({error:"Respectez l’ordre des étapes : transmettre, prise en charge, traitement, puis finalisation."},409,origin);
         if(nextStatus==="sent_to_provider"&&!row.provider_id&&!row.requested_provider_name)return json({error:"Choisissez ou attribuez un prestataire avant de transmettre cette commande."},409,origin);
-        const changed=await env.DB.prepare(`UPDATE service_requests SET fulfillment_status=?,${next.column}=COALESCE(${next.column},CURRENT_TIMESTAMP),fulfillment_updated_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='paid' AND COALESCE(fulfillment_status,'awaiting_provider')=?`).bind(nextStatus,requestId,row.fulfillment_status||"awaiting_provider").run();
+        const completedAt=nextStatus==="confirmed_by_provider"?",completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP)":"";
+        const changed=await env.DB.prepare(`UPDATE service_requests SET status=?,partner_status=?,fulfillment_status=?,${next.column}=COALESCE(${next.column},CURRENT_TIMESTAMP),fulfillment_updated_at=CURRENT_TIMESTAMP${completedAt},updated_at=CURRENT_TIMESTAMP WHERE id=? AND payment_status='paid' AND COALESCE(fulfillment_status,'awaiting_provider')=?`).bind(next.orderStatus,next.partnerStatus,nextStatus,requestId,row.fulfillment_status||"awaiting_provider").run();
         if(!changed.meta?.changes)return json({error:"Le suivi vient d’être modifié. Actualisez la commande."},409,origin);
-        return json({success:true,reference:row.reference,fulfillment_status:nextStatus},200,origin);
+        const email=await sendFulfillmentUpdateEmail(env,row,nextStatus);
+        return json({success:true,reference:row.reference,fulfillment_status:nextStatus,customer_email_sent:email.sent,admin_email_sent:email.admin_sent,email_reason:email.reason||null},200,origin);
       }
       const priceMatch=path.match(/^\/api\/admin\/requests\/([^/]+)\/confirm-price$/);
       if(priceMatch && request.method==="PATCH"){

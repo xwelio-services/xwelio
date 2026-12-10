@@ -148,7 +148,7 @@ $("requestForm").addEventListener("submit",async e=>{
  const extras=Object.entries(data).filter(([k,v])=>k.startsWith("extra_")&&v).map(([k,v])=>k.replace("extra_","")+": "+v);
  data.details=[data.details,...extras].filter(Boolean).join("\n");data.serviceDetail=data.service;
  try{
-  const token=localStorage.getItem("xwelioClientToken")||sessionStorage.getItem("xwelioClientToken");
+   const token=sessionStorage.getItem("xwelioClientToken");
   const r=await fetch(API+"/api/bookings",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(data)});
   const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw Error(d.error||"La demande n’a pas pu être enregistrée.");
    sessionStorage.setItem("xwelioBookingDraft",JSON.stringify({...data,id:d.id,bookingId:d.id,reference:d.reference,assignedProvider:d.assignedProvider,paymentAccessToken:d.payment_access_token}));

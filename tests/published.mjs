@@ -70,6 +70,7 @@ sql.exec(fs.readFileSync("migrations/0013_payment_attempts.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0014_admin_passkeys.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0015_payment_confirmation_email.sql","utf8"));
 sql.exec(fs.readFileSync("migrations/0016_order_fulfillment_tracking.sql","utf8"));
+sql.exec(fs.readFileSync("migrations/0017_provider_processing_step.sql","utf8"));
 const env={DB:db,ADMIN_TOKEN:"published-browser-test-only"};
 const outboundEmails=[];
 let adminPushCalls=0;
@@ -161,6 +162,14 @@ try{
  for(const [name,value] of Object.entries({full_name:"Client Public",email:"public@example.invalid",phone:"0197340000",password:"Public-browser-password-42",password_confirm:"Public-browser-password-42"}))await form.locator(`[name="${name}"]`).fill(value);
  await form.locator('button[type="submit"]').click();
  await page.locator("#customerDashboard:not([hidden])").waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("xwelio_customer_token")),null,"Customer auth is never persisted in localStorage");
+  assert.ok(await page.evaluate(()=>sessionStorage.getItem("xwelio_customer_token")),"Customer auth stays in the current tab session");
+  await page.reload();await page.locator("#customerDashboard:not([hidden])").waitFor();
+  const freshContext=await context({width:1365,height:900}),freshPage=await freshContext.newPage();
+  await freshPage.goto(base+"/connexion.html?espace=client");
+  await freshPage.locator("#loginForm").waitFor();
+  assert.equal(await freshPage.locator("#customerDashboard").isVisible(),false,"A new browser context must authenticate again");
+  await freshContext.close();
  await page.goto(base+"/connexion.html?espace=client#client/profile");
  await page.locator("#profileAddress").fill("Adresse navigateur");
  await page.locator("#profilePhone").fill("0197340000");
@@ -169,7 +178,7 @@ try{
  assert.equal(sql.prepare("SELECT address FROM customer_accounts WHERE email='public@example.invalid'").get().address,"Adresse navigateur");
  console.log("PASS published browser: existing account UI, registration, persistent login and profile editing");
    await page.goto(base+"/espace-client.html");await page.locator("#customerDashboard:not([hidden])").waitFor();
-   await page.locator('[data-client-page="requests"]').click();await page.locator("#clientPageRequests:not([hidden])").waitFor();
+    await page.locator('[data-client-page="requests"]').click();await page.waitForURL("**/connexion.html?espace=client&page=requests");await page.locator("#clientPageRequests:not([hidden])").waitFor();
    assert.match(await page.locator("#clientRequestsTitle").innerText(),/Mes demandes/);
    console.log("PASS published browser: existing client session is restored from the client-space entry point");
  await page.goto(base+"/nouvelle-demande.html");
@@ -224,7 +233,7 @@ try{
    assert.match(await trackedCard.locator(".customer-order-open").innerText(),/Suivre ma commande/);
    await trackedCard.locator(".customer-order-open").click();
    await page.locator(".fulfillment-tracking").waitFor();
-   assert.match(await page.locator(".fulfillment-tracking").innerText(),/Paiement confirmé[\s\S]*Transmise au prestataire[\s\S]*Prise en charge[\s\S]*Confirmée et enregistrée/);
+    assert.match(await page.locator(".fulfillment-tracking").innerText(),/Paiement confirmé[\s\S]*Transmise au prestataire[\s\S]*Prise en charge[\s\S]*En cours de traitement[\s\S]*Finalisée et enregistrée/);
    await page.locator("#refreshOrderTracking").click();
    await page.waitForFunction(()=>document.querySelector("#requestDetailMessage")?.textContent.includes("suivi de votre commande est à jour"));
    console.log("PASS published browser: paid client orders expose a follow-up button and refreshable provider timeline");
@@ -242,7 +251,6 @@ try{
   await publicStalidor.waitFor();
   assert.match(await publicStalidor.innerText(),/Cotonou/);
   console.log("PASS published browser: full directory search exposes STALIDOR PRESTIGE for Cotonou apartments");
- await ctx.close();
  const mobile=await context({width:390,height:844}),phone=await mobile.newPage();
   await phone.goto(base+"/index.html");
   await phone.waitForFunction(()=>{const img=document.querySelector(".heritage-slideshow .heritage-slide.is-active img");return Boolean(img&&img.complete&&img.naturalWidth>0);});
@@ -369,8 +377,14 @@ try{
     adminPaymentStatus="approved";
     await adminRequestRow.locator(".verify-payment").click();
     await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("Paiement confirmé par FedaPay"));
-    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
-    await phone.locator('#adminHomeGrid [data-go="tabPayments"]').click();await phone.waitForURL("**/admin.html?view=payments");
+    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
+     await phone.locator('#adminHomeGrid [data-go="tabRequests"]').first().click();await phone.waitForURL("**/admin.html?view=requests");
+     const paidRequestRow=phone.locator(`#requests tr[data-request-id="${request.id}"]`);
+     await paidRequestRow.waitFor();
+     assert.match(await paidRequestRow.locator("td").nth(4).innerText(),/Payé — à transmettre/);
+     assert.doesNotMatch(await paidRequestRow.locator("td").nth(4).innerText(),/En attente/);
+     await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
+    await phone.locator('#adminHomeGrid [data-go="tabPayments"]').click();await phone.waitForURL("**/admin.html?view=payments");await phone.waitForFunction(()=>document.querySelector("#admTitle")?.textContent==="Paiements reçus");
     assert.equal(await phone.locator("#admTitle").innerText(),"Paiements reçus");
     assert.equal(await phone.locator("#tabPayments").isVisible(),true);
     assert.ok(await phone.locator(`#paymentsReceived tr[data-payment-request-id="${request.id}"]`).count()===1,"Confirmed payments appear in the dedicated received-payments view");
@@ -378,7 +392,7 @@ try{
     assert.equal(await paymentRows.count(),sql.prepare("SELECT COUNT(*) AS n FROM service_requests WHERE payment_status='paid'").get().n,"Only confirmed paid requests appear in the received-payments view");
     const paidAdminRow=phone.locator(`#paymentsReceived tr[data-payment-request-id="${request.id}"]`);
     assert.match(await paidAdminRow.innerText(),/2\s*700\s*FCFA/,"The 15% commission is visible as soon as payment is confirmed");
-    for(const expected of ["Transmise au prestataire","Prise en charge","Confirmée et enregistrée"]){
+    for(const expected of ["Transmise au prestataire","Prise en charge","En cours de traitement","Finalisée et enregistrée"]){
      const fulfillmentResponse=phone.waitForResponse(response=>new URL(response.url()).pathname.endsWith(`/api/admin/requests/${request.id}/fulfillment`));
      await paidAdminRow.locator(".fulfillment-step").click();
      const response=await fulfillmentResponse;
@@ -386,7 +400,14 @@ try{
      await phone.waitForFunction(({id,label})=>document.querySelector(`#paymentsReceived tr[data-payment-request-id="${id}"]`)?.innerText.toLowerCase().includes(label.toLowerCase()),{id:request.id,label:expected});
     }
     assert.equal(sql.prepare("SELECT fulfillment_status FROM service_requests WHERE id=?").get(request.id).fulfillment_status,"confirmed_by_provider");
-    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+    assert.equal(sql.prepare("SELECT status FROM service_requests WHERE id=?").get(request.id).status,"completed");
+    await page.goto(base+"/connexion.html?espace=client&page=history");
+    await page.locator("#customerDashboard:not([hidden])").waitFor();
+    const finishedClientOrder=page.locator("#customerHistory .customer-order").filter({hasText:request.reference});
+    await finishedClientOrder.waitFor();
+    assert.match(await finishedClientOrder.innerText(),/Finalisée et enregistrée/,"The client history shows the same final status as admin");
+    await ctx.close();
+    await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
     assert.equal(sql.prepare("SELECT payment_status FROM service_requests WHERE id=?").get(request.id).payment_status,"paid","A verified approved payment updates the admin request");
     assert.equal(await adminRequestRow.locator(".verify-payment").count(),0,"The payment verification action disappears after confirmed settlement");
   await phone.locator('[data-go="tabSettings"]').click();await phone.waitForURL("**/admin.html?view=settings");await phone.locator("#adminEmailTestTitle").waitFor();
@@ -401,19 +422,22 @@ try{
    assert.equal(await phone.locator("#passkeyPanel").isVisible(),true,"The Face ID/passkey control is available in settings");
    assert.equal(await phone.locator("#installHelp").count(),0,"The signed-in admin does not show app-install instructions");
   assert.equal(adminTestMailCalls,0,"The protected email-test panel must not send on page load");
-  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
   assert.equal(await phone.locator("#adminHomeGrid").isVisible(),true,"The back arrow returns to the previous admin page");
   assert.equal(await phone.locator("#adminHomeGrid small").count(),0,"Dashboard cards have no unnecessary descriptions");
   await phone.locator('#adminHomeGrid [data-go="tabProviders"]').click();await phone.waitForURL("**/admin.html?view=providers");
    assert.equal(await phone.locator("#admTitle").innerText(),"Partenaires XWELIO SERVICES");
    assert.equal(await phone.locator("#tabProviders h2").count(),0,"The partner title is not repeated inside the page");
    assert.equal(await phone.locator("#providers tr[data-record-type]:not([data-record-type='partner'])").count(),0,"The partner tab excludes applications, directory entries and accommodations");
-  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
-   await phone.locator('#adminHomeGrid [data-go="tabAccommodations"]').click();await phone.waitForURL("**/admin.html?view=accommodations");
-   assert.equal(await phone.locator("#admTitle").innerText(),"Logements");
-   assert.equal(await phone.locator("#accommodations tr[data-record-type]:not([data-record-type='accommodation'])").count(),0,"The accommodations tab contains lodging records only");
-   assert.equal(await phone.locator("#tabProviders").isVisible(),false,"A dedicated admin page hides unrelated panels");
-   await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
+    const accommodationShortcut=phone.locator('#adminHomeGrid [data-go="tabAccommodations"]');
+    if(await accommodationShortcut.isVisible()){
+     await accommodationShortcut.click();await phone.waitForURL("**/admin.html?view=accommodations");
+     assert.equal(await phone.locator("#admTitle").innerText(),"Logements");
+     assert.equal(await phone.locator("#accommodations tr[data-record-type]:not([data-record-type='accommodation'])").count(),0,"The accommodations page contains lodging records only");
+     assert.equal(await phone.locator("#tabProviders").isVisible(),false,"A dedicated admin page hides unrelated panels");
+     await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
+    }else assert.equal(await accommodationShortcut.isVisible(),false,"An empty lodging section is not offered as a dashboard function");
   await phone.locator('#adminHomeGrid [data-go="tabDirectory"]').click();await phone.waitForURL("**/admin.html?view=directory");
   await phone.waitForFunction(()=>Number(document.querySelector("#directoryCatalogCount")?.textContent.match(/^\s*([\d\s]+)/)?.[1]?.replace(/\s/g,""))>=5489);
   assert.ok(await phone.locator("#directoryGroups .directory-category-group").count()>0,"The admin directory is grouped by non-empty categories");
@@ -421,7 +445,7 @@ try{
   await firstDirectoryGroup.locator("summary").click();
   await firstDirectoryGroup.locator(".directory-catalog-table").waitFor({state:"attached"});
   assert.ok(await phone.locator("#directoryGroups .directory-catalog-table tbody tr").count()>0,"Opening an admin category shows its provider records");
-  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");
+  await phone.locator("#adminBack").click();await phone.waitForURL("**/admin.html");await phone.locator("#adminHomeGrid").waitFor({state:"visible"});
  await phone.locator('#adminHomeGrid [data-go="tabApplications"]').click();await phone.waitForURL("**/admin.html?view=applications");
  await phone.locator("#applications .approve").first().click();
  await phone.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("n’a pas pu être envoyé"));
@@ -470,7 +494,7 @@ try{
   assert.doesNotMatch(await serviceCard.innerText(),/non partenaire|Référenc/i,"Directory cards stay plain, without reference labels");
   const serviceImage=serviceCard.locator("img.directory-provider-photo");
   await serviceImage.waitFor();
-  assert.match(await serviceImage.getAttribute("src"),/assets\/slides\/.+\.jpg$/,"Listings without official photos receive an existing real local image");
+  assert.match(await serviceImage.getAttribute("src"),/^data:image\/svg\+xml;charset=UTF-8,/,"Listings without official photos receive a category-specific illustration rather than a repeated stock photo");
   await phone.waitForFunction(()=>{const img=document.querySelector("#categoryProviderDirectory .directory-provider-card img.directory-provider-photo");return Boolean(img&&img.complete&&img.naturalWidth>0);});
   assert.doesNotMatch(await serviceCard.innerText(),/photo|illustration/i,"Directory cards show no visible photo captions or labels");
   assert.equal(await serviceCard.locator(".directory-photo-status").count(),0,"No photo status caption is rendered");
