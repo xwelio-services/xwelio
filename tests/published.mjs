@@ -137,7 +137,7 @@ async function context(viewport){
     await route.fulfill({status:200,contentType:"text/html",body:"<!doctype html><title>FedaPay sandbox test</title><p>Sandbox checkout stub</p>"});return;
    }
     if(url.hostname==="cdn.fedapay.com"&&url.pathname==="/checkout.js"){
-     await route.fulfill({status:200,contentType:"application/javascript",body:"window.FedaPay={init:function(o){window.__xwelioCheckout={publicKey:o.public_key,environment:o.environment,transaction:o.transaction,container:o.container};document.querySelector(o.container).innerHTML='<div data-fedapay-widget=\"ready\">Checkout sécurisé de test</div>';}};"});return;
+      await route.fulfill({status:200,contentType:"application/javascript",body:"window.FedaPay={init:function(o){window.__xwelioCheckout={publicKey:o.public_key,environment:o.environment,mode:o.mode,transaction:o.transaction,container:o.container};document.querySelector(o.container).innerHTML='<div data-fedapay-widget=\"ready\">Checkout sécurisé de test</div>';}};"});return;
     }
   if(url.origin!==base){await route.abort();return;}
   await route.continue();
@@ -294,7 +294,7 @@ try{
   await phone.waitForFunction(()=>document.querySelector("#payForm")?.hidden===false);
   assert.equal(await phone.locator("#methodCard").isChecked(),true,"The chosen payment method survives a page refresh before the attempt starts");
   await phone.locator("#payButton").click();
-  await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id===777);
+   await phone.waitForFunction(()=>window.__xwelioCheckout?.transaction?.id===777&&window.__xwelioCheckout?.mode==="card");
   assert.equal(ctx.pages().length,pageCountBeforeCheckout,"Card checkout stays in the XWELIO page without opening another tab");
   assert.equal(await phone.locator("#fedapayEmbed").isVisible(),true,"FedaPay checkout is embedded inside XWELIO");
   assert.equal(await phone.locator("#fedapayEmbed [data-fedapay-widget='ready']").count(),1);

@@ -125,7 +125,7 @@
 <div class="method"><input type="radio" name="method" id="methodCard" value="card"><label for="methodCard"><span class="op-badge op-card" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Carte bancaire<small>Visa · Mastercard</small></label></div>
 </fieldset>
 <label class="pay-field" id="phoneField"><span>Numéro Mobile Money</span><input id="payPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01 XX XX XX XX"><small>Vous recevrez une demande de validation sur ce téléphone.</small></label>
- <p class="pay-field" id="cardNote" hidden><small>Le formulaire sécurisé s’affiche ici. Le choix « Carte bancaire » sur XWELIO ne verrouille pas encore le mode dans FedaPay : vérifiez « Carte bancaire » dans le formulaire avant de confirmer, sinon fermez-le sans payer.</small></p>
+ <p class="pay-field" id="cardNote" hidden><small>Le formulaire sécurisé intégré est réservé au paiement par carte bancaire.</small></p>
 <button class="pay-btn" id="payButton" type="submit">Payer maintenant</button>
 </form>
 
@@ -247,10 +247,6 @@
  form.addEventListener("submit",async event=>{
   event.preventDefault();
   const mode=method();
-   if(lastStatus==="pending"&&lastAttemptMethod&&lastAttemptMethod!==mode){
-    const labels={mtn:"MTN MoMo",moov:"Moov Money",card:"carte bancaire"};
-    if(!window.confirm("Une tentative "+(labels[lastAttemptMethod]||"de paiement")+" est encore en attente. Pour utiliser "+(labels[mode]||"ce moyen")+" à la place, XWELIO demandera d’abord son annulation à FedaPay. Aucun nouveau paiement ne sera lancé si l’annulation n’est pas confirmée. Continuer ?"))return;
-   }
    if(mode!=="card"){
    const local=normalizePhone(phoneInput.value);
    if(!/^01\d{8}$/.test(local)){show("Numéro à vérifier","Saisissez votre numéro Mobile Money béninois : 01 suivi de 8 chiffres.","err");phoneInput.focus();return;}
@@ -273,6 +269,7 @@
       public_key:j.checkout_public_key,
       environment:j.checkout_environment,
       locale:"fr",
+      mode:"card",
       transaction:{id:transactionId},
       container:"#fedapayEmbed",
       onComplete:(result)=>{
