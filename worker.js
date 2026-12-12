@@ -996,7 +996,7 @@ export default {
         if(!["mtn_open","moov","sbin"].includes(mobileMode))return json({error:"Moyen de paiement non pris en charge."},400,origin);
         const tokenValue=token.token||tokenData.token;
         if(!tokenValue)return json({error:"FedaPay n'a pas retourné de jeton de paiement."},502,origin);
-        const push=await fetch(fedapayBase+"/"+mobileMode,{method:"POST",headers,body:JSON.stringify({token:tokenValue,phone_number:{number:payPhone.replace(/^\+229/,""),country:"BJ"}})});
+        const push=await fetch(fedapayBase+"/transactions/"+encodeURIComponent(transactionId)+"/"+mobileMode,{method:"POST",headers,body:JSON.stringify({token:tokenValue})});
         const pushData=await push.json().catch(()=>({}));
         if(!push.ok){console.error("FedaPay mobile push",push.status);return json({error:pushData?.message||"L’opérateur n’a pas pu envoyer la demande de paiement. Vérifiez le numéro et réessayez."},502,origin);}
         await env.DB.prepare("UPDATE payment_attempts SET payment_method=?,updated_at=CURRENT_TIMESTAMP WHERE transaction_id=?").bind(requestedMode,transactionId).run();
